@@ -446,7 +446,8 @@ class TradedFactorModel(_FactorModelBase):
             not case sensitive. "heteroskedastic" is an alias of "robust". See Notes.
         debiased : bool, optional
             Flag indicating whether to debias the covariance estimator using
-            a degree of freedom adjustment. The default is True. See Notes.
+            a degree of freedom adjustment, and to use the t distribution for
+            p-values and confidence intervals. The default is True. See Notes.
         **cov_config : dict
             Additional covariance-specific options for the kernel covariance
             estimator: ``kernel`` (str) and ``bandwidth`` (float). The other
@@ -502,6 +503,11 @@ class TradedFactorModel(_FactorModelBase):
         by the geometric mean of the two scales, so that the covariance matrix
         remains positive semi-definite. If ``debiased`` is False, the covariance
         is divided by nobs.
+
+        If ``debiased`` is True, the p-values and confidence intervals use the t
+        distribution with the degrees of freedom of these divisors: nobs - nfactor
+        - 1 for the alphas and the loadings, and nobs - 1 for the risk premia. If
+        ``debiased`` is False, they use the normal distribution.
 
         .. versionchanged:: 7.1
 
@@ -631,6 +637,12 @@ class TradedFactorModel(_FactorModelBase):
             cov_type=cov_type,
             model=self,
             nobs=nobs,
+            debiased=debiased,
+            # The reference distribution of the t-statistics uses the degrees of
+            # freedom of the divisor of the covariance: the time-series regressions
+            # have nfactor + 1 regressors, and the risk premia are sample means
+            df_resid=nobs - fc.shape[1],
+            rp_df_resid=nobs - 1,
             rp_names=self.factors.cols,
             cov_est=cov_est,
         )
@@ -996,7 +1008,10 @@ class LinearFactorModel(_LinearFactorModelBase):
             not case sensitive. "heteroskedastic" is an alias of "robust".
         debiased : bool, optional
             Flag indicating whether to debias the covariance estimator using
-            a degree of freedom adjustment. The default is True.
+            a degree of freedom adjustment, and to use the t distribution for
+            p-values and confidence intervals. The default is True. The divisor
+            of the covariance and the degrees of freedom of the t distribution
+            are nobs - nfactor - 1.
         **cov_config : dict
             Additional covariance-specific options for the kernel covariance
             estimator: ``kernel`` (str) and ``bandwidth`` (float). The other
@@ -1159,6 +1174,10 @@ class LinearFactorModel(_LinearFactorModelBase):
             cov_type=cov_type,
             model=self,
             nobs=nobs,
+            debiased=debiased,
+            # The covariance of all parameters is divided by nobs - nfactor - 1
+            df_resid=nobs - fc.shape[1],
+            rp_df_resid=nobs - fc.shape[1],
             rp_names=rp_names,
             cov_est=cov_est_inst,
         )
@@ -1467,7 +1486,10 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
             not case sensitive. "heteroskedastic" is an alias of "robust".
         debiased : bool, optional
             Flag indicating whether to debias the covariance estimator using
-            a degree of freedom adjustment. The default is True.
+            a degree of freedom adjustment, and to use the t distribution for
+            p-values and confidence intervals. The default is True. The divisor
+            of the covariance and the degrees of freedom of the t distribution
+            are nobs - nfactor.
         starting : array_like, optional
             Starting values to use in optimization. If not provided, two-pass
             estimates are used.
@@ -1707,6 +1729,10 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
             cov_type=cov_type,
             model=self,
             nobs=nobs,
+            debiased=debiased,
+            # The covariance of all parameters is divided by nobs - nfactor
+            df_resid=nobs - self.factors.shape[1],
+            rp_df_resid=nobs - self.factors.shape[1],
             rp_names=rp_names,
             iter=iters,
             cov_est=cov_est_inst,

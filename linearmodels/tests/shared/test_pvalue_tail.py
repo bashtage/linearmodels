@@ -103,6 +103,8 @@ def test_asset_pricing_pvalues():
         columns=["p1", "p2", "p3"],
     )
     res = TradedFactorModel(portfolios, factors).fit()
-    check_two_sided(res.tstats, res.pvalues)
+    # The covariance is debiased, so that the p-values use the t distribution with
+    # nobs - nfactor - 1 degrees of freedom
+    check_two_sided(res.tstats, res.pvalues, n - 2)
     # The summary uses the same calculation
     assert "mkt" in str(res.summary)
