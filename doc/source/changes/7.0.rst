@@ -54,6 +54,12 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Bug fixes
 
+- A negative ``bandwidth`` now raises a ``ValueError`` in the kernel covariance
+  estimators of the panel and IV models and in the kernel weight matrix of the IV GMM
+  estimators, as it already did for the system and asset pricing models. 7.1 accepted
+  it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
+  and with the quadratic spectral kernel the standard errors could differ
+  (:issue:`886`).
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
