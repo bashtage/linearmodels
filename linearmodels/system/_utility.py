@@ -233,9 +233,14 @@ def inv_matrix_sqrt(
     ndarray
         The inverse of the symmetric square root of ``s``.
     """
-    vecs, vals = np.linalg.eigh(s)
-    vecs = 1.0 / np.sqrt(vecs)
-    out = vals @ np.diag(vecs) @ vals.T
+    vals, vecs = np.linalg.eigh(s)
+    if not (vals[-1] > 0 and vals[0] > s.shape[0] * np.finfo(float).eps * vals[-1]):
+        raise np.linalg.LinAlgError(
+            "The matrix is not positive definite, so its inverse square root "
+            "is not defined."
+        )
+    inv_sqrt_vals = 1.0 / np.sqrt(vals)
+    out = vecs @ np.diag(inv_sqrt_vals) @ vecs.T
     return (out + out.T) / 2
 
 

@@ -1091,3 +1091,79 @@ def test_sur_contraint_with_value():
     model.add_constraints(r)
     result_without_q = model.fit()
     assert_allclose(result.params, result_without_q.params)
+
+
+def test_sur_singular_sigma_more_equations_than_obs():
+    rng = np.random.default_rng(0)
+    nobs = 4
+    eqs = {
+        f"e{i}": {
+            "dependent": Series(rng.normal(size=nobs)),
+            "exog": DataFrame({"x": rng.normal(size=nobs)}),
+        }
+        for i in range(5)
+    }
+    mod = SUR(eqs)
+    with pytest.raises(np.linalg.LinAlgError, match="fewer observations"):
+        mod.fit(method="gls")
+    # OLS, diagonal GLS, and user-provided positive definite sigma remain valid
+    assert np.all(np.isfinite(mod.fit(method="ols").params))
+    assert np.all(np.isfinite(mod.fit(method="gls", full_cov=False).params))
+    assert np.all(np.isfinite(SUR(eqs, sigma=np.eye(5)).fit(method="gls").params))
+
+
+def test_sur_singular_sigma_collinear_equations():
+    rng = np.random.default_rng(1)
+    nobs = 20
+    y = Series(rng.normal(size=nobs))
+    x1 = DataFrame({"x1": rng.normal(size=nobs)})
+    x2 = DataFrame({"x2": rng.normal(size=nobs)})
+    # Identical equations produce identical residuals and rank-1 sigma
+    eqs = {
+        "e0": {"dependent": y, "exog": x1},
+        "e1": {"dependent": y, "exog": x1},
+    }
+    mod = SUR(eqs)
+    with pytest.raises(np.linalg.LinAlgError, match="singular"):
+        mod.fit(method="gls")
+    assert np.all(np.isfinite(mod.fit(method="ols").params))
+
+    # Zero-variance residual equation is singular even under full_cov=False
+    eqs_zero = {
+        "e0": {
+            "dependent": Series(np.ones(nobs)),
+            "exog": DataFrame({"c": np.ones(nobs)}),
+        },
+        "e1": {"dependent": y, "exog": x2},
+    }
+    with pytest.raises(np.linalg.LinAlgError, match="singular"):
+        SUR(eqs_zero).fit(method="gls", full_cov=False)
+
+
+@pytest.mark.parametrize(
+    ("bad_sigma", "match"),
+    [
+        (np.array([[1.0, np.nan], [np.nan, 1.0]]), "missing or infinite"),
+        (np.array([[1.0, 0.5], [0.0, 1.0]]), "symmetric"),
+        (np.array([[1.0, 1.0], [1.0, 1.0]]), "positive definite"),
+        (np.array([[1.0, 2.0], [2.0, 1.0]]), "positive definite"),
+    ],
+)
+def test_sur_invalid_user_sigma(bad_sigma, match):
+    rng = np.random.default_rng(2)
+    nobs = 20
+    eqs = {
+        f"e{i}": {
+            "dependent": Series(rng.normal(size=nobs)),
+            "exog": DataFrame({"x": rng.normal(size=nobs)}),
+        }
+        for i in range(2)
+    }
+    with pytest.raises(ValueError, match=match):
+        SUR(eqs, sigma=bad_sigma)
+
+
+def test_inv_matrix_sqrt_not_positive_definite():
+    for mat in [np.array([[1.0, 1.0], [1.0, 1.0]]), np.array([[1.0, 2.0], [2.0, 1.0]])]:
+        with pytest.raises(np.linalg.LinAlgError, match="not positive definite"):
+            inv_matrix_sqrt(mat)

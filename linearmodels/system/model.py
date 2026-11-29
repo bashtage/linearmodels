@@ -462,13 +462,7 @@ class _SystemModelBase:
         self._equations = equations
         self._sigma = None
         if sigma is not None:
-            self._sigma = np.asarray(sigma)
-            k = len(self._equations)
-            if self._sigma.shape != (k, k):
-                raise ValueError(
-                    "sigma must be a square matrix with dimensions "
-                    "equal to the number of equations"
-                )
+            self._sigma = self._validate_sigma(sigma, len(self._equations))
         self._param_names: list[str] = []
         self._eq_labels: list[str] = []
         self._dependent: list[IVData] = []
@@ -638,8 +632,9 @@ class _SystemModelBase:
             self._param_names.extend([label + "_" + col for col in cols])
             if y.shape[0] <= x.shape[1]:
                 raise ValueError(
-                    "Fewer observations than variables in "
-                    "equation `{eq}`".format(eq=label)
+                    "Fewer observations than variables in equation `{eq}`".format(
+                        eq=label
+                    )
                 )
             if matrix_rank(x) < x.shape[1]:
                 raise ValueError(
@@ -652,8 +647,9 @@ class _SystemModelBase:
                 )
             if z.shape[1] > z.shape[0]:
                 raise ValueError(
-                    "Fewer observations than instruments in "
-                    "equation `{eq}`".format(eq=label)
+                    "Fewer observations than instruments in equation `{eq}`".format(
+                        eq=label
+                    )
                 )
             if matrix_rank(z) < z.shape[1]:
                 raise ValueError(
@@ -917,6 +913,50 @@ class _SystemModelBase:
                 self._xhat.append(z @ delta)
                 self._wxhat.append(wz @ delta)
 
+    @staticmethod
+    def _validate_sigma(
+        sigma: linearmodels.typing.data.ArrayLike, k: int
+    ) -> linearmodels.typing.data.Float64Array:
+        """Check that user-provided sigma is symmetric positive definite."""
+        sigma_arr = np.asarray(sigma, dtype=float)
+        if sigma_arr.shape != (k, k):
+            raise ValueError(
+                "sigma must be a square matrix with dimensions "
+                "equal to the number of equations"
+            )
+        if not np.all(np.isfinite(sigma_arr)):
+            raise ValueError("sigma must not contain missing or infinite values.")
+        scale = float(np.max(np.abs(sigma_arr)))
+        if np.max(np.abs(sigma_arr - sigma_arr.T)) > 1e-8 * scale:
+            raise ValueError("sigma must be symmetric.")
+        vals = np.linalg.eigvalsh((sigma_arr + sigma_arr.T) / 2)
+        if not (vals[-1] > 0 and vals[0] > k * np.finfo(float).eps * vals[-1]):
+            raise ValueError("sigma must be positive definite.")
+        return sigma_arr
+
+    @staticmethod
+    def _check_sigma_invertible(
+        sigma: linearmodels.typing.data.Float64Array,
+        nobs: int,
+        full_cov: bool,
+        user_sigma: bool,
+    ) -> None:
+        k = sigma.shape[0]
+        vals = np.linalg.eigvalsh((sigma + sigma.T) / 2)
+        if not (vals[-1] > 0 and vals[0] > k * np.finfo(float).eps * vals[-1]):
+            if not user_sigma and full_cov and nobs < k:
+                raise np.linalg.LinAlgError(
+                    f"The residual covariance matrix is singular because there are "
+                    f"fewer observations ({nobs}) than equations ({k}). Use "
+                    f"method='ols', full_cov=False, or provide a positive definite "
+                    f"sigma."
+                )
+            raise np.linalg.LinAlgError(
+                "The residual covariance matrix is singular and cannot be inverted "
+                "for GLS estimation. Use method='ols' or full_cov=False, or drop "
+                "linearly dependent equations."
+            )
+
     def _gls_estimate(
         self,
         eps: linearmodels.typing.data.Float64Array,
@@ -943,6 +983,7 @@ class _SystemModelBase:
 
         if not full_cov:
             sigma = np.diag(np.diag(sigma))
+        self._check_sigma_invertible(sigma, nobs, full_cov, self._sigma is not None)
         sigma_inv = cast("linearmodels.typing.data.Float64Array", inv(sigma))
 
         k = len(wy)
