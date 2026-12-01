@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+78)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+80)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+78)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+78)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+80)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+80)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+78)
+            linearmodels v7.2 (+80)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+78)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+78)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+80)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+80)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+78)
+    linearmodels v7.2 (+80)
   </label>
   
     <div class="md-nav__source">
@@ -575,6 +575,12 @@ and no other output. 7.1 ignored these options and returned the fitted values
 </ul>
 <p class="rubric">Bug fixes</p>
 <ul class="simple">
+<li><p>A negative <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in the kernel covariance
+estimators of the panel and IV models and in the kernel weight matrix of the IV GMM
+estimators, as it already did for the system and asset pricing models. 7.1 accepted
+it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
+and with the quadratic spectral kernel the standard errors could differ
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/886">GH886</a>).</p></li>
 <li><p>The IV estimators do not store weighted copies of the data when all of the weights
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,

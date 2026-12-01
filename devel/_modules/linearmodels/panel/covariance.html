@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.covariance - linearmodels v7.2 (+78)</title>
+        <title>linearmodels.panel.covariance - linearmodels v7.2 (+80)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+78)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+78)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+80)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+80)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+78)
+            linearmodels v7.2 (+80)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+78)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+78)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+80)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+80)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+78)
+    linearmodels v7.2 (+80)
   </label>
   
     <div class="md-nav__source">
@@ -542,6 +542,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CLUSTER_ERR</span><span class="p">,</span>
     <span class="n">KERNEL_LOOKUP</span><span class="p">,</span>
+    <span class="n">_check_bandwidth</span><span class="p">,</span>
     <span class="n">_min_nobs_automatic_bandwidth</span><span class="p">,</span>
     <span class="n">cov_cluster</span><span class="p">,</span>
     <span class="n">cov_kernel</span><span class="p">,</span>
@@ -983,10 +984,10 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If the bandwidth, or the default bandwidth if none is given, is not</span>
-<span class="sd">        below the number of time periods. It is also raised if the model has</span>
-<span class="sd">        no residual degrees of freedom: the number of observations less</span>
-<span class="sd">        ``extra_df``, and less the number of regressors if ``debiased`` is</span>
+<span class="sd">        If the bandwidth is negative, or if it, or the default bandwidth if none</span>
+<span class="sd">        is given, is not below the number of time periods. It is also raised if</span>
+<span class="sd">        the model has no residual degrees of freedom: the number of observations</span>
+<span class="sd">        less ``extra_df``, and less the number of regressors if ``debiased`` is</span>
 <span class="sd">        True, is not positive.</span>
 <span class="sd">    UnknownOptionError</span>
 <span class="sd">        If ``kernel`` is not one of the supported names. It is both a</span>
@@ -1068,6 +1069,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="s2">"Driscoll-Kraay"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel</span> <span class="o">=</span> <span class="n">kernel</span> <span class="k">if</span> <span class="n">kernel</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">DEFAULT_KERNEL</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_bandwidth</span> <span class="o">=</span> <span class="n">bandwidth</span>
+        <span class="n">_check_bandwidth</span><span class="p">(</span><span class="n">bandwidth</span><span class="p">)</span>
         <span class="c1"># Checked here so that fit raises, instead of the first use of the covariance</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_weights</span> <span class="o">=</span> <span class="n">lookup_option</span><span class="p">(</span><span class="n">KERNEL_LOOKUP</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kernel</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_bw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_select_bandwidth</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">time_ids</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -1171,9 +1173,9 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If the model has no residual degrees of freedom: the number of</span>
-<span class="sd">        observations less ``extra_df``, and less the number of regressors if</span>
-<span class="sd">        ``debiased`` is True, is not positive.</span>
+<span class="sd">        If the bandwidth is negative, or if the model has no residual degrees</span>
+<span class="sd">        of freedom: the number of observations less ``extra_df``, and less the</span>
+<span class="sd">        number of regressors if ``debiased`` is True, is not positive.</span>
 <span class="sd">    UnknownOptionError</span>
 <span class="sd">        If ``kernel`` is not one of the supported names. It is both a</span>
 <span class="sd">        ``ValueError`` and a ``KeyError``.</span>
@@ -1286,6 +1288,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="s2">"Autocorrelation Rob. Cov."</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel</span> <span class="o">=</span> <span class="n">kernel</span> <span class="k">if</span> <span class="n">kernel</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">DEFAULT_KERNEL</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_bandwidth</span> <span class="o">=</span> <span class="n">bandwidth</span>
+        <span class="n">_check_bandwidth</span><span class="p">(</span><span class="n">bandwidth</span><span class="p">)</span>
         <span class="c1"># Checked here so that fit raises, instead of the first use of the covariance</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_weights</span> <span class="o">=</span> <span class="n">lookup_option</span><span class="p">(</span><span class="n">KERNEL_LOOKUP</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kernel</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">)</span>
 
@@ -1452,10 +1455,10 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If the bandwidth is not below the number of time periods that are used.</span>
-<span class="sd">        It is also raised if the bandwidth is not provided and there are fewer</span>
-<span class="sd">        time periods than the kernel needs to compute it, or if the bandwidth</span>
-<span class="sd">        that is computed is not finite.</span>
+<span class="sd">        If the bandwidth is negative or is not below the number of time periods</span>
+<span class="sd">        that are used. It is also raised if the bandwidth is not provided and</span>
+<span class="sd">        there are fewer time periods than the kernel needs to compute it, or if</span>
+<span class="sd">        the bandwidth that is computed is not finite.</span>
 <span class="sd">    UnknownOptionError</span>
 <span class="sd">        If ``kernel`` is not one of the supported names, whether or not the</span>
 <span class="sd">        covariance is a kernel covariance. It is both a ``ValueError`` and a</span>
@@ -1521,6 +1524,7 @@
         <span class="n">cov_type</span> <span class="o">=</span> <span class="s2">"Standard "</span> <span class="k">if</span> <span class="n">bandwidth</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">"Kernel "</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Fama-MacBeth </span><span class="si">{</span><span class="n">cov_type</span><span class="si">}</span><span class="s2">Cov"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_bandwidth</span> <span class="o">=</span> <span class="n">bandwidth</span>
+        <span class="n">_check_bandwidth</span><span class="p">(</span><span class="n">bandwidth</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel</span> <span class="o">=</span> <span class="n">kernel</span> <span class="k">if</span> <span class="n">kernel</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">DEFAULT_KERNEL</span>
         <span class="c1"># Checked here, also if the bandwidth is selected from the data, so that fit</span>
         <span class="c1"># raises and not the first use of the covariance</span>
