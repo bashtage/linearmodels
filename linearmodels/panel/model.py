@@ -479,7 +479,7 @@ def _is_positional_rows(value: object, nrows: int, grid_shape: tuple[int, ...]) 
     return (
         isinstance(value, (Series, DataFrame, np.ndarray))
         and (isinstance(value, np.ndarray) or is_default_index(value.index))
-        and value.ndim in (1, 2)
+        and (isinstance(value, Series) or value.ndim == 2)
         and len(value) == nrows
         and value.shape != grid_shape
     )
@@ -754,9 +754,8 @@ class _PanelModelBase:
         """Read stacked observations or place a grid on the reference rows."""
         if _is_positional_rows(value, len(reference.index), reference.shape[1:]):
             if isinstance(value, np.ndarray):
-                values = value[:, None] if value.ndim == 1 else value
                 # Use the usual panel conversion for numeric values and variable names.
-                panel = _panel_data(values.T[:, :, None], name, var_name)
+                panel = _panel_data(value.T[:, :, None], name, var_name)
                 return PanelData(
                     panel.dataframe.set_axis(reference.index), convert_dummies=False
                 )
