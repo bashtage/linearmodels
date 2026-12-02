@@ -1654,6 +1654,12 @@ class _PanelModelBase:
            Calling without `exog` and `data` raises a ``ValueError``. It raised
            an ``AssertionError``.
 
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
+
         If `data` is not None, then `exog` must be None.
         Predictions from models constructed using formulas can
         be computed using either `exog`, which will treat these are
@@ -2169,6 +2175,12 @@ class PooledOLS(_PanelModelBase):
 
            Calling without `exog` and `data` raises a ``ValueError``. It raised
            an ``AssertionError``.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
 
         If `data` is not None, then `exog` must be None.
         Predictions from models constructed using formulas can

@@ -621,6 +621,12 @@ class PanelResults(_SummaryStr):
 
         Idiosyncratic errors and effects are not available for out-of-sample
         predictions.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
         if not (exog is None and data is None):
             if effects or idiosyncratic:
