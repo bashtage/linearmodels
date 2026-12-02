@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.shared.covariance - linearmodels v7.2 (+82)</title>
+        <title>linearmodels.shared.covariance - linearmodels v7.2 (+84)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+82)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+82)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+84)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+84)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+82)
+            linearmodels v7.2 (+84)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+82)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+82)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+84)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+84)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+82)
+    linearmodels v7.2 (+84)
   </label>
   
     <div class="md-nav__source">
@@ -532,15 +532,16 @@
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">add</span><span class="p">,</span>
     <span class="nb">any</span> <span class="k">as</span> <span class="n">npany</span><span class="p">,</span>
     <span class="n">arange</span><span class="p">,</span>
     <span class="n">argsort</span><span class="p">,</span>
     <span class="n">cumsum</span><span class="p">,</span>
+    <span class="n">float64</span><span class="p">,</span>
     <span class="n">lexsort</span><span class="p">,</span>
     <span class="n">r_</span><span class="p">,</span>
     <span class="n">unique</span><span class="p">,</span>
     <span class="n">where</span><span class="p">,</span>
-    <span class="n">zeros</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="kn">import</span> <span class="n">isnull</span>
 
@@ -638,27 +639,16 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">isnull</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"clusters cannot contain missing values."</span><span class="p">)</span>
-    <span class="n">num_clusters</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique</span><span class="p">(</span><span class="n">clusters</span><span class="p">))</span>
-    <span class="k">if</span> <span class="n">num_clusters</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+    <span class="n">sort_args</span> <span class="o">=</span> <span class="n">argsort</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span>
+    <span class="n">clusters</span> <span class="o">=</span> <span class="n">clusters</span><span class="p">[</span><span class="n">sort_args</span><span class="p">]</span>
+    <span class="n">starts</span> <span class="o">=</span> <span class="n">where</span><span class="p">(</span><span class="n">r_</span><span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="n">clusters</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">clusters</span><span class="p">[</span><span class="mi">1</span><span class="p">:]])[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">starts</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"A clustered covariance requires at least two clusters, but clusters "</span>
             <span class="s2">"has one group."</span>
         <span class="p">)</span>
-
-    <span class="n">sort_args</span> <span class="o">=</span> <span class="n">argsort</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span>
-    <span class="n">clusters</span> <span class="o">=</span> <span class="n">clusters</span><span class="p">[</span><span class="n">sort_args</span><span class="p">]</span>
-    <span class="n">locs</span> <span class="o">=</span> <span class="n">where</span><span class="p">(</span><span class="n">r_</span><span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="n">clusters</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">clusters</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="kc">True</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">z</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">sort_args</span><span class="p">]</span>
-    <span class="n">n</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span>
-    <span class="n">s</span> <span class="o">=</span> <span class="n">zeros</span><span class="p">((</span><span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">))</span>
-
-    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_clusters</span><span class="p">):</span>
-        <span class="n">st</span><span class="p">,</span> <span class="n">en</span> <span class="o">=</span> <span class="n">locs</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">locs</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
-        <span class="n">z_bar</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">st</span><span class="p">:</span><span class="n">en</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
-        <span class="n">s</span> <span class="o">+=</span> <span class="n">z_bar</span> <span class="o">@</span> <span class="n">z_bar</span><span class="o">.</span><span class="n">T</span>
-
-    <span class="n">s</span> <span class="o">/=</span> <span class="n">n</span>
-    <span class="k">return</span> <span class="n">s</span></div>
+    <span class="n">group_sums</span> <span class="o">=</span> <span class="n">add</span><span class="o">.</span><span class="n">reduceat</span><span class="p">(</span><span class="n">z</span><span class="p">[</span><span class="n">sort_args</span><span class="p">],</span> <span class="n">starts</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">float64</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">group_sums</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">group_sums</span><span class="p">)</span> <span class="o">/</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
 
