@@ -1145,8 +1145,7 @@ def test_sur_singular_sigma_collinear_equations():
     [
         (np.array([[1.0, np.nan], [np.nan, 1.0]]), "missing or infinite"),
         (np.array([[1.0, 0.5], [0.0, 1.0]]), "symmetric"),
-        (np.array([[1.0, 1.0], [1.0, 1.0]]), "positive definite"),
-        (np.array([[1.0, 2.0], [2.0, 1.0]]), "positive definite"),
+        (np.array([[1.0, 2.0], [2.0, 1.0]]), "positive semidefinite"),
     ],
 )
 def test_sur_invalid_user_sigma(bad_sigma, match):
@@ -1161,6 +1160,17 @@ def test_sur_invalid_user_sigma(bad_sigma, match):
     }
     with pytest.raises(ValueError, match=match):
         SUR(eqs, sigma=bad_sigma)
+
+
+def test_singular_user_sigma_in_diagonal_gls():
+    rng = np.random.default_rng(2)
+    eqs = {key: (rng.normal(size=20), rng.normal(size=20)) for key in ("a", "b")}
+    model = SUR(eqs, sigma=np.ones((2, 2)))
+    expected = SUR(eqs, sigma=np.eye(2)).fit(method="gls")
+    assert_allclose(model.fit(method="gls", full_cov=False).params, expected.params)
+    assert_allclose(model.fit(method="ols").params, expected.params)
+    with pytest.raises(np.linalg.LinAlgError, match="singular"):
+        model.fit(method="gls", full_cov=True)
 
 
 def test_inv_matrix_sqrt_not_positive_definite():

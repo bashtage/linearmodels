@@ -453,7 +453,6 @@ class _SystemModelBase:
         ],
         *,
         sigma: linearmodels.typing.data.ArrayLike | None = None,
-        allow_singular_sigma: bool = False,
     ) -> None:
         if not isinstance(equations, Mapping):
             raise TypeError("equations must be a dictionary-like")
@@ -464,9 +463,7 @@ class _SystemModelBase:
         self._equations = equations
         self._sigma = None
         if sigma is not None:
-            self._sigma = self._validate_sigma(
-                sigma, len(self._equations), allow_singular_sigma
-            )
+            self._sigma = self._validate_sigma(sigma, len(self._equations))
         self._param_names: list[str] = []
         self._eq_labels: list[str] = []
         self._dependent: list[IVData] = []
@@ -919,7 +916,7 @@ class _SystemModelBase:
 
     @staticmethod
     def _validate_sigma(
-        sigma: linearmodels.typing.data.ArrayLike, k: int, allow_singular: bool
+        sigma: linearmodels.typing.data.ArrayLike, k: int
     ) -> linearmodels.typing.data.Float64Array:
         """Validate a user-provided residual covariance for the estimator."""
         sigma_arr = np.asarray(sigma, dtype=float)
@@ -934,11 +931,8 @@ class _SystemModelBase:
         if np.max(np.abs(sigma_arr - sigma_arr.T)) > 1e-8 * scale:
             raise ValueError("sigma must be symmetric.")
         sigma_arr = 0.5 * sigma_arr + 0.5 * sigma_arr.T
-        if not covariance_is_definite(sigma_arr, allow_singular=allow_singular):
-            requirement = (
-                "positive semidefinite" if allow_singular else "positive definite"
-            )
-            raise ValueError(f"sigma must be {requirement}.")
+        if not covariance_is_definite(sigma_arr, allow_singular=True):
+            raise ValueError("sigma must be positive semidefinite.")
         return sigma_arr
 
     @staticmethod
@@ -2390,7 +2384,7 @@ class IVSystemGMM(_SystemModelBase):
         weight_type: str = "robust",
         **weight_config: bool | str | float,
     ) -> None:
-        super().__init__(equations, sigma=sigma, allow_singular_sigma=True)
+        super().__init__(equations, sigma=sigma)
         weight_type = lower_option(weight_type)
         self._weight_type = weight_type
         self._weight_config = weight_config
