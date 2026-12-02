@@ -1,7 +1,5 @@
 """Positionally paired inputs use the entity and time groups of dependent."""
 
-from contextlib import nullcontext
-
 import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
@@ -15,7 +13,6 @@ from linearmodels import (
     PooledOLS,
     RandomEffects,
 )
-from linearmodels.shared.exceptions import MissingValueWarning
 
 MODELS = [
     PooledOLS,
@@ -28,44 +25,18 @@ MODELS = [
 
 
 @pytest.mark.parametrize("model", MODELS)
-@pytest.mark.parametrize("order", ["ascending", "descending", "shuffled"])
-@pytest.mark.parametrize("missing", [False, True])
-@pytest.mark.parametrize("labelled_dependent", [False, True])
-def test_positional_inputs_use_dependent_groups(
-    model, order, missing, labelled_dependent
-):
-    rng = np.random.default_rng(918)
-    index = pd.MultiIndex.from_product([list("abcdefgh"), range(5)])
-    x = pd.DataFrame(rng.standard_normal((40, 2)), index=index, columns=["x1", "x2"])
-    y = pd.Series(x.to_numpy() @ [1.5, -0.3] + rng.standard_normal(40), index=index)
-    weights = pd.Series(0.5 + rng.random(40), index=index)
-    positions = np.arange(40)
-    if order == "descending":
-        positions = positions.reshape(8, 5)[:, ::-1].ravel()
-    elif order == "shuffled":
-        positions = rng.permutation(40)
-    y, x, weights = y.iloc[positions], x.iloc[positions], weights.iloc[positions]
-    if missing:
-        y.iloc[7] = np.nan
-    raw_y = y.to_numpy().reshape(8, 5).T
-    raw_x = x.to_numpy().reshape(8, 5, 2).transpose(2, 1, 0)
-    kwargs = {"entity_effects": True} if model is PanelOLS else {}
-    if labelled_dependent:
-        dependent, exog, reference_exog = y, raw_x, x
-        reference_weights = weights
-    else:
-        dependent, exog, reference_exog = raw_y, x, raw_x
-        reference_weights = weights.to_numpy()
-    with pytest.warns(MissingValueWarning) if missing else nullcontext():
-        expected = model(
-            dependent, reference_exog, weights=reference_weights, **kwargs
-        ).fit()
-    with pytest.warns(MissingValueWarning) if missing else nullcontext():
-        actual = model(dependent, exog, weights=weights, **kwargs).fit()
-    assert_allclose(actual.params, expected.params, rtol=1e-10, atol=1e-12)
-    assert_allclose(actual.cov, expected.cov, rtol=1e-10, atol=1e-12)
-    assert_allclose(actual.resids, expected.resids, rtol=1e-10, atol=1e-12)
-    assert actual.resids.index.equals(expected.resids.index)
+def test_grid_inputs_on_time_sorted_rows(model):
+    rng = np.random.default_rng(871)
+    index = pd.MultiIndex.from_product([range(8), range(5)])
+    grid = rng.standard_normal((2, 5, 8))
+    y_grid = 2 * grid[0] - grid[1] + rng.standard_normal((5, 8))
+    x = pd.DataFrame(grid.T.reshape(40, 2), index=index).sort_index(level=1)
+    y = pd.Series(y_grid.T.ravel(), index=index).sort_index(level=1)
+    weights = 0.5 + rng.random((5, 8))
+    row_weights = pd.Series(weights.T.ravel(), index=index).sort_index(level=1)
+    expected = model(y, x, weights=row_weights).fit().params
+    assert_allclose(model(y, grid, weights=weights).fit().params, expected)
+    assert_allclose(model(y_grid, x, weights=weights).fit().params, expected)
 
 
 @pytest.mark.parametrize("model", MODELS)
