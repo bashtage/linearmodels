@@ -106,8 +106,9 @@ def test_panel(frame, cls, formula):
     assert_allclose(np.squeeze(by_model), expected, rtol=1e-10)
 
 
+@pytest.mark.parametrize("as_string", [False, True], ids=["dict", "string"])
 @pytest.mark.parametrize("cls", SYSTEM_MODELS)
-def test_system(frame, cls):
+def test_system(frame, cls, as_string):
     if cls is SUR:
         formula = {
             "y": "y ~ 1 + center(x) + C(c) + e",
@@ -118,6 +119,9 @@ def test_system(frame, cls):
             "y": "y ~ 1 + center(x) + C(c) + [e ~ z]",
             "y2": "y2 ~ 1 + center(x) + C(c)",
         }
+    if as_string:
+        # "{y ~ ...} {y2 ~ ...}" has the equation labels y and y2
+        formula = " ".join(f"{{{f}}}" for f in formula.values())
     mod = cls.from_formula(formula, frame)
     res = mod.fit()
     new = frame.loc[frame["c"] != "a"].iloc[:10]
