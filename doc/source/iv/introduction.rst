@@ -484,6 +484,14 @@ two effects when you want panel-style output and inference that matches Stata's
 ``xtreg``, and to use ``AbsorbingLS`` for more than two effects, for effects
 interacted with continuous variables, and for models with very many groups.
 
+The non-absorbed regressors can also be specified with a formula, while the
+effects are passed separately to ``absorb``.
+
+.. code-block:: python
+
+   mod = AbsorbingLS.from_formula("y ~ 1 + x", data, absorb=data[["firm"]])
+   res = mod.fit()
+
 .. _iv-many-dummies:
 
 Models with Many Dummy Variables
