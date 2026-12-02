@@ -81,6 +81,10 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Bug fixes
 
+- ``conf_int`` raises a ``ValueError`` when ``level`` is not strictly between 0
+  and 1. 7.1 returned intervals of NaN for a level above 1 (such as 95 for 95%),
+  intervals with the lower bound above the upper for a negative level, and
+  zero-width or infinite intervals for 0 and 1 (:issue:`ISSUE`).
 - A negative ``bandwidth`` now raises a ``ValueError`` in the kernel covariance
   estimators of the panel and IV models and in the kernel weight matrix of the IV GMM
   estimators, as it already did for the system and asset pricing models. 7.1 accepted

@@ -192,10 +192,17 @@ class _CommonResults(_SummaryStr):
         DataFrame
             Confidence interval of the form [lower, upper] for each parameter.
 
+        Raises
+        ------
+        ValueError
+            If level is not strictly between 0 and 1.
+
         Notes
         -----
         Uses a t(df_resid) if ``debiased`` is True, else normal.
         """
+        if not 0.0 < level < 1.0:
+            raise ValueError(f"level must be strictly between 0 and 1. Got {level}.")
         ci_quantiles = [(1 - level) / 2, 1 - (1 - level) / 2]
         if self._debiased:
             q = stats.t.ppf(ci_quantiles, self.df_resid)
