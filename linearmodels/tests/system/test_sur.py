@@ -1167,3 +1167,15 @@ def test_inv_matrix_sqrt_not_positive_definite():
     for mat in [np.array([[1.0, 1.0], [1.0, 1.0]]), np.array([[1.0, 2.0], [2.0, 1.0]])]:
         with pytest.raises(np.linalg.LinAlgError, match="not positive definite"):
             inv_matrix_sqrt(mat)
+
+
+def test_gls_covariance_in_different_units():
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=40)
+    y = rng.normal(size=40)
+    eqs = {"a": (y, x), "b": (1e8 * y, x)}
+    sigma = np.diag([1.0, 1e16])
+    mod = SUR(eqs, sigma=sigma)
+    fit = mod.fit(method="gls", full_cov=False)
+    assert_allclose(fit.params.iloc[0], fit.params.iloc[1] / 1e8)
+    assert_allclose(inv_matrix_sqrt(sigma), np.diag([1.0, 1e-8]), atol=0)

@@ -53,6 +53,7 @@ from linearmodels.system._utility import (
     blocked_cross_prod,
     blocked_diag_product,
     blocked_inner_prod,
+    covariance_is_definite,
     inv_matrix_sqrt,
 )
 from linearmodels.system.covariance import (
@@ -452,6 +453,7 @@ class _SystemModelBase:
         ],
         *,
         sigma: linearmodels.typing.data.ArrayLike | None = None,
+        allow_singular_sigma: bool = False,
     ) -> None:
         if not isinstance(equations, Mapping):
             raise TypeError("equations must be a dictionary-like")
@@ -462,7 +464,9 @@ class _SystemModelBase:
         self._equations = equations
         self._sigma = None
         if sigma is not None:
-            self._sigma = self._validate_sigma(sigma, len(self._equations))
+            self._sigma = self._validate_sigma(
+                sigma, len(self._equations), allow_singular_sigma
+            )
         self._param_names: list[str] = []
         self._eq_labels: list[str] = []
         self._dependent: list[IVData] = []
@@ -915,9 +919,9 @@ class _SystemModelBase:
 
     @staticmethod
     def _validate_sigma(
-        sigma: linearmodels.typing.data.ArrayLike, k: int
+        sigma: linearmodels.typing.data.ArrayLike, k: int, allow_singular: bool
     ) -> linearmodels.typing.data.Float64Array:
-        """Check that user-provided sigma is symmetric positive definite."""
+        """Validate a user-provided residual covariance for the estimator."""
         sigma_arr = np.asarray(sigma, dtype=float)
         if sigma_arr.shape != (k, k):
             raise ValueError(
@@ -929,9 +933,12 @@ class _SystemModelBase:
         scale = float(np.max(np.abs(sigma_arr)))
         if np.max(np.abs(sigma_arr - sigma_arr.T)) > 1e-8 * scale:
             raise ValueError("sigma must be symmetric.")
-        vals = np.linalg.eigvalsh((sigma_arr + sigma_arr.T) / 2)
-        if not (vals[-1] > 0 and vals[0] > k * np.finfo(float).eps * vals[-1]):
-            raise ValueError("sigma must be positive definite.")
+        sigma_arr = 0.5 * sigma_arr + 0.5 * sigma_arr.T
+        if not covariance_is_definite(sigma_arr, allow_singular=allow_singular):
+            requirement = (
+                "positive semidefinite" if allow_singular else "positive definite"
+            )
+            raise ValueError(f"sigma must be {requirement}.")
         return sigma_arr
 
     @staticmethod
@@ -942,8 +949,7 @@ class _SystemModelBase:
         user_sigma: bool,
     ) -> None:
         k = sigma.shape[0]
-        vals = np.linalg.eigvalsh((sigma + sigma.T) / 2)
-        if not (vals[-1] > 0 and vals[0] > k * np.finfo(float).eps * vals[-1]):
+        if not covariance_is_definite(sigma):
             if not user_sigma and full_cov and nobs < k:
                 raise np.linalg.LinAlgError(
                     f"The residual covariance matrix is singular because there are "
@@ -1360,7 +1366,7 @@ class _SystemModelBase:
 
         mcelroy = np.nan
         # Check that the matrix is invertible
-        if np.linalg.matrix_rank(sigma) == sigma.shape[0]:
+        if covariance_is_definite(sigma):
             # McElroy
             sigma_m12 = inv_matrix_sqrt(sigma)
             std_eps = eps @ sigma_m12
@@ -2384,7 +2390,7 @@ class IVSystemGMM(_SystemModelBase):
         weight_type: str = "robust",
         **weight_config: bool | str | float,
     ) -> None:
-        super().__init__(equations, sigma=sigma)
+        super().__init__(equations, sigma=sigma, allow_singular_sigma=True)
         weight_type = lower_option(weight_type)
         self._weight_type = weight_type
         self._weight_config = weight_config

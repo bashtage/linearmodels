@@ -217,6 +217,25 @@ def blocked_full_inner_product(
     return x.T @ sx
 
 
+def covariance_is_definite(
+    s: linearmodels.typing.data.Float64Array, *, allow_singular: bool = False
+) -> bool:
+    """Check the spectrum in correlation units so equation scales do not set the tolerance."""
+    variances = np.diag(s)
+    if np.any(variances < 0):
+        return False
+    zero = variances == 0
+    if np.any(zero) and (not allow_singular or np.any(s[zero] != 0)):
+        return False
+    scales = np.sqrt(np.where(zero, 1.0, variances))
+    corr = s / scales[:, None] / scales
+    if not np.isfinite(corr).all():
+        return False
+    vals = np.linalg.eigvalsh(corr)
+    tol = len(s) * np.finfo(float).eps * vals[-1]
+    return bool(vals[0] >= -tol if allow_singular else vals[0] > tol)
+
+
 def inv_matrix_sqrt(
     s: linearmodels.typing.data.Float64Array,
 ) -> linearmodels.typing.data.Float64Array:
@@ -233,14 +252,15 @@ def inv_matrix_sqrt(
     ndarray
         The inverse of the symmetric square root of ``s``.
     """
-    vals, vecs = np.linalg.eigh(s)
-    if not (vals[-1] > 0 and vals[0] > s.shape[0] * np.finfo(float).eps * vals[-1]):
+    if not covariance_is_definite(s):
         raise np.linalg.LinAlgError(
             "The matrix is not positive definite, so its inverse square root "
             "is not defined."
         )
-    inv_sqrt_vals = 1.0 / np.sqrt(vals)
-    out = vecs @ np.diag(inv_sqrt_vals) @ vecs.T
+    # The singular values of the Cholesky factor are the square roots of the
+    # covariance eigenvalues, retaining precision across different equation scales.
+    vecs, roots, _ = np.linalg.svd(np.linalg.cholesky(s))
+    out = (vecs / roots) @ vecs.T
     return (out + out.T) / 2
 
 
