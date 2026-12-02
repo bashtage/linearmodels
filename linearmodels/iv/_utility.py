@@ -15,6 +15,7 @@ import numpy as np
 from pandas import DataFrame
 from scipy.linalg import qr as sp_qr, qr_multiply, solve_triangular
 
+from linearmodels.shared.utility import model_matrix_from_spec
 import linearmodels.typing.data
 
 PARSING_ERROR = """
@@ -387,7 +388,9 @@ class IVFormulaParser:
         The ``model_specs`` of a parser of the same formula. If provided, the
         variables are built with the categories and the state of the
         transformations, such as ``center``, of that parser's data, and not of
-        ``data``. Used to construct out-of-sample predictions.
+        ``data``, and a level of a categorical variable that is not in that
+        parser's data raises a ``ValueError``. Used to construct out-of-sample
+        predictions.
 
     Raises
     ------
@@ -490,7 +493,7 @@ class IVFormulaParser:
                 na_action=fNAAction("ignore"),
             )
         else:
-            mm = spec.get_model_matrix(self._data, context=self._context)
+            mm = model_matrix_from_spec(spec, self._data, self._context)
         self._model_specs[name] = mm.model_spec
         return DataFrame(mm)
 

@@ -441,8 +441,9 @@ class _IVModelBase:
         ValueError
             If ``data`` is used and the model was not created using a formula,
             if ``data`` is used with ``exog`` or ``endog``, if none of ``exog``,
-            ``endog`` and ``data`` is provided, or if ``exog`` and ``endog`` have
-            different numbers of rows.
+            ``endog`` and ``data`` is provided, if ``exog`` and ``endog`` have
+            different numbers of rows, or if a categorical variable has a level in
+            ``data`` that is not in the estimation data.
 
         Warns
         -----

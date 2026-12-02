@@ -5,7 +5,8 @@ The formula was evaluated again on the new data, so that stateful transforms, su
 ``center``, used the new data and the predictions were silently wrong, and categorical
 variables had the levels of the new data. New data without the base level, or without
 any other level, raised an error about the number of columns. The specifications of the
-model matrices of the estimation data are now used.
+model matrices of the estimation data are now used. A level that is not in the
+estimation data raises a ValueError, since formulaic encodes it as the base level.
 """
 
 import numpy as np
@@ -126,3 +127,71 @@ def test_system(frame, cls):
         params.index = [p[len(key) + 1 :] for p in params.index]
         expected = by_hand(params, frame, new, endog=endog)
         assert_allclose(np.asarray(pred[key]), expected, rtol=1e-10)
+
+
+def with_new_levels(frame):
+    new = frame.iloc[:10].copy()
+    new.loc[new.index[[2, 5]], "c"] = ["d", "e"]
+    return new
+
+
+NEW_LEVELS = r"C\(c\): 'd', 'e'"
+
+
+@pytest.mark.parametrize("cls", IV_MODELS)
+def test_iv_new_level(frame, cls):
+    # formulaic encoded the new levels as the base level, with a DataMismatchWarning
+    mod = cls.from_formula("y ~ 1 + center(x) + C(c) + [e ~ z]", frame)
+    res = mod.fit()
+    new = with_new_levels(frame)
+    with pytest.raises(ValueError, match=NEW_LEVELS):
+        res.predict(data=new)
+    with pytest.raises(ValueError, match=NEW_LEVELS):
+        mod.predict(res.params, data=new)
+
+    # A string column is a categorical variable without C()
+    res = cls.from_formula("y ~ 1 + center(x) + c + [e ~ z]", frame).fit()
+    with pytest.raises(ValueError, match=r"\. c: 'd', 'e'"):
+        res.predict(data=new)
+
+
+def test_iv_levels_in_other_order(frame):
+    # The levels of a categorical in another order are not new levels
+    res = IV2SLS.from_formula("y ~ 1 + center(x) + C(c) + [e ~ z]", frame).fit()
+    new = frame.iloc[:10].copy()
+    new["c"] = pd.Categorical(new["c"], categories=["c", "b", "a"])
+    expected = by_hand(res.params, frame, frame.iloc[:10])
+    assert_allclose(np.squeeze(res.predict(data=new)), expected, rtol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("cls", "formula"), [(c, f) for c, f in PANEL_MODELS if "C(c)" in f]
+)
+def test_panel_new_level(frame, cls, formula):
+    panel = frame.copy()
+    panel.index = pd.MultiIndex.from_product(
+        [np.arange(30), pd.date_range("2000-01-01", periods=10, freq="YS")]
+    )
+    mod = cls.from_formula(formula, panel)
+    res = mod.fit()
+    new = with_new_levels(panel)
+    with pytest.raises(ValueError, match=NEW_LEVELS):
+        res.predict(data=new)
+    with pytest.raises(ValueError, match=NEW_LEVELS):
+        mod.predict(res.params, data=new)
+
+
+@pytest.mark.parametrize("cls", SYSTEM_MODELS)
+def test_system_new_level(frame, cls):
+    endog = "e" if cls is SUR else "[e ~ z]"
+    formula = {
+        "y": f"y ~ 1 + center(x) + C(c) + {endog}",
+        "y2": "y2 ~ 1 + center(x) + C(c)",
+    }
+    mod = cls.from_formula(formula, frame)
+    res = mod.fit()
+    new = with_new_levels(frame)
+    with pytest.raises(ValueError, match=NEW_LEVELS):
+        res.predict(data=new)
+    with pytest.raises(ValueError, match=NEW_LEVELS):
+        mod.predict(res.params, data=new)

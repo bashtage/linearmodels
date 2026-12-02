@@ -389,8 +389,10 @@ class SystemResults(_CommonResults):
         Raises
         ------
         ValueError
-            If both ``equations`` and ``data`` are provided, or if neither
-            ``fitted`` nor ``idiosyncratic`` is selected for in-sample predictions.
+            If both ``equations`` and ``data`` are provided, if neither
+            ``fitted`` nor ``idiosyncratic`` is selected for in-sample predictions,
+            or if a categorical variable has a level in ``data`` that is not in the
+            estimation data.
 
         Notes
         -----

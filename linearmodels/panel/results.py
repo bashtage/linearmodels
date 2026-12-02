@@ -606,8 +606,9 @@ class PanelResults(_SummaryStr):
         ------
         ValueError
             If both `exog` and `data` are provided, if no in-sample output
-            is selected, or if `effects` or `idiosyncratic` is requested for
-            out-of-sample predictions.
+            is selected, if `effects` or `idiosyncratic` is requested for
+            out-of-sample predictions, or if a categorical variable has a level
+            in `data` that is not in the estimation data.
 
         Notes
         -----

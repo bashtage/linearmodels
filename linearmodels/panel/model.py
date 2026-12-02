@@ -81,7 +81,12 @@ from linearmodels.shared.inputs import as_array_like, as_float64
 from linearmodels.shared.linalg import has_constant
 from linearmodels.shared.rsquared import r_squared, total_ss_is_zero
 from linearmodels.shared.typed_getters import get_panel_data_like
-from linearmodels.shared.utility import AttrDict, ensure_unique_column, panel_to_frame
+from linearmodels.shared.utility import (
+    AttrDict,
+    ensure_unique_column,
+    model_matrix_from_spec,
+    panel_to_frame,
+)
 from linearmodels.shared.weights import check_weights, normalize_weights
 from linearmodels.typing import BoolArray
 import linearmodels.typing.data
@@ -312,7 +317,9 @@ class PanelFormulaParser:
         The ``model_specs`` of a parser of the same formula. If provided, the
         variables are built with the categories and the state of the
         transformations, such as ``center``, of that parser's data, and not of
-        ``data``. Used to construct out-of-sample predictions.
+        ``data``, and a level of a categorical variable that is not in that
+        parser's data raises a ``ValueError``. Used to construct out-of-sample
+        predictions.
 
     Notes
     -----
@@ -415,7 +422,7 @@ class PanelFormulaParser:
                 na_action=self._na_action,
             )
         else:
-            mm = spec.get_model_matrix(self._data.dataframe, context=self._context)
+            mm = model_matrix_from_spec(spec, self._data.dataframe, self._context)
         self._model_specs[name] = mm.model_spec
         return DataFrame(mm)
 
@@ -1633,8 +1640,10 @@ class _PanelModelBase:
         ------
         ValueError
             If `data` is provided and the model was not created using a formula,
-            if both `exog` and `data` are provided, if neither is provided, or
-            if `exog` does not have as many columns as there are parameters.
+            if both `exog` and `data` are provided, if neither is provided, if
+            `exog` does not have as many columns as there are parameters, or if a
+            categorical variable has a level in `data` that is not in the
+            estimation data.
         TypeError
             If `exog` is a container that is not supported, e.g., a list or a tuple.
 
@@ -2147,8 +2156,10 @@ class PooledOLS(_PanelModelBase):
         ------
         ValueError
             If `data` is provided and the model was not created using a formula,
-            if both `exog` and `data` are provided, if neither is provided, or
-            if `exog` does not have as many columns as there are parameters.
+            if both `exog` and `data` are provided, if neither is provided, if
+            `exog` does not have as many columns as there are parameters, or if a
+            categorical variable has a level in `data` that is not in the
+            estimation data.
         TypeError
             If `exog` is a container that is not supported, e.g., a list or a tuple.
 

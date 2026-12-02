@@ -233,7 +233,9 @@ class SystemFormulaParser:
         The ``model_specs`` of a parser of the same formula. If provided, the
         variables are built with the categories and the state of the
         transformations, such as ``center``, of that parser's data, and not of
-        ``data``. Used to construct out-of-sample predictions.
+        ``data``, and a level of a categorical variable that is not in that
+        parser's data raises a ``ValueError``. Used to construct out-of-sample
+        predictions.
     """
 
     def __init__(
@@ -831,8 +833,10 @@ class _SystemModelBase:
         Raises
         ------
         ValueError
-            If neither ``equations`` nor ``data`` is provided, or if ``params`` does
-            not have one element for each parameter of the model.
+            If neither ``equations`` nor ``data`` is provided, if ``params`` does
+            not have one element for each parameter of the model, or if a
+            categorical variable has a level in ``data`` that is not in the
+            estimation data.
 
         Notes
         -----
