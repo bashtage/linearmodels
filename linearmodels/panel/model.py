@@ -86,6 +86,7 @@ from linearmodels.shared.utility import (
     ensure_unique_column,
     model_matrix_from_spec,
     panel_to_frame,
+    set_missing_rows,
 )
 from linearmodels.shared.weights import check_weights, normalize_weights
 from linearmodels.typing import BoolArray
@@ -424,7 +425,9 @@ class PanelFormulaParser:
         else:
             mm = model_matrix_from_spec(spec, self._data.dataframe, self._context)
         self._model_specs[name] = mm.model_spec
-        return DataFrame(mm)
+        return set_missing_rows(
+            DataFrame(mm), mm.model_spec, self._data.dataframe, self._context
+        )
 
     @property
     def model_specs(self) -> dict[str, ModelSpec]:
@@ -1952,6 +1955,13 @@ class PooledOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import PooledOLS
@@ -2834,6 +2844,15 @@ class PanelOLS(_PanelModelBase):
         -------
         PanelOLS
             Model specified using the formula.
+
+        Notes
+        -----
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -4138,6 +4157,13 @@ class BetweenOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import BetweenOLS
@@ -4693,6 +4719,13 @@ class FirstDifferenceOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import FirstDifferenceOLS
@@ -4876,6 +4909,13 @@ class RandomEffects(_PanelModelBase):
         -----
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -5827,6 +5867,13 @@ class FamaMacBeth(_PanelModelBase):
         -----
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
