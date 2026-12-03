@@ -9,7 +9,7 @@ from typing import Any, NamedTuple, Union, cast
 import warnings
 
 from formulaic.formula import Formula
-from formulaic.model_spec import NAAction
+from formulaic.model_spec import ModelSpec, NAAction
 from formulaic.parser.algos.tokenize import tokenize
 from formulaic.utils.context import capture_context
 import numpy as np
@@ -81,7 +81,12 @@ from linearmodels.shared.inputs import as_array_like, as_float64
 from linearmodels.shared.linalg import has_constant
 from linearmodels.shared.rsquared import r_squared, total_ss_is_zero
 from linearmodels.shared.typed_getters import get_panel_data_like
-from linearmodels.shared.utility import AttrDict, ensure_unique_column, panel_to_frame
+from linearmodels.shared.utility import (
+    AttrDict,
+    ensure_unique_column,
+    model_matrix_from_spec,
+    panel_to_frame,
+)
 from linearmodels.shared.weights import check_weights, normalize_weights
 from linearmodels.typing import BoolArray
 import linearmodels.typing.data
@@ -308,6 +313,13 @@ class PanelFormulaParser:
     context : Mapping of str to object, optional
         The variables that the formula can use, by name. If not provided, it is
         captured at the stack depth `eval_env`.
+    model_specs : Mapping of str to ModelSpec, optional
+        The ``model_specs`` of a parser of the same formula. If provided, the
+        variables are built with the categories and the state of the
+        transformations, such as ``center``, of that parser's data, and not of
+        ``data``, and a level of a categorical variable that is not in that
+        parser's data raises a ``ValueError``. Used to construct out-of-sample
+        predictions.
 
     Notes
     -----
@@ -320,6 +332,7 @@ class PanelFormulaParser:
         data: PanelDataLike,
         eval_env: int = 2,
         context: Mapping[str, Any] | None = None,
+        model_specs: Mapping[str, ModelSpec] | None = None,
     ) -> None:
         self._formula = formula
         self._data = _panel_data(data, "data", "x", convert_dummies=False, copy=False)
@@ -329,6 +342,7 @@ class PanelFormulaParser:
             self._context = capture_context(eval_env)
         else:
             self._context = context
+        self._model_specs: dict[str, ModelSpec] = dict(model_specs or {})
         self._dependent = self._exog = None
         self._parse()
 
@@ -399,27 +413,33 @@ class PanelFormulaParser:
         out = self.dependent, self.exog
         return out
 
-    @property
-    def dependent(self) -> DataFrame:
-        """DataFrame containing the dependent variable."""
-        return DataFrame(
-            Formula(self._lhs).get_model_matrix(
+    def _model_matrix(self, name: str, fmla: str) -> DataFrame:
+        spec = self._model_specs.get(name)
+        if spec is None:
+            mm = Formula(fmla).get_model_matrix(
                 self._data.dataframe,
                 context=self._context,
                 na_action=self._na_action,
             )
-        )
+        else:
+            mm = model_matrix_from_spec(spec, self._data.dataframe, self._context)
+        self._model_specs[name] = mm.model_spec
+        return DataFrame(mm)
+
+    @property
+    def model_specs(self) -> dict[str, ModelSpec]:
+        """Specifications of the variables that have been built, by name."""
+        return dict(self._model_specs)
+
+    @property
+    def dependent(self) -> DataFrame:
+        """DataFrame containing the dependent variable."""
+        return self._model_matrix("dependent", self._lhs)
 
     @property
     def exog(self) -> DataFrame:
         """DataFrame containing the exogenous variables."""
-        return DataFrame(
-            Formula(self._rhs).get_model_matrix(
-                self._data.dataframe,
-                context=self._context,
-                na_action=self._na_action,
-            )
-        )
+        return self._model_matrix("exog", self._rhs)
 
 
 class AmbiguityError(Exception):
@@ -673,6 +693,7 @@ class _PanelModelBase:
         self._original_index = self.dependent.index.copy()
         self._constant = False
         self._formula: str | None = None
+        self._model_specs: dict[str, ModelSpec] = {}
         self._is_weighted = True
         self._name = self.__class__.__name__
         self.weights = self._adapt_weights(weights)
@@ -1306,6 +1327,7 @@ class _PanelModelBase:
     @formula.setter
     def formula(self, value: str | None) -> None:  # numpydoc ignore=GL08
         self._formula = value
+        self._model_specs = {}
 
     @property
     def has_constant(self) -> bool:
@@ -1700,8 +1722,10 @@ class _PanelModelBase:
         ------
         ValueError
             If `data` is provided and the model was not created using a formula,
-            if both `exog` and `data` are provided, if neither is provided, or
-            if `exog` does not have as many columns as there are parameters.
+            if both `exog` and `data` are provided, if neither is provided, if
+            `exog` does not have as many columns as there are parameters, or if a
+            categorical variable has a level in `data` that is not in the
+            estimation data.
         TypeError
             If `exog` is a container that is not supported, e.g., a list or a tuple.
 
@@ -1711,6 +1735,12 @@ class _PanelModelBase:
 
            Calling without `exog` and `data` raises a ``ValueError``. It raised
            an ``AssertionError``.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
 
         If `data` is not None, then `exog` must be None.
         Predictions from models constructed using formulas can
@@ -1737,7 +1767,9 @@ class _PanelModelBase:
             assert data is not None
             if context is None:
                 context = capture_context(eval_env)
-            parser = PanelFormulaParser(self._formula, data, context=context)
+            parser = PanelFormulaParser(
+                self._formula, data, context=context, model_specs=self._model_specs
+            )
             exog = parser.exog
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
@@ -1932,6 +1964,7 @@ class PooledOLS(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def fit(
@@ -2211,8 +2244,10 @@ class PooledOLS(_PanelModelBase):
         ------
         ValueError
             If `data` is provided and the model was not created using a formula,
-            if both `exog` and `data` are provided, if neither is provided, or
-            if `exog` does not have as many columns as there are parameters.
+            if both `exog` and `data` are provided, if neither is provided, if
+            `exog` does not have as many columns as there are parameters, or if a
+            categorical variable has a level in `data` that is not in the
+            estimation data.
         TypeError
             If `exog` is a container that is not supported, e.g., a list or a tuple.
 
@@ -2222,6 +2257,12 @@ class PooledOLS(_PanelModelBase):
 
            Calling without `exog` and `data` raises a ``ValueError``. It raised
            an ``AssertionError``.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
 
         If `data` is not None, then `exog` must be None.
         Predictions from models constructed using formulas can
@@ -2248,7 +2289,9 @@ class PooledOLS(_PanelModelBase):
             assert data is not None
             if context is None:
                 context = capture_context(eval_env)
-            parser = PanelFormulaParser(self._formula, data, context=context)
+            parser = PanelFormulaParser(
+                self._formula, data, context=context, model_specs=self._model_specs
+            )
             exog = parser.exog
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
@@ -2821,6 +2864,7 @@ class PanelOLS(_PanelModelBase):
             check_rank=check_rank,
         )
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def _lsmr_path(
@@ -4106,6 +4150,7 @@ class BetweenOLS(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -4660,6 +4705,7 @@ class FirstDifferenceOLS(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -4843,6 +4889,7 @@ class RandomEffects(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def fit(
@@ -5793,4 +5840,5 @@ class FamaMacBeth(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod

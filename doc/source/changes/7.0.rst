@@ -52,6 +52,15 @@ be added to 7.1. 7.2 also contains the fixes below.
   instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
   number can differ greatly, so that a model whose weighted instruments are nearly
   collinear was accepted (:issue:`873`).
+- ``predict`` with ``data`` of a model created with ``from_formula`` builds the
+  regressors with the specification of the estimation data. Stateful transforms, such
+  as ``center``, ``scale``, ``bs`` and ``poly``, use the mean, scale, knots and
+  coefficients of the estimation data, and categorical variables keep its levels. 7.1
+  evaluated the formula again on the new data, so that predictions with a stateful
+  transform were wrong, new data without every level of a categorical variable raised
+  an error, and new data whose levels differ in order or set were silently encoded with
+  the wrong columns. New data with a level that is not in the estimation data raises a
+  ``ValueError``. The IV, panel and system models are affected (:issue:`884`).
 - The McElroy R-squared of the system models is computed when the residual variances of
   the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
   weighted residuals of GLS and the McElroy R-squared are more accurate when the

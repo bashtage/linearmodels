@@ -389,8 +389,10 @@ class SystemResults(_CommonResults):
         Raises
         ------
         ValueError
-            If both ``equations`` and ``data`` are provided, or if neither
-            ``fitted`` nor ``idiosyncratic`` is selected for in-sample predictions.
+            If both ``equations`` and ``data`` are provided, if neither
+            ``fitted`` nor ``idiosyncratic`` is selected for in-sample predictions,
+            or if a categorical variable has a level in ``data`` that is not in the
+            estimation data.
 
         Notes
         -----
@@ -411,6 +413,12 @@ class SystemResults(_CommonResults):
         `[equations[eqn]["exog"], equations[eqn]["endog"]]` where `eqn` is
         an equation label. These must correspond to the columns in the
         estimated model.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
         if equations is not None or data is not None:
             return self._out_of_sample(equations, data, missing, dataframe)
