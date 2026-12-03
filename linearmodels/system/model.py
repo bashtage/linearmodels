@@ -54,6 +54,7 @@ from linearmodels.system._utility import (
     blocked_cross_prod,
     blocked_diag_product,
     blocked_inner_prod,
+    covariance_is_definite,
     inv_matrix_sqrt,
 )
 from linearmodels.system.covariance import (
@@ -468,7 +469,12 @@ class _SystemModelBase:
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
     """
 
     def __init__(
@@ -490,13 +496,7 @@ class _SystemModelBase:
         self._equations = equations
         self._sigma = None
         if sigma is not None:
-            self._sigma = np.asarray(sigma)
-            k = len(self._equations)
-            if self._sigma.shape != (k, k):
-                raise ValueError(
-                    "sigma must be a square matrix with dimensions "
-                    "equal to the number of equations"
-                )
+            self._sigma = self._validate_sigma(sigma, len(self._equations))
         self._param_names: list[str] = []
         self._eq_labels: list[str] = []
         self._dependent: list[IVData] = []
@@ -668,8 +668,9 @@ class _SystemModelBase:
             self._param_names.extend([label + "_" + col for col in cols])
             if y.shape[0] <= x.shape[1]:
                 raise ValueError(
-                    "Fewer observations than variables in "
-                    "equation `{eq}`".format(eq=label)
+                    "Fewer observations than variables in equation `{eq}`".format(
+                        eq=label
+                    )
                 )
             if matrix_rank(x) < x.shape[1]:
                 raise ValueError(
@@ -682,8 +683,9 @@ class _SystemModelBase:
                 )
             if z.shape[1] > z.shape[0]:
                 raise ValueError(
-                    "Fewer observations than instruments in "
-                    "equation `{eq}`".format(eq=label)
+                    "Fewer observations than instruments in equation `{eq}`".format(
+                        eq=label
+                    )
                 )
             if matrix_rank(z) < z.shape[1]:
                 raise ValueError(
@@ -958,6 +960,49 @@ class _SystemModelBase:
                 self._xhat.append(z @ delta)
                 self._wxhat.append(wz @ delta)
 
+    @staticmethod
+    def _validate_sigma(
+        sigma: linearmodels.typing.data.ArrayLike, k: int
+    ) -> linearmodels.typing.data.Float64Array:
+        """Validate a user-provided residual covariance for the estimator."""
+        sigma_arr = np.asarray(sigma, dtype=float)
+        if sigma_arr.shape != (k, k):
+            raise ValueError(
+                "sigma must be a square matrix with dimensions "
+                "equal to the number of equations"
+            )
+        if not np.all(np.isfinite(sigma_arr)):
+            raise ValueError("sigma must not contain missing or infinite values.")
+        scale = float(np.max(np.abs(sigma_arr)))
+        if np.max(np.abs(sigma_arr - sigma_arr.T)) > 1e-8 * scale:
+            raise ValueError("sigma must be symmetric.")
+        sigma_arr = 0.5 * sigma_arr + 0.5 * sigma_arr.T
+        if not covariance_is_definite(sigma_arr, allow_singular=True):
+            raise ValueError("sigma must be positive semidefinite.")
+        return sigma_arr
+
+    @staticmethod
+    def _check_sigma_invertible(
+        sigma: linearmodels.typing.data.Float64Array,
+        nobs: int,
+        full_cov: bool,
+        user_sigma: bool,
+    ) -> None:
+        k = sigma.shape[0]
+        if not covariance_is_definite(sigma):
+            if not user_sigma and full_cov and nobs < k:
+                raise np.linalg.LinAlgError(
+                    f"The residual covariance matrix is singular because there are "
+                    f"fewer observations ({nobs}) than equations ({k}). Use "
+                    f"method='ols', full_cov=False, or provide a positive definite "
+                    f"sigma."
+                )
+            raise np.linalg.LinAlgError(
+                "The residual covariance matrix is singular and cannot be inverted "
+                "for GLS estimation. Use method='ols' or full_cov=False, or drop "
+                "linearly dependent equations."
+            )
+
     def _gls_estimate(
         self,
         eps: linearmodels.typing.data.Float64Array,
@@ -984,6 +1029,7 @@ class _SystemModelBase:
 
         if not full_cov:
             sigma = np.diag(np.diag(sigma))
+        self._check_sigma_invertible(sigma, nobs, full_cov, self._sigma is not None)
         sigma_inv = cast("linearmodels.typing.data.Float64Array", inv(sigma))
 
         k = len(wy)
@@ -1360,7 +1406,7 @@ class _SystemModelBase:
 
         mcelroy = np.nan
         # Check that the matrix is invertible
-        if np.linalg.matrix_rank(sigma) == sigma.shape[0]:
+        if covariance_is_definite(sigma):
             # McElroy
             sigma_m12 = inv_matrix_sqrt(sigma)
             std_eps = eps @ sigma_m12
@@ -1610,6 +1656,10 @@ class _LSSystemModelBase(_SystemModelBase):
         UnknownOptionError
             If ``cov_type`` or ``kernel`` is not supported. It is both a
             ``KeyError`` and a ``ValueError``.
+        numpy.linalg.LinAlgError
+            If ``method`` is "gls" and the residual covariance that GLS inverts
+            (``sigma``, or its estimate, or only their diagonal if ``full_cov`` is
+            False) is singular.
 
         See Also
         --------
@@ -1725,7 +1775,12 @@ class IV3SLS(_LSSystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
 
     Notes
     -----
@@ -1907,7 +1962,13 @@ class IV3SLS(_LSSystemModelBase):
         sigma : array_like, optional
             Prespecified residual covariance to use in GLS estimation, with shape
             (nequations, nequations). If not provided, FGLS is implemented based on
-            an estimate of sigma.
+            an estimate of sigma. It must be finite, symmetric and positive
+            semidefinite.
+
+            .. versionchanged:: 7.2
+
+               A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+               semidefinite.
         weights : dict of str to array_like, optional
             Dictionary like object (e.g. a DataFrame) containing variable
             weights.  Each entry must have the same number of observations as
@@ -1978,7 +2039,12 @@ class SUR(_LSSystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
 
     Notes
     -----
@@ -2165,7 +2231,13 @@ class SUR(_LSSystemModelBase):
         sigma : array_like, optional
             Prespecified residual covariance to use in GLS estimation, with shape
             (nequations, nequations). If not provided, FGLS is implemented based on
-            an estimate of sigma.
+            an estimate of sigma. It must be finite, symmetric and positive
+            semidefinite.
+
+            .. versionchanged:: 7.2
+
+               A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+               semidefinite.
         weights : dict of str to array_like, optional
             Dictionary like object (e.g. a DataFrame) containing variable
             weights.  Each entry must have the same number of observations as
@@ -2238,9 +2310,15 @@ class IVSystemGMM(_SystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma. Only used if weight_type is "unadjusted" or
-        "homoskedastic". A ``UserWarning`` is issued, and sigma is ignored, if it is
-        provided with another weight type.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+        Only used if weight_type is "unadjusted" or "homoskedastic". A
+        ``UserWarning`` is issued, and sigma is ignored, if it is provided with
+        another weight type.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
     weight_type : str, optional
         Name of moment condition weight function to use in the GMM estimation. The
         default is "robust". The names are not case sensitive. The supported weight

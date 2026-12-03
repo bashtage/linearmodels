@@ -49,9 +49,9 @@ Designed to work equally well with NumPy, Pandas or xarray data.
 
 ## Panel models
 
-Like [statsmodels](http://www.statsmodels.org) to include, supports
+Like [statsmodels](http://www.statsmodels.org), linearmodels supports
 formulas for specifying models. For example, the classic Grunfeld regression can be
-specified
+specified:
 
 ```python
 import numpy as np

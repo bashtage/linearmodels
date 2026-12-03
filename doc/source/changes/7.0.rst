@@ -11,6 +11,10 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: New features
 
+- ``AbsorbingLS.from_formula`` creates a model from a formula for the dependent
+  variable and the regressors that are not absorbed. The effects and interactions are
+  passed to ``absorb`` and ``interactions``, not written in the formula, so that they
+  stay sparse. ``AbsorbingLS.formula`` holds the formula (:issue:`371`, :issue:`890`).
 - ``IV2SLS.fit`` and ``IVLIML.fit`` have a ``method`` keyword, which the results report
   as ``fit_method``.
   ``method="qr"`` computes the estimates, their covariance and the kappa of LIML from QR
@@ -30,6 +34,11 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Changes that alter results
 
+- Panel models now place an unlabelled time-by-entity grid of dependent or exogenous values on
+  the same observations as a weights grid. When rows were sorted by time, 7.1
+  could pair a grid with the wrong observations. Inputs with one row per
+  observation follow row order and use the panel's groups for estimation
+  (:issue:`871`).
 - A missing value of a categorical or string column is a missing value of each of its
   dummy variables in ``IVData`` and ``PanelData``, so that the observation is dropped
   with a ``MissingValueWarning``. 7.1 converted it to a row of zeros, which kept the
@@ -52,6 +61,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   an error, and new data whose levels differ in order or set were silently encoded with
   the wrong columns. New data with a level that is not in the estimation data raises a
   ``ValueError``. The IV, panel and system models are affected (:issue:`884`).
+- The McElroy R-squared of the system models is computed when the residual variances of
+  the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
+  weighted residuals of GLS and the McElroy R-squared are more accurate when the
+  equations have very different scales, and change by rounding error otherwise
+  (:issue:`885`).
 
 .. rubric:: Backward-incompatible changes
 
@@ -60,13 +74,29 @@ be added to 7.1. 7.2 also contains the fixes below.
   ``idiosyncratic=True``, which are only available in sample, or with ``fitted=False``
   and no other output. 7.1 ignored these options and returned the fitted values
   (:issue:`768`, :issue:`849`).
+- ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` if ``sigma`` contains
+  missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
+  it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
+  weight type other than "unadjusted" (:issue:`885`).
 
 .. rubric:: Bug fixes
 
+- A negative ``bandwidth`` now raises a ``ValueError`` in the kernel covariance
+  estimators of the panel and IV models and in the kernel weight matrix of the IV GMM
+  estimators, as it already did for the system and asset pricing models. 7.1 accepted
+  it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
+  and with the quadratic spectral kernel the standard errors could differ
+  (:issue:`886`).
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- GLS estimation of ``SUR`` and ``IV3SLS`` raises a ``LinAlgError`` when the residual
+  covariance that it inverts is singular, as it is when there are more equations than
+  observations or when the residuals of some equations are linearly dependent, for
+  example share equations that sum to one. The check uses the correlation matrix, so it
+  does not depend on the units of the equations. 7.1 inverted the rounding error and
+  returned arbitrary estimates, at most with a ``RuntimeWarning`` (:issue:`885`).
 
 .. rubric:: Documentation and maintenance
 

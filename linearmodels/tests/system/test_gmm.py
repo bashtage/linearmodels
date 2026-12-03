@@ -464,3 +464,19 @@ def test_weighted_residuals_and_r2(weight_type):
         rss += direct.rss
         tss += direct.tss
     assert_allclose(res.rsquared, 1 - rss / tss)
+
+
+def test_singular_sigma_with_independent_moment_conditions():
+    rng = np.random.default_rng(42)
+    x = np.tile([0.0, 1.0], 12)
+    eqs = {
+        "a": {"dependent": rng.normal(size=x.size), "exog": x},
+        "b": {"dependent": rng.normal(size=x.size), "exog": 1 - x},
+    }
+    fit = IVSystemGMM(eqs, sigma=np.ones((2, 2)), weight_type="unadjusted").fit()
+    reference = IVSystemGMM(eqs, sigma=np.eye(2), weight_type="unadjusted").fit()
+    assert_allclose(fit.params, reference.params)
+    with pytest.raises(ValueError, match="positive semidefinite"):
+        IVSystemGMM(
+            eqs, sigma=np.array([[1.0, 2.0], [2.0, 1.0]]), weight_type="unadjusted"
+        )
