@@ -54,6 +54,7 @@ def results():
         ) + rng.standard_normal(nobs)
         equations[f"eq{i}"] = (system_dependent, system_exog)
     sur = SUR(equations).fit(debiased=False)
+    sur_debiased = SUR(equations).fit(debiased=True)
 
     return {
         "iv": iv,
@@ -62,6 +63,7 @@ def results():
         "sur": sur,
         "iv_debiased": iv_debiased,
         "panel_debiased": panel_debiased,
+        "sur_debiased": sur_debiased,
     }
 
 
@@ -95,7 +97,9 @@ def test_valid_conf_int_level(results, result_name):
     assert_allclose(result.conf_int().to_numpy(), expected, rtol=1e-10)
 
 
-@pytest.mark.parametrize("result_name", ["iv_debiased", "panel_debiased"])
+@pytest.mark.parametrize(
+    "result_name", ["iv_debiased", "panel_debiased", "sur_debiased"]
+)
 def test_valid_conf_int_level_debiased(results, result_name):
     result = results[result_name]
     critical_value = stats.t.ppf(0.95, result.df_resid)
