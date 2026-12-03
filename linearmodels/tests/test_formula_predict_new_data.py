@@ -168,6 +168,13 @@ def test_iv_levels_in_other_order(frame):
     assert_allclose(np.squeeze(res.predict(data=new)), expected, rtol=1e-10)
 
 
+def test_iv_new_level_in_one_of_two_categoricals(frame):
+    data = frame.assign(d=np.where(np.arange(frame.shape[0]) % 2, "p", "q"))
+    res = IV2SLS.from_formula("y ~ 1 + center(x) + C(c) + C(d) + [e ~ z]", data).fit()
+    with pytest.raises(ValueError, match=r"estimation data\. C\(c\): 'd', 'e'$"):
+        res.predict(data=with_new_levels(data))
+
+
 @pytest.mark.parametrize(
     ("cls", "formula"), [(c, f) for c, f in PANEL_MODELS if "C(c)" in f]
 )
