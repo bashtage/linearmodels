@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.system.results.SystemResults.predict - linearmodels v7.2 (+87)</title>
+        <title>linearmodels.system.results.SystemResults.predict - linearmodels v7.2 (+104)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+87)
+            linearmodels v7.2 (+104)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+87)
+    linearmodels v7.2 (+104)
   </label>
   
     <div class="md-nav__source">
@@ -2208,8 +2208,10 @@ the equation labels as keys.</p>
 <dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v3.1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">pandas.DataFrame</span></code></a> or <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> to <a class="reference external" href="https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v3.1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">pandas.DataFrame</span></code></a> or <a class="reference external" href="https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.Series.html#pandas.Series" title="(in pandas v3.1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">pandas.Series</span></code></a></p>
 </dd>
 <dt class="field-even" id="linearmodels.system.results.SystemResults.predict-raises">Raises<span class="colon">:</span><a class="headerlink" href="#linearmodels.system.results.SystemResults.predict-raises" title="Permalink to this headline">¶</a></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If both <code class="docutils literal notranslate"><span class="pre">equations</span></code> and <code class="docutils literal notranslate"><span class="pre">data</span></code> are provided, or if neither
-    <code class="docutils literal notranslate"><span class="pre">fitted</span></code> nor <code class="docutils literal notranslate"><span class="pre">idiosyncratic</span></code> is selected for in-sample predictions.</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If both <code class="docutils literal notranslate"><span class="pre">equations</span></code> and <code class="docutils literal notranslate"><span class="pre">data</span></code> are provided, if neither
+    <code class="docutils literal notranslate"><span class="pre">fitted</span></code> nor <code class="docutils literal notranslate"><span class="pre">idiosyncratic</span></code> is selected for in-sample predictions,
+    or if a categorical variable has a level in <code class="docutils literal notranslate"><span class="pre">data</span></code> that is not in the
+    estimation data.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
@@ -2228,6 +2230,11 @@ equation is assembled as
 <cite>[equations[eqn][“exog”], equations[eqn][“endog”]]</cite> where <cite>eqn</cite> is
 an equation label. These must correspond to the columns in the
 estimated model.</p>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>With <code class="docutils literal notranslate"><span class="pre">data</span></code>, the regressors are built with the categories and the state of
+the stateful transforms, such as <code class="docutils literal notranslate"><span class="pre">center</span></code>, of the estimation data. They
+were built from <code class="docutils literal notranslate"><span class="pre">data</span></code> alone.</p>
+</div>
 </dd></dl>
 
 

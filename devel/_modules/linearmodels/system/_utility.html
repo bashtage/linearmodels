@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system._utility - linearmodels v7.2 (+87)</title>
+        <title>linearmodels.system._utility - linearmodels v7.2 (+104)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+87)
+            linearmodels v7.2 (+104)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+87)
+    linearmodels v7.2 (+104)
   </label>
   
     <div class="md-nav__source">
@@ -746,6 +746,23 @@
     <span class="k">return</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">sx</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">covariance_is_definite</span><span class="p">(</span>
+    <span class="n">s</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_singular</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Check the spectrum in correlation units so equation scales do not set the tolerance."""</span>
+    <span class="n">variances</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">variances</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">zero</span> <span class="o">=</span> <span class="n">variances</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">zero</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">allow_singular</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="n">zero</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">scales</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">zero</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">variances</span><span class="p">))</span>
+    <span class="n">corr</span> <span class="o">=</span> <span class="n">s</span> <span class="o">/</span> <span class="n">scales</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">/</span> <span class="n">scales</span>
+    <span class="n">vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigvalsh</span><span class="p">(</span><span class="n">corr</span><span class="p">)</span>
+    <span class="n">tol</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span> <span class="o">*</span> <span class="n">vals</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">vals</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">tol</span> <span class="k">if</span> <span class="n">allow_singular</span> <span class="k">else</span> <span class="n">vals</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">tol</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">inv_matrix_sqrt</span><span class="p">(</span>
     <span class="n">s</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
@@ -762,9 +779,15 @@
 <span class="sd">    ndarray</span>
 <span class="sd">        The inverse of the symmetric square root of ``s``.</span>
 <span class="sd">    """</span>
-    <span class="n">vecs</span><span class="p">,</span> <span class="n">vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
-    <span class="n">vecs</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">vecs</span><span class="p">)</span>
-    <span class="n">out</span> <span class="o">=</span> <span class="n">vals</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">vecs</span><span class="p">)</span> <span class="o">@</span> <span class="n">vals</span><span class="o">.</span><span class="n">T</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">covariance_is_definite</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">(</span>
+            <span class="s2">"The matrix is not positive definite, so its inverse square root "</span>
+            <span class="s2">"is not defined."</span>
+        <span class="p">)</span>
+    <span class="c1"># The singular values of the Cholesky factor are the square roots of the</span>
+    <span class="c1"># covariance eigenvalues, retaining precision across different equation scales.</span>
+    <span class="n">vecs</span><span class="p">,</span> <span class="n">roots</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cholesky</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">vecs</span> <span class="o">/</span> <span class="n">roots</span><span class="p">)</span> <span class="o">@</span> <span class="n">vecs</span><span class="o">.</span><span class="n">T</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">out</span> <span class="o">+</span> <span class="n">out</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
 
 

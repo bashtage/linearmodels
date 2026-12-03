@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system.model - linearmodels v7.2 (+87)</title>
+        <title>linearmodels.system.model - linearmodels v7.2 (+104)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+87)
+            linearmodels v7.2 (+104)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+87)
+    linearmodels v7.2 (+104)
   </label>
   
     <div class="md-nav__source">
@@ -549,6 +549,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">TypedDict</span><span class="p">,</span> <span class="n">cast</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">formulaic.model_spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelSpec</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">formulaic.utils.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_context</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">inv</span><span class="p">,</span> <span class="n">lstsq</span><span class="p">,</span> <span class="n">matrix_rank</span><span class="p">,</span> <span class="n">solve</span>
@@ -582,6 +583,7 @@
     <span class="n">blocked_cross_prod</span><span class="p">,</span>
     <span class="n">blocked_diag_product</span><span class="p">,</span>
     <span class="n">blocked_inner_prod</span><span class="p">,</span>
+    <span class="n">covariance_is_definite</span><span class="p">,</span>
     <span class="n">inv_matrix_sqrt</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.system.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -757,6 +759,13 @@
 <span class="sd">    context : dict of str to object, optional</span>
 <span class="sd">        Namespace used to evaluate the formulas. The default is the namespace</span>
 <span class="sd">        of the frame at depth ``eval_env``.</span>
+<span class="sd">    model_specs : dict of str to dict of str to ModelSpec, optional</span>
+<span class="sd">        The ``model_specs`` of a parser of the same formula. If provided, the</span>
+<span class="sd">        variables are built with the categories and the state of the</span>
+<span class="sd">        transformations, such as ``center``, of that parser's data, and not of</span>
+<span class="sd">        ``data``, and a level of a categorical variable that is not in that</span>
+<span class="sd">        parser's data raises a ``ValueError``. Used to construct out-of-sample</span>
+<span class="sd">        predictions.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -766,6 +775,7 @@
         <span class="n">weights</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">eval_env</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
         <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">model_specs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ModelSpec</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">formula</span><span class="p">,</span> <span class="p">(</span><span class="n">Mapping</span><span class="p">,</span> <span class="nb">str</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"formula must be a string or dictionary-like"</span><span class="p">)</span>
@@ -782,6 +792,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_weight_dict</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Series</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_eval_env</span> <span class="o">=</span> <span class="n">eval_env</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_clean_formula</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span> <span class="o">=</span> <span class="n">model_specs</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_context</span> <span class="o">=</span> <span class="n">capture_context</span><span class="p">(</span><span class="n">eval_env</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -825,7 +836,12 @@
             <span class="k">for</span> <span class="n">formula_key</span> <span class="ow">in</span> <span class="n">formula</span><span class="p">:</span>
                 <span class="n">f</span> <span class="o">=</span> <span class="n">formula</span><span class="p">[</span><span class="n">formula_key</span><span class="p">]</span>
                 <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prevent_autoconst</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-                <span class="n">parsers</span><span class="p">[</span><span class="n">formula_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">IVFormulaParser</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">)</span>
+                <span class="n">parsers</span><span class="p">[</span><span class="n">formula_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">IVFormulaParser</span><span class="p">(</span>
+                    <span class="n">f</span><span class="p">,</span>
+                    <span class="n">data</span><span class="p">,</span>
+                    <span class="n">context</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">,</span>
+                    <span class="n">model_specs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">formula_key</span><span class="p">),</span>
+                <span class="p">)</span>
 
                 <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="k">if</span> <span class="n">formula_key</span> <span class="ow">in</span> <span class="n">weights</span><span class="p">:</span>
@@ -857,7 +873,12 @@
                     <span class="n">key</span> <span class="o">=</span> <span class="n">base_key</span> <span class="o">+</span> <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2">"</span>
                     <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
                 <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
-                <span class="n">parsers</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">IVFormulaParser</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">)</span>
+                <span class="n">parsers</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">IVFormulaParser</span><span class="p">(</span>
+                    <span class="n">f</span><span class="p">,</span>
+                    <span class="n">data</span><span class="p">,</span>
+                    <span class="n">context</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">,</span>
+                    <span class="n">model_specs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span>
+                <span class="p">)</span>
                 <span class="n">cln_formula</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">f</span>
                 <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">weights</span><span class="p">:</span>
@@ -891,9 +912,17 @@
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">parsers</span><span class="p">:</span>
             <span class="n">parser</span> <span class="o">=</span> <span class="n">parsers</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
             <span class="n">new_parsers</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">IVFormulaParser</span><span class="p">(</span>
-                <span class="n">parser</span><span class="o">.</span><span class="n">_formula</span><span class="p">,</span> <span class="n">parser</span><span class="o">.</span><span class="n">_data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_context</span>
+                <span class="n">parser</span><span class="o">.</span><span class="n">_formula</span><span class="p">,</span>
+                <span class="n">parser</span><span class="o">.</span><span class="n">_data</span><span class="p">,</span>
+                <span class="n">context</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">,</span>
+                <span class="n">model_specs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_parsers</span> <span class="o">=</span> <span class="n">new_parsers</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">model_specs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ModelSpec</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Specifications of the variables that have been built, by equation."""</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">parser</span><span class="o">.</span><span class="n">model_specs</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">parser</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parsers</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">equation_labels</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -969,7 +998,12 @@
 <span class="sd">    sigma : array_like, optional</span>
 <span class="sd">        Prespecified residual covariance to use in GLS estimation, with shape</span>
 <span class="sd">        (nequations, nequations). If not provided, FGLS is implemented based on an</span>
-<span class="sd">        estimate of sigma.</span>
+<span class="sd">        estimate of sigma. It must be finite, symmetric and positive semidefinite.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A ``ValueError`` is raised if sigma is not finite, symmetric and positive</span>
+<span class="sd">           semidefinite.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -991,13 +1025,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_equations</span> <span class="o">=</span> <span class="n">equations</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">sigma</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sigma</span><span class="p">)</span>
-            <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_equations</span><span class="p">)</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">"sigma must be a square matrix with dimensions "</span>
-                    <span class="s2">"equal to the number of equations"</span>
-                <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_sigma</span><span class="p">(</span><span class="n">sigma</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_equations</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_param_names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_eq_labels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dependent</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">IVData</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1015,6 +1043,7 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">IVData</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_formula</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ModelSpec</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_constraints</span><span class="p">:</span> <span class="n">LinearConstraint</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_constant_loc</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_has_constant</span><span class="p">:</span> <span class="n">Series</span> <span class="o">=</span> <span class="n">Series</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
@@ -1034,6 +1063,7 @@
         <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># numpydoc ignore=GL08</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_formula</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_data</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1167,8 +1197,9 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_param_names</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">label</span> <span class="o">+</span> <span class="s2">"_"</span> <span class="o">+</span> <span class="n">col</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">])</span>
             <span class="k">if</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">"Fewer observations than variables in "</span>
-                    <span class="s2">"equation `</span><span class="si">{eq}</span><span class="s2">`"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">eq</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+                    <span class="s2">"Fewer observations than variables in equation `</span><span class="si">{eq}</span><span class="s2">`"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                        <span class="n">eq</span><span class="o">=</span><span class="n">label</span>
+                    <span class="p">)</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">matrix_rank</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -1181,8 +1212,9 @@
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">"Fewer observations than instruments in "</span>
-                    <span class="s2">"equation `</span><span class="si">{eq}</span><span class="s2">`"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">eq</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+                    <span class="s2">"Fewer observations than instruments in equation `</span><span class="si">{eq}</span><span class="s2">`"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                        <span class="n">eq</span><span class="o">=</span><span class="n">label</span>
+                    <span class="p">)</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">matrix_rank</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -1332,8 +1364,10 @@
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If neither ``equations`` nor ``data`` is provided, or if ``params`` does</span>
-<span class="sd">            not have one element for each parameter of the model.</span>
+<span class="sd">            If neither ``equations`` nor ``data`` is provided, if ``params`` does</span>
+<span class="sd">            not have one element for each parameter of the model, or if a</span>
+<span class="sd">            categorical variable has a level in ``data`` that is not in the</span>
+<span class="sd">            estimation data.</span>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
@@ -1349,12 +1383,21 @@
 <span class="sd">        `[equations[eqn]["exog"], equations[eqn]["endog"]]` where `eqn` is</span>
 <span class="sd">        an equation label. These must correspond to the columns in the</span>
 <span class="sd">        estimated model.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           With ``data``, the regressors are built with the categories and the state of</span>
+<span class="sd">           the stateful transforms, such as ``center``, of the estimation data. They</span>
+<span class="sd">           were built from ``data`` alone.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">formula</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="n">parser</span> <span class="o">=</span> <span class="n">SystemFormulaParser</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">formula</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">capture_context</span><span class="p">(</span><span class="n">eval_env</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">formula</span><span class="p">,</span>
+                <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+                <span class="n">context</span><span class="o">=</span><span class="n">capture_context</span><span class="p">(</span><span class="n">eval_env</span><span class="p">),</span>
+                <span class="n">model_specs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="n">equations_d</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">data</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1446,6 +1489,49 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">_xhat</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">z</span> <span class="o">@</span> <span class="n">delta</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_wxhat</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">wz</span> <span class="o">@</span> <span class="n">delta</span><span class="p">)</span>
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_sigma</span><span class="p">(</span>
+        <span class="n">sigma</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Validate a user-provided residual covariance for the estimator."""</span>
+        <span class="n">sigma_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sigma</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sigma_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"sigma must be a square matrix with dimensions "</span>
+                <span class="s2">"equal to the number of equations"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">sigma_arr</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sigma must not contain missing or infinite values."</span><span class="p">)</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">sigma_arr</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">sigma_arr</span> <span class="o">-</span> <span class="n">sigma_arr</span><span class="o">.</span><span class="n">T</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">scale</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sigma must be symmetric."</span><span class="p">)</span>
+        <span class="n">sigma_arr</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma_arr</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sigma_arr</span><span class="o">.</span><span class="n">T</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">covariance_is_definite</span><span class="p">(</span><span class="n">sigma_arr</span><span class="p">,</span> <span class="n">allow_singular</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sigma must be positive semidefinite."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sigma_arr</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_sigma_invertible</span><span class="p">(</span>
+        <span class="n">sigma</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+        <span class="n">nobs</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">full_cov</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">user_sigma</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">sigma</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">covariance_is_definite</span><span class="p">(</span><span class="n">sigma</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">user_sigma</span> <span class="ow">and</span> <span class="n">full_cov</span> <span class="ow">and</span> <span class="n">nobs</span> <span class="o">&lt;</span> <span class="n">k</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"The residual covariance matrix is singular because there are "</span>
+                    <span class="sa">f</span><span class="s2">"fewer observations (</span><span class="si">{</span><span class="n">nobs</span><span class="si">}</span><span class="s2">) than equations (</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">). Use "</span>
+                    <span class="sa">f</span><span class="s2">"method='ols', full_cov=False, or provide a positive definite "</span>
+                    <span class="sa">f</span><span class="s2">"sigma."</span>
+                <span class="p">)</span>
+            <span class="k">raise</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">(</span>
+                <span class="s2">"The residual covariance matrix is singular and cannot be inverted "</span>
+                <span class="s2">"for GLS estimation. Use method='ols' or full_cov=False, or drop "</span>
+                <span class="s2">"linearly dependent equations."</span>
+            <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_gls_estimate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">eps</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
@@ -1472,6 +1558,7 @@
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">full_cov</span><span class="p">:</span>
             <span class="n">sigma</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">sigma</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_sigma_invertible</span><span class="p">(</span><span class="n">sigma</span><span class="p">,</span> <span class="n">nobs</span><span class="p">,</span> <span class="n">full_cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">sigma_inv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">inv</span><span class="p">(</span><span class="n">sigma</span><span class="p">))</span>
 
         <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">wy</span><span class="p">)</span>
@@ -1848,7 +1935,7 @@
 
         <span class="n">mcelroy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
         <span class="c1"># Check that the matrix is invertible</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">matrix_rank</span><span class="p">(</span><span class="n">sigma</span><span class="p">)</span> <span class="o">==</span> <span class="n">sigma</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">covariance_is_definite</span><span class="p">(</span><span class="n">sigma</span><span class="p">):</span>
             <span class="c1"># McElroy</span>
             <span class="n">sigma_m12</span> <span class="o">=</span> <span class="n">inv_matrix_sqrt</span><span class="p">(</span><span class="n">sigma</span><span class="p">)</span>
             <span class="n">std_eps</span> <span class="o">=</span> <span class="n">eps</span> <span class="o">@</span> <span class="n">sigma_m12</span>
@@ -2098,6 +2185,10 @@
 <span class="sd">        UnknownOptionError</span>
 <span class="sd">            If ``cov_type`` or ``kernel`` is not supported. It is both a</span>
 <span class="sd">            ``KeyError`` and a ``ValueError``.</span>
+<span class="sd">        numpy.linalg.LinAlgError</span>
+<span class="sd">            If ``method`` is "gls" and the residual covariance that GLS inverts</span>
+<span class="sd">            (``sigma``, or its estimate, or only their diagonal if ``full_cov`` is</span>
+<span class="sd">            False) is singular.</span>
 
 <span class="sd">        See Also</span>
 <span class="sd">        --------</span>
@@ -2215,7 +2306,12 @@
 <span class="sd">    sigma : array_like, optional</span>
 <span class="sd">        Prespecified residual covariance to use in GLS estimation, with shape</span>
 <span class="sd">        (nequations, nequations). If not provided, FGLS is implemented based on an</span>
-<span class="sd">        estimate of sigma.</span>
+<span class="sd">        estimate of sigma. It must be finite, symmetric and positive semidefinite.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A ``ValueError`` is raised if sigma is not finite, symmetric and positive</span>
+<span class="sd">           semidefinite.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -2402,7 +2498,13 @@
 <span class="sd">        sigma : array_like, optional</span>
 <span class="sd">            Prespecified residual covariance to use in GLS estimation, with shape</span>
 <span class="sd">            (nequations, nequations). If not provided, FGLS is implemented based on</span>
-<span class="sd">            an estimate of sigma.</span>
+<span class="sd">            an estimate of sigma. It must be finite, symmetric and positive</span>
+<span class="sd">            semidefinite.</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               A ``ValueError`` is raised if sigma is not finite, symmetric and positive</span>
+<span class="sd">               semidefinite.</span>
 <span class="sd">        weights : dict of str to array_like, optional</span>
 <span class="sd">            Dictionary like object (e.g. a DataFrame) containing variable</span>
 <span class="sd">            weights.  Each entry must have the same number of observations as</span>
@@ -2452,6 +2554,7 @@
         <span class="n">eqns</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">data</span>
         <span class="n">mod</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">eqns</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">)</span>
         <span class="n">mod</span><span class="o">.</span><span class="n">formula</span> <span class="o">=</span> <span class="n">formula</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">_model_specs</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">model_specs</span>
         <span class="k">return</span> <span class="n">mod</span></div>
 </div>
 
@@ -2476,7 +2579,12 @@
 <span class="sd">    sigma : array_like, optional</span>
 <span class="sd">        Prespecified residual covariance to use in GLS estimation, with shape</span>
 <span class="sd">        (nequations, nequations). If not provided, FGLS is implemented based on an</span>
-<span class="sd">        estimate of sigma.</span>
+<span class="sd">        estimate of sigma. It must be finite, symmetric and positive semidefinite.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A ``ValueError`` is raised if sigma is not finite, symmetric and positive</span>
+<span class="sd">           semidefinite.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -2668,7 +2776,13 @@
 <span class="sd">        sigma : array_like, optional</span>
 <span class="sd">            Prespecified residual covariance to use in GLS estimation, with shape</span>
 <span class="sd">            (nequations, nequations). If not provided, FGLS is implemented based on</span>
-<span class="sd">            an estimate of sigma.</span>
+<span class="sd">            an estimate of sigma. It must be finite, symmetric and positive</span>
+<span class="sd">            semidefinite.</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               A ``ValueError`` is raised if sigma is not finite, symmetric and positive</span>
+<span class="sd">               semidefinite.</span>
 <span class="sd">        weights : dict of str to array_like, optional</span>
 <span class="sd">            Dictionary like object (e.g. a DataFrame) containing variable</span>
 <span class="sd">            weights.  Each entry must have the same number of observations as</span>
@@ -2717,6 +2831,7 @@
         <span class="n">eqns</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">data</span>
         <span class="n">mod</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">eqns</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">)</span>
         <span class="n">mod</span><span class="o">.</span><span class="n">formula</span> <span class="o">=</span> <span class="n">formula</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">_model_specs</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">model_specs</span>
         <span class="k">return</span> <span class="n">mod</span></div>
 </div>
 
@@ -2744,9 +2859,15 @@
 <span class="sd">    sigma : array_like, optional</span>
 <span class="sd">        Prespecified residual covariance to use in GLS estimation, with shape</span>
 <span class="sd">        (nequations, nequations). If not provided, FGLS is implemented based on an</span>
-<span class="sd">        estimate of sigma. Only used if weight_type is "unadjusted" or</span>
-<span class="sd">        "homoskedastic". A ``UserWarning`` is issued, and sigma is ignored, if it is</span>
-<span class="sd">        provided with another weight type.</span>
+<span class="sd">        estimate of sigma. It must be finite, symmetric and positive semidefinite.</span>
+<span class="sd">        Only used if weight_type is "unadjusted" or "homoskedastic". A</span>
+<span class="sd">        ``UserWarning`` is issued, and sigma is ignored, if it is provided with</span>
+<span class="sd">        another weight type.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A ``ValueError`` is raised if sigma is not finite, symmetric and positive</span>
+<span class="sd">           semidefinite.</span>
 <span class="sd">    weight_type : str, optional</span>
 <span class="sd">        Name of moment condition weight function to use in the GMM estimation. The</span>
 <span class="sd">        default is "robust". The names are not case sensitive. The supported weight</span>
@@ -3314,6 +3435,7 @@
         <span class="n">eqns</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">data</span>
         <span class="n">mod</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">eqns</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">weight_type</span><span class="o">=</span><span class="n">weight_type</span><span class="p">,</span> <span class="o">**</span><span class="n">weight_config</span><span class="p">)</span>
         <span class="n">mod</span><span class="o">.</span><span class="n">formula</span> <span class="o">=</span> <span class="n">formula</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">_model_specs</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">model_specs</span>
         <span class="k">return</span> <span class="n">mod</span></div>
 
 

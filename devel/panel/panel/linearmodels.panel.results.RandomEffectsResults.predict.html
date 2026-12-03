@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.results.RandomEffectsResults.predict - linearmodels v7.2 (+87)</title>
+        <title>linearmodels.panel.results.RandomEffectsResults.predict - linearmodels v7.2 (+104)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+87)
+            linearmodels v7.2 (+104)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+87)
+    linearmodels v7.2 (+104)
   </label>
   
     <div class="md-nav__source">
@@ -2463,8 +2463,9 @@ before filtering missing values. The default is False.</p>
 </dd>
 <dt class="field-even" id="linearmodels.panel.results.RandomEffectsResults.predict-raises">Raises<span class="colon">:</span><a class="headerlink" href="#linearmodels.panel.results.RandomEffectsResults.predict-raises" title="Permalink to this headline">¶</a></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If both <cite>exog</cite> and <cite>data</cite> are provided, if no in-sample output
-    is selected, or if <cite>effects</cite> or <cite>idiosyncratic</cite> is requested for
-    out-of-sample predictions.</p>
+    is selected, if <cite>effects</cite> or <cite>idiosyncratic</cite> is requested for
+    out-of-sample predictions, or if a categorical variable has a level
+    in <cite>data</cite> that is not in the estimation data.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
@@ -2475,6 +2476,11 @@ or a model specified with dependent and exog arrays.</p>
 order must match the variables in the original model.</p>
 <p>Idiosyncratic errors and effects are not available for out-of-sample
 predictions.</p>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>With <code class="docutils literal notranslate"><span class="pre">data</span></code>, the regressors are built with the categories and the state of
+the stateful transforms, such as <code class="docutils literal notranslate"><span class="pre">center</span></code>, of the estimation data. They
+were built from <code class="docutils literal notranslate"><span class="pre">data</span></code> alone.</p>
+</div>
 </dd></dl>
 
 

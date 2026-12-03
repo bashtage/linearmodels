@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+87)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+104)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+87)
+            linearmodels v7.2 (+104)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+87)
+    linearmodels v7.2 (+104)
   </label>
   
     <div class="md-nav__source">
@@ -555,6 +555,11 @@ times (<a class="extlink-issue reference external" href="https://github.com/bash
 </ul>
 <p class="rubric">Changes that alter results</p>
 <ul class="simple">
+<li><p>Panel models now place an unlabelled time-by-entity grid of dependent or exogenous values on
+the same observations as a weights grid. When rows were sorted by time, 7.1
+could pair a grid with the wrong observations. Inputs with one row per
+observation follow row order and use the panel’s groups for estimation
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>).</p></li>
 <li><p>A missing value of a categorical or string column is a missing value of each of its
 dummy variables in <code class="docutils literal notranslate"><span class="pre">IVData</span></code> and <code class="docutils literal notranslate"><span class="pre">PanelData</span></code>, so that the observation is dropped
 with a <code class="docutils literal notranslate"><span class="pre">MissingValueWarning</span></code>. 7.1 converted it to a row of zeros, which kept the
@@ -568,6 +573,20 @@ also tested the implied intercept, with one more degree of freedom (<a class="ex
 instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
 number can differ greatly, so that a model whose weighted instruments are nearly
 collinear was accepted (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/873">GH873</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">predict</span></code> with <code class="docutils literal notranslate"><span class="pre">data</span></code> of a model created with <code class="docutils literal notranslate"><span class="pre">from_formula</span></code> builds the
+regressors with the specification of the estimation data. Stateful transforms, such
+as <code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">scale</span></code>, <code class="docutils literal notranslate"><span class="pre">bs</span></code> and <code class="docutils literal notranslate"><span class="pre">poly</span></code>, use the mean, scale, knots and
+coefficients of the estimation data, and categorical variables keep its levels. 7.1
+evaluated the formula again on the new data, so that predictions with a stateful
+transform were wrong, new data without every level of a categorical variable raised
+an error, and new data whose levels differ in order or set were silently encoded with
+the wrong columns. New data with a level that is not in the estimation data raises a
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. The IV, panel and system models are affected (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>).</p></li>
+<li><p>The McElroy R-squared of the system models is computed when the residual variances of
+the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
+weighted residuals of GLS and the McElroy R-squared are more accurate when the
+equations have very different scales, and change by rounding error otherwise
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
 </ul>
 <p class="rubric">Backward-incompatible changes</p>
 <ul class="simple">
@@ -576,6 +595,10 @@ prediction (<code class="docutils literal notranslate"><span class="pre">exog</s
 <code class="docutils literal notranslate"><span class="pre">idiosyncratic=True</span></code>, which are only available in sample, or with <code class="docutils literal notranslate"><span class="pre">fitted=False</span></code>
 and no other output. 7.1 ignored these options and returned the fitted values
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/768">GH768</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/849">GH849</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SUR</span></code>, <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> and <code class="docutils literal notranslate"><span class="pre">IVSystemGMM</span></code> raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if <code class="docutils literal notranslate"><span class="pre">sigma</span></code> contains
+missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
+it, also when it was not used, as with <code class="docutils literal notranslate"><span class="pre">method=&quot;ols&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">full_cov=False</span></code> or a GMM
+weight type other than “unadjusted” (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
 </ul>
 <p class="rubric">Bug fixes</p>
 <ul class="simple">
@@ -589,6 +612,12 @@ and with the quadratic spectral kernel the standard errors could differ
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/865">GH865</a>).</p></li>
+<li><p>GLS estimation of <code class="docutils literal notranslate"><span class="pre">SUR</span></code> and <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> raises a <code class="docutils literal notranslate"><span class="pre">LinAlgError</span></code> when the residual
+covariance that it inverts is singular, as it is when there are more equations than
+observations or when the residuals of some equations are linearly dependent, for
+example share equations that sum to one. The check uses the correlation matrix, so it
+does not depend on the units of the equations. 7.1 inverted the rounding error and
+returned arbitrary estimates, at most with a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
 </ul>
 <p class="rubric">Documentation and maintenance</p>
 <ul class="simple">

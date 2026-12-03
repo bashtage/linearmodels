@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.shared.utility - linearmodels v7.2 (+87)</title>
+        <title>linearmodels.shared.utility - linearmodels v7.2 (+104)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+87)
+            linearmodels v7.2 (+104)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+87)
+    linearmodels v7.2 (+104)
   </label>
   
     <div class="md-nav__source">
@@ -545,7 +545,10 @@
     <span class="n">ValuesView</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">TypeVar</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">formulaic</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelMatrix</span><span class="p">,</span> <span class="n">ModelSpec</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">formulaic.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataMismatchWarning</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">Index</span><span class="p">,</span> <span class="n">MultiIndex</span><span class="p">,</span> <span class="n">Series</span>
 
@@ -782,6 +785,59 @@
     <span class="k">while</span> <span class="n">col_name</span> <span class="ow">in</span> <span class="n">df</span><span class="p">:</span>
         <span class="n">col_name</span> <span class="o">=</span> <span class="n">addition</span> <span class="o">+</span> <span class="n">col_name</span> <span class="o">+</span> <span class="n">addition</span>
     <span class="k">return</span> <span class="n">col_name</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">model_matrix_from_spec</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="n">ModelSpec</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ModelMatrix</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Build the model matrix of data with the specification of another model matrix.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    spec : ModelSpec</span>
+<span class="sd">        The specification of a model matrix, which sets the levels of the</span>
+<span class="sd">        categorical variables and the state of the stateful transforms, such as</span>
+<span class="sd">        ``center``.</span>
+<span class="sd">    data : DataFrame</span>
+<span class="sd">        The data to build the model matrix from.</span>
+<span class="sd">    context : Mapping of str to object, optional</span>
+<span class="sd">        The variables that the formula can use, in addition to ``data``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ModelMatrix</span>
+<span class="sd">        The model matrix of ``data``.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If a categorical variable has a value in ``data`` that is not one of its</span>
+<span class="sd">        levels in ``spec``. formulaic would encode it as the base level, with a</span>
+<span class="sd">        ``DataMismatchWarning``.</span>
+<span class="sd">    """</span>
+    <span class="n">materializer</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get_materializer</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">DataMismatchWarning</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">materializer</span><span class="o">.</span><span class="n">get_model_matrix</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">DataMismatchWarning</span><span class="p">:</span>
+            <span class="k">pass</span>
+    <span class="n">levels</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">expr</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">levels</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">factor_contrasts</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="n">new_levels</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">expr</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">levels</span><span class="p">):</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">Series</span><span class="p">(</span><span class="n">materializer</span><span class="o">.</span><span class="n">factor_cache</span><span class="p">[</span><span class="n">expr</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">__wrapped__</span><span class="p">)</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="p">[</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">seen</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">[</span><span class="n">expr</span><span class="p">]]</span>
+        <span class="k">if</span> <span class="n">new</span><span class="p">:</span>
+            <span class="n">new_levels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">expr</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span><span class="w"> </span><span class="n">new</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">new_levels</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"data contains levels of categorical variables that are not in the "</span>
+            <span class="s2">"estimation data. "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">new_levels</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="c1"># The warning was only for missing values, which formulaic reports again</span>
+    <span class="k">return</span> <span class="n">spec</span><span class="o">.</span><span class="n">get_model_matrix</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">panel_to_frame</span><span class="p">(</span>
