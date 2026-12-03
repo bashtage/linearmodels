@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+104)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+108)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+108)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+108)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+104)
+            linearmodels v7.2 (+108)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+108)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+108)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+104)
+    linearmodels v7.2 (+108)
   </label>
   
     <div class="md-nav__source">
@@ -552,14 +552,17 @@ keyword. <code class="docutils literal notranslate"><span class="pre">IVGMM</spa
 estimators (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/823">GH823</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/850">GH850</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/870">GH870</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fit</span></code> of <code class="docutils literal notranslate"><span class="pre">IV2SLS</span></code> and <code class="docutils literal notranslate"><span class="pre">IVLIML</span></code> decomposes the instruments once instead of three
 times (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/870">GH870</a>).</p></li>
+<li><p>The clustered covariances of the panel, IV and system models sum the scores of all
+of the clusters at once instead of in a loop over the clusters, which is much faster
+when there are many clusters. The results only change by rounding (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>).</p></li>
 </ul>
 <p class="rubric">Changes that alter results</p>
 <ul class="simple">
-<li><p>Panel models now place an unlabelled time-by-entity grid of dependent or exogenous values on
-the same observations as a weights grid. When rows were sorted by time, 7.1
-could pair a grid with the wrong observations. Inputs with one row per
-observation follow row order and use the panel’s groups for estimation
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>).</p></li>
+<li><p>The panel models place an unlabelled grid of <code class="docutils literal notranslate"><span class="pre">dependent</span></code> or <code class="docutils literal notranslate"><span class="pre">exog</span></code> values, given
+for each time period and entity, on the observations by time period and entity, as
+they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
+grid with the wrong observations. Inputs with one row per observation follow the
+order of the rows and use the panel’s groups for estimation (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>).</p></li>
 <li><p>A missing value of a categorical or string column is a missing value of each of its
 dummy variables in <code class="docutils literal notranslate"><span class="pre">IVData</span></code> and <code class="docutils literal notranslate"><span class="pre">PanelData</span></code>, so that the observation is dropped
 with a <code class="docutils literal notranslate"><span class="pre">MissingValueWarning</span></code>. 7.1 converted it to a row of zeros, which kept the
@@ -607,7 +610,7 @@ estimators of the panel and IV models and in the kernel weight matrix of the IV 
 estimators, as it already did for the system and asset pricing models. 7.1 accepted
 it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
 and with the quadratic spectral kernel the standard errors could differ
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/886">GH886</a>).</p></li>
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/886">GH886</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>).</p></li>
 <li><p>The IV estimators do not store weighted copies of the data when all of the weights
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,
@@ -618,6 +621,12 @@ observations or when the residuals of some equations are linearly dependent, for
 example share equations that sum to one. The check uses the correlation matrix, so it
 does not depend on the units of the equations. 7.1 inverted the rounding error and
 returned arbitrary estimates, at most with a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
+<li><p>The two-way clustered covariance of <code class="docutils literal notranslate"><span class="pre">IV2SLS</span></code>, <code class="docutils literal notranslate"><span class="pre">IVLIML</span></code> and <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> puts
+two observations in the same group of the intersection of the clusters only if they
+share both labels. 7.1 encoded each pair of labels as an integer, so that float
+labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
+gave wrong standard errors without a warning, and string labels raised an error
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>).</p></li>
 </ul>
 <p class="rubric">Documentation and maintenance</p>
 <ul class="simple">
@@ -645,7 +654,9 @@ if <code class="docutils literal notranslate"><span class="pre">method</span></c
 <p class="rubric">Contributors</p>
 <ul class="simple">
 <li><p>Thanks to inchang-ing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/849">GH849</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/850">GH850</a>), jackiectl2 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/858">GH858</a>),
-CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>) and DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>).</p></li>
+CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>), DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>), echuq (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>) and
+leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>).</p></li>
 </ul>
 <h1 id="version-7-1">Version 7.1<a class="headerlink" href="#version-7-1" title="Link to this heading">¶</a></h1>
 <p>Released on 2026-10-16.</p>

@@ -23,7 +23,7 @@
     
   
       
-        <title>Implementation Choices - linearmodels v7.2 (+104)</title>
+        <title>Implementation Choices - linearmodels v7.2 (+108)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+104)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+108)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+108)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+104)
+            linearmodels v7.2 (+108)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+104)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+104)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+108)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+108)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+104)
+    linearmodels v7.2 (+108)
   </label>
   
     <div class="md-nav__source">
@@ -1364,6 +1364,17 @@ missing are not used, and can be missing.</p>
 a cluster of their own, so that the standard errors changed without an error.
 <code class="docutils literal notranslate"><span class="pre">BetweenOLS</span></code> and <code class="docutils literal notranslate"><span class="pre">FirstDifferenceOLS</span></code> ignored some missing clusters and
 raised errors that did not name the missing values for the others.</p>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">exog</span></code> and <code class="docutils literal notranslate"><span class="pre">dependent</span></code> can also be given for each combination of time period
+and entity without labels: <code class="docutils literal notranslate"><span class="pre">exog</span></code> as a 3-d array with the variables first, and
+<code class="docutils literal notranslate"><span class="pre">dependent</span></code> as a 2-d array with <code class="docutils literal notranslate"><span class="pre">nobs</span></code> rows and <code class="docutils literal notranslate"><span class="pre">nentity</span></code> columns. If the
+other one carries labels, the grid is placed on its rows by time period and
+entity in the same way, whatever the order of the rows is. An array with a row
+for each observation is paired by position, in the order of the rows.</p>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>A grid of <code class="docutils literal notranslate"><span class="pre">exog</span></code> or <code class="docutils literal notranslate"><span class="pre">dependent</span></code> without labels is placed by time period
+and entity. 7.1 could attach its values to the wrong observations when the
+rows of the other input were not sorted by entity and then time.</p>
 </div>
 <p>In an unbalanced panel the order in which the time periods and entities first
 appear can differ from the order of the time periods and entities. If the first
