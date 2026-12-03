@@ -44,6 +44,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   with a ``MissingValueWarning``. 7.1 converted it to a row of zeros, which kept the
   observation, in the first category when ``drop_first`` is True (:issue:`858`,
   :issue:`867`).
+- A missing value of a categorical or string variable in a formula is a missing value
+  of each of its dummy variables, so that the observation is dropped with a
+  ``MissingValueWarning``, as it is with arrays. 7.1 encoded it as a row of zeros, which
+  kept the observation in the base category. This applies to the formulas of the IV,
+  panel, system and asset pricing models (:issue:`891`).
 - The model F statistic of the IV estimators leaves out an intercept that dummy
   variables imply, such as dummies that sum to one in a model without a constant. 7.1
   also tested the implied intercept, with one more degree of freedom (:issue:`780`,
