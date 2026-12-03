@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.absorbing - linearmodels v7.2 (+84)</title>
+        <title>linearmodels.iv.absorbing - linearmodels v7.2 (+87)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+84)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+84)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+84)
+            linearmodels v7.2 (+87)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+84)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+84)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+84)
+    linearmodels v7.2 (+87)
   </label>
   
     <div class="md-nav__source">
@@ -544,6 +544,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">DefaultDict</span><span class="p">,</span> <span class="n">TypedDict</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">formulaic.formula</span><span class="w"> </span><span class="kn">import</span> <span class="n">Formula</span><span class="p">,</span> <span class="n">SimpleFormula</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="nb">any</span> <span class="k">as</span> <span class="n">npany</span><span class="p">,</span>
     <span class="n">arange</span><span class="p">,</span>
@@ -574,6 +575,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy.sparse</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">lsmr</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv._utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">IVFormulaParser</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.common</span><span class="w"> </span><span class="kn">import</span> <span class="n">f_statistic</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">KERNEL_LOOKUP</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">IVData</span>
@@ -1601,6 +1603,7 @@
         <span class="n">weights</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">drop_absorbed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_formula</span> <span class="o">=</span> <span class="s2">""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dependent</span> <span class="o">=</span> <span class="n">IVData</span><span class="p">(</span><span class="n">dependent</span><span class="p">,</span> <span class="s2">"dependent"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_nobs</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dependent</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_exog</span> <span class="o">=</span> <span class="n">IVData</span><span class="p">(</span><span class="n">exog</span><span class="p">,</span> <span class="s2">"exog"</span><span class="p">,</span> <span class="n">nobs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_nobs</span><span class="p">)</span>
@@ -1644,6 +1647,128 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_num_params</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_regressors</span><span class="p">:</span> <span class="n">csc_array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_regressors_hash</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="AbsorbingLS.from_formula">
+<a class="viewcode-back" href="../../../iv/absorbing/linearmodels.iv.absorbing.AbsorbingLS.from_formula.html#linearmodels.iv.absorbing.AbsorbingLS.from_formula">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_formula</span><span class="p">(</span>
+        <span class="n">formula</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">data</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">absorb</span><span class="p">:</span> <span class="n">InteractionVar</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">interactions</span><span class="p">:</span> <span class="n">InteractionVar</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">InteractionVar</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">weights</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">drop_absorbed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AbsorbingLS</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Create a model from a formula.</span>
+
+<span class="sd">        .. versionadded:: 7.2</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        formula : str</span>
+<span class="sd">            Formula containing the dependent variable and the non-absorbed</span>
+<span class="sd">            regressors.</span>
+<span class="sd">        data : DataFrame</span>
+<span class="sd">            DataFrame containing the variables used in the formula.</span>
+<span class="sd">        absorb : DataFrame or Interaction, optional</span>
+<span class="sd">            The effects or continuous variables to absorb. When using a DataFrame,</span>
+<span class="sd">            effects must be categorical variables. Other variable types are treated</span>
+<span class="sd">            as continuous variables that should be absorbed, so they must be</span>
+<span class="sd">            numeric, and a ``TypeError`` is raised for columns of strings, which</span>
+<span class="sd">            have to be converted to categorical. When using an Interaction,</span>
+<span class="sd">            variables in the `cat` argument are treated as effects and variables in</span>
+<span class="sd">            the `cont` argument are treated as continuous.</span>
+<span class="sd">        interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional</span>
+<span class="sd">            Interactions containing both categorical and continuous variables.  Each</span>
+<span class="sd">            interaction is constructed using the Cartesian product of the categorical</span>
+<span class="sd">            variables to produce the dummy, which are then separately interacted with</span>
+<span class="sd">            each continuous variable. The columns of a DataFrame follow the rules of</span>
+<span class="sd">            ``absorb``.</span>
+<span class="sd">        weights : array_like, optional</span>
+<span class="sd">            Observation weights used in estimation. The weights must be strictly positive</span>
+<span class="sd">            and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and</span>
+<span class="sd">            its observation is dropped. The default is to weight all observations equally.</span>
+<span class="sd">        drop_absorbed : bool, optional</span>
+<span class="sd">            Flag indicating whether to drop absorbed variables. The default is False.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        AbsorbingLS</span>
+<span class="sd">            Model instance.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the formula contains endogenous variables or instruments, or uses ``|``</span>
+<span class="sd">            to specify effects or interactions. See the class for the errors that the</span>
+<span class="sd">            model raises.</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        An intercept is included unless the formula removes it using ``0 +``. Use</span>
+<span class="sd">        ``I(x ** 2)`` for the square of a variable, since ``x ** 2`` is the power</span>
+<span class="sd">        of a set of terms in a formula, which is ``x``. Absorbed effects are specified</span>
+<span class="sd">        using ``absorb`` and are not part of the formula.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; import pandas as pd</span>
+<span class="sd">        &gt;&gt;&gt; from linearmodels.iv import AbsorbingLS</span>
+<span class="sd">        &gt;&gt;&gt; rng = np.random.default_rng(0)</span>
+<span class="sd">        &gt;&gt;&gt; data = pd.DataFrame({"y": rng.standard_normal(100),</span>
+<span class="sd">        ...                      "x": rng.standard_normal(100),</span>
+<span class="sd">        ...                      "firm": pd.Categorical(rng.integers(10, size=100))})</span>
+<span class="sd">        &gt;&gt;&gt; mod = AbsorbingLS.from_formula(</span>
+<span class="sd">        ...     "y ~ 1 + x", data, absorb=data[["firm"]]</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; res = mod.fit()</span>
+<span class="sd">        """</span>
+        <span class="n">parser</span> <span class="o">=</span> <span class="n">IVFormulaParser</span><span class="p">(</span><span class="n">formula</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parser</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="s2">"endog"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"0"</span> <span class="ow">or</span> <span class="n">parser</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="s2">"instruments"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"0"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"AbsorbingLS has no endogenous variables or instruments"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">Formula</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="n">component</span><span class="p">]),</span> <span class="n">SimpleFormula</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"dependent"</span><span class="p">,</span> <span class="s2">"exog"</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Pass effects to absorb and interactions to interactions, not after "</span>
+                <span class="s2">"'|' in the formula."</span>
+            <span class="p">)</span>
+        <span class="n">mod</span> <span class="o">=</span> <span class="n">AbsorbingLS</span><span class="p">(</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">dependent</span><span class="p">,</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">exog</span><span class="p">,</span>
+            <span class="n">absorb</span><span class="o">=</span><span class="n">absorb</span><span class="p">,</span>
+            <span class="n">interactions</span><span class="o">=</span><span class="n">interactions</span><span class="p">,</span>
+            <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">,</span>
+            <span class="n">drop_absorbed</span><span class="o">=</span><span class="n">drop_absorbed</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">formula</span> <span class="o">=</span> <span class="n">formula</span>
+        <span class="k">return</span> <span class="n">mod</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">formula</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Formula used to create the model.</span>
+
+<span class="sd">        .. versionadded:: 7.2</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_formula</span>
+
+    <span class="nd">@formula</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">formula</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Set the formula used to create the model.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        value : str</span>
+<span class="sd">            The formula.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_formula</span> <span class="o">=</span> <span class="n">value</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_drop_missing</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">BoolArray</span><span class="p">:</span>
         <span class="n">missing</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">isnull</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">requirements</span><span class="o">=</span><span class="s2">"W"</span><span class="p">)</span>

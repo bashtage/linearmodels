@@ -1,0 +1,6 @@
+linearmodels.iv.absorbing.AbsorbingLS.formula
+=============================================
+
+.. currentmodule:: linearmodels.iv.absorbing
+
+.. autoproperty:: AbsorbingLS.formula

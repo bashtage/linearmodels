@@ -23,7 +23,7 @@
     
   
       
-        <title>Introduction - linearmodels v7.2 (+84)</title>
+        <title>Introduction - linearmodels v7.2 (+87)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+84)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+84)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+87)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+84)
+            linearmodels v7.2 (+87)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+84)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+84)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+87)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+87)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+84)
+    linearmodels v7.2 (+87)
   </label>
   
     <div class="md-nav__source">
@@ -1526,6 +1526,13 @@ estimators.</p>
 two effects when you want panel-style output and inference that matches Stata’s
 <code class="docutils literal notranslate"><span class="pre">xtreg</span></code>, and to use <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> for more than two effects, for effects
 interacted with continuous variables, and for models with very many groups.</p>
+<p>The non-absorbed regressors can also be specified with a formula, while the
+effects are passed separately to <code class="docutils literal notranslate"><span class="pre">absorb</span></code>.
+Columns in <code class="docutils literal notranslate"><span class="pre">absorb</span></code> must be categorical to be absorbed as effects.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">mod</span> <span class="o">=</span> <span class="n">AbsorbingLS</span><span class="o">.</span><span class="n">from_formula</span><span class="p">(</span><span class="s2">"y ~ 1 + x"</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">absorb</span><span class="o">=</span><span class="n">data</span><span class="p">[[</span><span class="s2">"firm"</span><span class="p">]])</span>
+<span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+</code></pre></div>
+</div>
 <h2 id="models-with-many-dummy-variables"><span id="iv-many-dummies"></span>Models with Many Dummy Variables<a class="headerlink" href="#models-with-many-dummy-variables" title="Link to this heading">¶</a></h2>
 <p>Do not construct the dummy variables of a high-dimensional effect and pass them
 to an IV estimator as exogenous regressors. The estimators convert their inputs

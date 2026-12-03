@@ -1,0 +1,8 @@
+:orphan:
+
+linearmodels.iv.absorbing.AbsorbingLS.from\_formula
+===================================================
+
+.. currentmodule:: linearmodels.iv.absorbing
+
+.. automethod:: AbsorbingLS.from_formula
