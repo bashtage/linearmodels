@@ -229,8 +229,6 @@ def covariance_is_definite(
         return False
     scales = np.sqrt(np.where(zero, 1.0, variances))
     corr = s / scales[:, None] / scales
-    if not np.isfinite(corr).all():
-        return False
     vals = np.linalg.eigvalsh(corr)
     tol = len(s) * np.finfo(float).eps * vals[-1]
     return bool(vals[0] >= -tol if allow_singular else vals[0] > tol)

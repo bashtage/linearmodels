@@ -441,7 +441,12 @@ class _SystemModelBase:
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
     """
 
     def __init__(
@@ -1610,6 +1615,10 @@ class _LSSystemModelBase(_SystemModelBase):
         UnknownOptionError
             If ``cov_type`` or ``kernel`` is not supported. It is both a
             ``KeyError`` and a ``ValueError``.
+        numpy.linalg.LinAlgError
+            If ``method`` is "gls" and the residual covariance that GLS inverts
+            (``sigma``, or its estimate, or only their diagonal if ``full_cov`` is
+            False) is singular.
 
         See Also
         --------
@@ -1725,7 +1734,12 @@ class IV3SLS(_LSSystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
 
     Notes
     -----
@@ -1907,7 +1921,13 @@ class IV3SLS(_LSSystemModelBase):
         sigma : array_like, optional
             Prespecified residual covariance to use in GLS estimation, with shape
             (nequations, nequations). If not provided, FGLS is implemented based on
-            an estimate of sigma.
+            an estimate of sigma. It must be finite, symmetric and positive
+            semidefinite.
+
+            .. versionchanged:: 7.2
+
+               A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+               semidefinite.
         weights : dict of str to array_like, optional
             Dictionary like object (e.g. a DataFrame) containing variable
             weights.  Each entry must have the same number of observations as
@@ -1977,7 +1997,12 @@ class SUR(_LSSystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
 
     Notes
     -----
@@ -2164,7 +2189,13 @@ class SUR(_LSSystemModelBase):
         sigma : array_like, optional
             Prespecified residual covariance to use in GLS estimation, with shape
             (nequations, nequations). If not provided, FGLS is implemented based on
-            an estimate of sigma.
+            an estimate of sigma. It must be finite, symmetric and positive
+            semidefinite.
+
+            .. versionchanged:: 7.2
+
+               A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+               semidefinite.
         weights : dict of str to array_like, optional
             Dictionary like object (e.g. a DataFrame) containing variable
             weights.  Each entry must have the same number of observations as
@@ -2236,9 +2267,15 @@ class IVSystemGMM(_SystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma. Only used if weight_type is "unadjusted" or
-        "homoskedastic". A ``UserWarning`` is issued, and sigma is ignored, if it is
-        provided with another weight type.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+        Only used if weight_type is "unadjusted" or "homoskedastic". A
+        ``UserWarning`` is issued, and sigma is ignored, if it is provided with
+        another weight type.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
     weight_type : str, optional
         Name of moment condition weight function to use in the GMM estimation. The
         default is "robust". The names are not case sensitive. The supported weight

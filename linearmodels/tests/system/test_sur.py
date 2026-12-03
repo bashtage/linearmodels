@@ -1093,8 +1093,9 @@ def test_sur_contraint_with_value():
     assert_allclose(result.params, result_without_q.params)
 
 
-def test_sur_singular_sigma_more_equations_than_obs():
-    rng = np.random.default_rng(0)
+@pytest.mark.parametrize("seed", range(6))
+def test_sur_singular_sigma_more_equations_than_obs(seed):
+    rng = np.random.default_rng(seed)
     nobs = 4
     eqs = {
         f"e{i}": {
@@ -1106,10 +1107,11 @@ def test_sur_singular_sigma_more_equations_than_obs():
     mod = SUR(eqs)
     with pytest.raises(np.linalg.LinAlgError, match="fewer observations"):
         mod.fit(method="gls")
-    # OLS, diagonal GLS, and user-provided positive definite sigma remain valid
-    assert np.all(np.isfinite(mod.fit(method="ols").params))
-    assert np.all(np.isfinite(mod.fit(method="gls", full_cov=False).params))
-    assert np.all(np.isfinite(SUR(eqs, sigma=np.eye(5)).fit(method="gls").params))
+    # OLS, diagonal GLS, and GLS with sigma=I are all equation-by-equation OLS
+    ols = mod.fit(method="ols").params
+    assert np.all(np.isfinite(ols))
+    assert_allclose(mod.fit(method="gls", full_cov=False).params, ols)
+    assert_allclose(SUR(eqs, sigma=np.eye(5)).fit(method="gls").params, ols)
 
 
 def test_sur_singular_sigma_collinear_equations():
@@ -1146,6 +1148,7 @@ def test_sur_singular_sigma_collinear_equations():
         (np.array([[1.0, np.nan], [np.nan, 1.0]]), "missing or infinite"),
         (np.array([[1.0, 0.5], [0.0, 1.0]]), "symmetric"),
         (np.array([[1.0, 2.0], [2.0, 1.0]]), "positive semidefinite"),
+        (np.array([[-1.0, 0.0], [0.0, 1.0]]), "positive semidefinite"),
     ],
 )
 def test_sur_invalid_user_sigma(bad_sigma, match):
