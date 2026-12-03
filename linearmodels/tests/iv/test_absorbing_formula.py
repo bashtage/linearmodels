@@ -7,6 +7,7 @@ import pytest
 from linearmodels.iv._utility import IVFormulaParser
 from linearmodels.iv.absorbing import AbsorbingLS, Interaction
 from linearmodels.panel.utility import AbsorbingEffectWarning
+from linearmodels.shared.exceptions import MissingValueWarning
 
 
 @pytest.fixture
@@ -154,8 +155,10 @@ def test_formula_missing_values(data):
     formula = "y ~ 1 + x1 + np.log(x2)"
     absorb = data[["firm"]]
     parser = IVFormulaParser(formula, data)
-    formula_res = AbsorbingLS.from_formula(formula, data, absorb=absorb).fit()
-    direct_res = AbsorbingLS(parser.dependent, parser.exog, absorb=absorb).fit()
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        formula_res = AbsorbingLS.from_formula(formula, data, absorb=absorb).fit()
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        direct_res = AbsorbingLS(parser.dependent, parser.exog, absorb=absorb).fit()
     assert_same_results(formula_res, direct_res)
     assert formula_res.nobs == data.shape[0] - 3
 
@@ -163,6 +166,23 @@ def test_formula_missing_values(data):
 def test_formula_rejects_endogenous_variables(data):
     with pytest.raises(ValueError, match="has no endogenous variables"):
         AbsorbingLS.from_formula("y ~ 1 + x1 + [x2 ~ slope]", data)
+
+
+@pytest.mark.parametrize(
+    "formula", ["y ~ 1 + x1 | firm", "y ~ x1 | firm | year", "y | z ~ x1"]
+)
+def test_formula_rejects_effect_syntax(data, formula):
+    with pytest.raises(ValueError, match="Pass effects to absorb"):
+        AbsorbingLS.from_formula(formula, data)
+
+
+def test_formula_accepts_pipe_in_term(data):
+    data = data.copy()
+    index = data.index.to_numpy()
+    data["a"] = (index % 2).astype(int)
+    data["b"] = ((index // 2) % 2).astype(int)
+    mod = AbsorbingLS.from_formula("y ~ 1 + x1 + I(a | b)", data, absorb=data[["firm"]])
+    assert mod.exog.cols == ["Intercept", "x1", "I(a | b)"]
 
 
 def test_formula_default_is_empty(data):

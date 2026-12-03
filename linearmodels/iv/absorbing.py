@@ -15,6 +15,7 @@ from math import isnan
 from typing import Any, DefaultDict, TypedDict, Union, cast
 import warnings
 
+from formulaic.formula import Formula, SimpleFormula
 from numpy import (
     any as npany,
     arange,
@@ -1117,6 +1118,8 @@ class AbsorbingLS:
         """
         Create a model from a formula.
 
+        .. versionadded:: 7.2
+
         Parameters
         ----------
         formula : str
@@ -1153,8 +1156,9 @@ class AbsorbingLS:
         Raises
         ------
         ValueError
-            If the formula contains endogenous variables or instruments. See the class
-            for the errors that the model raises.
+            If the formula contains endogenous variables or instruments, or uses ``|``
+            to specify effects or interactions. See the class for the errors that the
+            model raises.
 
         Notes
         -----
@@ -1180,6 +1184,14 @@ class AbsorbingLS:
         parser = IVFormulaParser(formula, data)
         if parser.components["endog"] != "0" or parser.components["instruments"] != "0":
             raise ValueError("AbsorbingLS has no endogenous variables or instruments")
+        if not all(
+            isinstance(Formula(parser.components[component]), SimpleFormula)
+            for component in ("dependent", "exog")
+        ):
+            raise ValueError(
+                "Pass effects to absorb and interactions to interactions, not after "
+                "'|' in the formula."
+            )
         mod = AbsorbingLS(
             parser.dependent,
             parser.exog,
@@ -1193,7 +1205,11 @@ class AbsorbingLS:
 
     @property
     def formula(self) -> str:
-        """Formula used to create the model."""
+        """
+        Formula used to create the model.
+
+        .. versionadded:: 7.2
+        """
         return self._formula
 
     @formula.setter

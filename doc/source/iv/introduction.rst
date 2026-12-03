@@ -486,6 +486,7 @@ interacted with continuous variables, and for models with very many groups.
 
 The non-absorbed regressors can also be specified with a formula, while the
 effects are passed separately to ``absorb``.
+Columns in ``absorb`` must be categorical to be absorbed as effects.
 
 .. code-block:: python
 
