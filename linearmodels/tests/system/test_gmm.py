@@ -138,17 +138,20 @@ def test_formula_equivalence(data):
 
 
 def test_formula_equivalence_weights(data):
+    # Seeded, so that the weights, and the conditioning of the GMM problem, are the
+    # same in every run
+    rng = np.random.default_rng(892)
     weights = {}
     eqn_copy = AttrDict()
     for key in data.eqns:
         eqn = dict(data.eqns[key].items())
         nobs = eqn["dependent"].shape[0]
-        w = np.random.chisquare(2, (nobs, 1)) / 2
+        w = rng.chisquare(2, (nobs, 1)) / 2
         weights[key] = w
         eqn["weights"] = w
         eqn_copy[key] = eqn
 
-    mod = IVSystemGMM(eqn_copy, weight_type="unadjusted")
+    mod = IVSystemGMM(eqn_copy, weight_type=data.weight_type)
     df = []
     formulas = {}
     for i, key in enumerate(data.eqns):
@@ -175,11 +178,12 @@ def test_formula_equivalence_weights(data):
         df.extend([dep, ex, en, instr])
     df = concat(df, axis=1, sort=False)
     formula_mod = IVSystemGMM.from_formula(
-        formulas, df, weights=weights, weight_type="unadjusted"
+        formulas, df, weights=weights, weight_type=data.weight_type
     )
-    res = mod.fit(cov_type="unadjusted")
-    formula_res = formula_mod.fit(cov_type="unadjusted")
-    assert_allclose(res.params, formula_res.params)
+    res = mod.fit(cov_type=data.weight_type, iter_limit=data.steps)
+    formula_res = formula_mod.fit(cov_type=data.weight_type, iter_limit=data.steps)
+    assert_allclose(res.params, formula_res.params, rtol=1e-6)
+    assert_allclose(res.cov, formula_res.cov, rtol=1e-6)
 
 
 def test_weight_options(data):
