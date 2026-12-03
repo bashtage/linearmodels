@@ -58,6 +58,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- ``RandomEffects.fit`` returns the pooled estimates, with ``theta`` and the share of the
+  variance due to the effects set to 0, when both estimated variance components are 0,
+  which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
+  by 0 and raised a ``ValueError`` or a ``ZeroDivisionError``, depending on the platform
+  (:issue:`879`).
 
 .. rubric:: Documentation and maintenance
 

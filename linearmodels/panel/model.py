@@ -4911,6 +4911,12 @@ class RandomEffects(_PanelModelBase):
         variances are zero, the fit is pooled least squares, with theta and the
         reported share of variance due to effects both set to zero.
 
+        .. versionchanged:: 7.2
+
+           If both estimated variances are zero, the fit is pooled least squares.
+           Earlier versions divided 0 by 0 and raised a ``ValueError`` or a
+           ``ZeroDivisionError``, depending on the platform.
+
         .. versionchanged:: 7.1
 
            The degrees of freedom of the variances count the coefficients that the
