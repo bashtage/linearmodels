@@ -85,6 +85,8 @@ def clip_negative_eigenvalues(
     r"""
     Make a symmetric covariance positive semi-definite.
 
+    .. versionadded:: 7.2
+
     Parameters
     ----------
     cov : ndarray

@@ -294,6 +294,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
         clustered covariance to zero so that it is positive semi-definite. It
         has no effect with one-way clustering. The default is False.
 
+        .. versionadded:: 7.2
+
     Raises
     ------
     ValueError
