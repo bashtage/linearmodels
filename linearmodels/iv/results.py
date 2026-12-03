@@ -17,6 +17,7 @@ from numpy import (
     c_,
     diag,
     empty,
+    errstate,
     isnan,
     log,
     ndarray,
@@ -35,6 +36,7 @@ from linearmodels.iv._utility import annihilate, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
+from linearmodels.shared.exceptions import negative_variance_warning
 from linearmodels.shared.hypotheses import (
     InvalidTestStatistic,
     WaldTestStatistic,
@@ -274,7 +276,11 @@ class _LSModelResultsBase(_SummaryStr):
     @cached_property
     def std_errors(self) -> Series:
         """Estimated parameter standard errors."""
-        std_errors = sqrt(diag(self.cov))
+        variances = diag(self.cov)
+        # Reported to the caller of std_errors, past cached_property
+        negative_variance_warning(variances, self._vars, stacklevel=3)
+        with errstate(invalid="ignore"):
+            std_errors = sqrt(variances)
         return Series(std_errors, index=self._vars, name="stderr")
 
     @cached_property
