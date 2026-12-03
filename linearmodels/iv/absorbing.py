@@ -15,6 +15,7 @@ from math import isnan
 from typing import Any, DefaultDict, TypedDict, Union, cast
 import warnings
 
+from formulaic.formula import Formula, SimpleFormula
 from numpy import (
     any as npany,
     arange,
@@ -45,6 +46,7 @@ from pandas.api.types import is_numeric_dtype
 import scipy.sparse as sp
 from scipy.sparse.linalg import lsmr
 
+from linearmodels.iv._utility import IVFormulaParser
 from linearmodels.iv.common import f_statistic
 from linearmodels.iv.covariance import KERNEL_LOOKUP
 from linearmodels.iv.data import IVData
@@ -1058,6 +1060,7 @@ class AbsorbingLS:
         weights: linearmodels.typing.data.ArrayLike | None = None,
         drop_absorbed: bool = False,
     ) -> None:
+        self._formula = ""
         self._dependent = IVData(dependent, "dependent")
         self._nobs = nobs = self._dependent.shape[0]
         self._exog = IVData(exog, "exog", nobs=self._nobs)
@@ -1101,6 +1104,125 @@ class AbsorbingLS:
         self._num_params = 0
         self._regressors: csc_array | None = None
         self._regressors_hash: tuple[tuple[str, ...], ...] | None = None
+
+    @staticmethod
+    def from_formula(
+        formula: str,
+        data: DataFrame,
+        *,
+        absorb: InteractionVar | None = None,
+        interactions: InteractionVar | Iterable[InteractionVar] | None = None,
+        weights: linearmodels.typing.data.ArrayLike | None = None,
+        drop_absorbed: bool = False,
+    ) -> AbsorbingLS:
+        """
+        Create a model from a formula.
+
+        .. versionadded:: 7.2
+
+        Parameters
+        ----------
+        formula : str
+            Formula containing the dependent variable and the non-absorbed
+            regressors.
+        data : DataFrame
+            DataFrame containing the variables used in the formula.
+        absorb : DataFrame or Interaction, optional
+            The effects or continuous variables to absorb. When using a DataFrame,
+            effects must be categorical variables. Other variable types are treated
+            as continuous variables that should be absorbed, so they must be
+            numeric, and a ``TypeError`` is raised for columns of strings, which
+            have to be converted to categorical. When using an Interaction,
+            variables in the `cat` argument are treated as effects and variables in
+            the `cont` argument are treated as continuous.
+        interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional
+            Interactions containing both categorical and continuous variables.  Each
+            interaction is constructed using the Cartesian product of the categorical
+            variables to produce the dummy, which are then separately interacted with
+            each continuous variable. The columns of a DataFrame follow the rules of
+            ``absorb``.
+        weights : array_like, optional
+            Observation weights used in estimation. The weights must be strictly positive
+            and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and
+            its observation is dropped. The default is to weight all observations equally.
+        drop_absorbed : bool, optional
+            Flag indicating whether to drop absorbed variables. The default is False.
+
+        Returns
+        -------
+        AbsorbingLS
+            Model instance.
+
+        Raises
+        ------
+        ValueError
+            If the formula contains endogenous variables or instruments, or uses ``|``
+            to specify effects or interactions. See the class for the errors that the
+            model raises.
+
+        Notes
+        -----
+        An intercept is included unless the formula removes it using ``0 +``. Use
+        ``I(x ** 2)`` for the square of a variable, since ``x ** 2`` is the power
+        of a set of terms in a formula, which is ``x``. Absorbed effects are specified
+        using ``absorb`` and are not part of the formula.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import pandas as pd
+        >>> from linearmodels.iv import AbsorbingLS
+        >>> rng = np.random.default_rng(0)
+        >>> data = pd.DataFrame({"y": rng.standard_normal(100),
+        ...                      "x": rng.standard_normal(100),
+        ...                      "firm": pd.Categorical(rng.integers(10, size=100))})
+        >>> mod = AbsorbingLS.from_formula(
+        ...     "y ~ 1 + x", data, absorb=data[["firm"]]
+        ... )
+        >>> res = mod.fit()
+        """
+        parser = IVFormulaParser(formula, data)
+        if parser.components["endog"] != "0" or parser.components["instruments"] != "0":
+            raise ValueError("AbsorbingLS has no endogenous variables or instruments")
+        if not all(
+            isinstance(Formula(parser.components[component]), SimpleFormula)
+            for component in ("dependent", "exog")
+        ):
+            raise ValueError(
+                "Pass effects to absorb and interactions to interactions, not after "
+                "'|' in the formula."
+            )
+        mod = AbsorbingLS(
+            parser.dependent,
+            parser.exog,
+            absorb=absorb,
+            interactions=interactions,
+            weights=weights,
+            drop_absorbed=drop_absorbed,
+        )
+        mod.formula = formula
+        return mod
+
+    @property
+    def formula(self) -> str:
+        """
+        Formula used to create the model.
+
+        .. versionadded:: 7.2
+        """
+        return self._formula
+
+    @formula.setter
+    def formula(self, value: str) -> None:
+        """
+        Set the formula used to create the model.
+
+        Parameters
+        ----------
+        value : str
+            The formula.
+        """
+        self._formula = value
 
     def _drop_missing(self) -> linearmodels.typing.data.BoolArray:
         missing = require(self.dependent.isnull.to_numpy(), requirements="W")
@@ -1651,7 +1773,7 @@ class AbsorbingLS:
                 cov_estimator, cov_config.get("clusters")
             )
         cov_estimator_inst = cov_estimator(
-            exog_resid, dep_resid, exog_resid, params, **cov_config_copy
+            exog_resid, dep_resid, exog_resid, params, method="pinv", **cov_config_copy
         )
 
         results = {"kappa": 0.0, "liml_kappa": 0.0}

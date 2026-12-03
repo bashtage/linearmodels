@@ -164,6 +164,11 @@ def convert_columns(s: Series, drop_first: bool) -> linearmodels.typing.AnyPanda
         out = get_dummies(s, drop_first=drop_first)
         # TODO: Remove once pandas typing fixed
         out.columns = Index([str(s.name) + "." + str(c) for c in out])
+        if s.isna().any():
+            used = out.ne(0).any(axis=0)
+            if used.any():
+                out = out.loc[:, used]
+            out = out.astype(float).where(s.notna(), axis=0)
         return out
     return s
 
@@ -209,7 +214,14 @@ class PanelData:
         xarray DataArrays. The default is ``"x"``.
     convert_dummies : bool, optional
         Flag indicating whether pandas categoricals or string input data
-        should be converted to dummy variables. The default is True.
+        should be converted to dummy variables. The default is True. A
+        missing categorical value is a missing value of each of its dummy
+        variables, so that the observation is dropped as missing.
+
+        .. versionchanged:: 7.2
+
+           A missing categorical value was a row of zeros, which kept the
+           observation (in the first category when ``drop_first`` is True).
     drop_first : bool, optional
         Flag indicating to drop first dummy category when converting. The
         default is True.

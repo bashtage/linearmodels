@@ -5,13 +5,15 @@ Instrumental variable estimators.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Any, TypeVar, Union, cast
+from typing import Any, Literal, TypeVar, Union, cast
 import warnings
 
+from formulaic.model_spec import ModelSpec
 from numpy import (
     all as npall,
     any as npany,
     array,
+    array_equal,
     asarray,
     atleast_2d,
     average,
@@ -33,11 +35,29 @@ from numpy import (
     squeeze,
     unique,
 )
-from numpy.linalg import LinAlgError, eigvalsh, inv, matrix_rank, norm, pinv, qr, solve
+from numpy.linalg import (
+    LinAlgError,
+    eigvalsh,
+    inv,
+    matrix_rank,
+    norm,
+    pinv,
+    qr,
+    solve,
+    svd,
+)
 from pandas import DataFrame, Series, concat
+from scipy.linalg import qr as sp_qr, solve_triangular
 from scipy.optimize import minimize
 
-from linearmodels.iv._utility import IVFormulaParser
+from linearmodels.iv._utility import (
+    IVFormulaParser,
+    kclass_factors,
+    kclass_solve,
+    orthonormal_basis,
+    rank_tests,
+    resolve_method,
+)
 from linearmodels.iv.common import f_statistic, find_constant
 from linearmodels.iv.covariance import (
     KERNEL_LOOKUP,
@@ -161,6 +181,51 @@ WEIGHT_MATRICES = {
 # eigenvalue, and has no digits left.
 _KAPPA_TOLERANCE = float(sqrt(finfo(float64).eps))
 
+# With method="qr", [exog, endog] and [exog, instruments] are rank deficient if the
+# condition number of their columns, scaled to unit length, is at least 1e9. QR
+# estimates then have about 7 correct digits left.
+_RANK_TOLERANCE = 1e-9
+_RANK_MESSAGE = (
+    "The columns, scaled to unit length, are nearly collinear: their condition "
+    f"number is at least {1 / _RANK_TOLERANCE:g}."
+)
+_SCALE_HINT = (
+    ' They are only rank deficient because of their units. method="qr" tests the rank '
+    "after scaling the columns to unit length, and accepts them."
+)
+
+
+def _residuals(
+    y: linearmodels.typing.data.Float64Array,
+    basis: linearmodels.typing.data.Float64Array,
+) -> linearmodels.typing.data.Float64Array:
+    """The residuals of y on the columns of an orthonormal basis."""
+    return y - basis @ (basis.T @ y)
+
+
+def _kclass_pinv(
+    x: linearmodels.typing.data.Float64Array,
+    y: linearmodels.typing.data.Float64Array,
+    z: linearmodels.typing.data.Float64Array,
+    kappa: linearmodels.typing.Numeric,
+    pinvz: linearmodels.typing.data.Float64Array,
+) -> tuple[
+    linearmodels.typing.data.Float64Array,
+    linearmodels.typing.data.Float64Array,
+    linearmodels.typing.data.Float64Array,
+]:
+    """
+    The k-class estimate of method="pinv", with the arithmetic of linearmodels 7.1.
+
+    Also returns pinv(z) @ x and x'z @ pinv(z) @ x, which the covariance reuses.
+    """
+    xpz = x.T @ z
+    pinvz_x = pinvz @ x
+    xpz_pinvz_x = xpz @ pinvz_x
+    p1 = (x.T @ x) * (1 - kappa) + kappa * xpz_pinvz_x
+    p2 = (x.T @ y) * (1 - kappa) + kappa * (xpz @ (pinvz @ y))
+    return inv(p1) @ p2, pinvz_x, xpz_pinvz_x
+
 
 class _IVModelBase:
     r"""
@@ -282,13 +347,23 @@ class _IVModelBase:
         self._sqrt_weights = w = sqrt(self.weights.ndarray)
         # dependent variable
         self._y = self.dependent.ndarray
-        self._wy = self._y * w
         # model regressors
         self._x = c_[self.exog.ndarray, self.endog.ndarray]
-        self._wx = self._x * w
         # first-stage regressors
         self._z = c_[self.exog.ndarray, self.instruments.ndarray]
-        self._wz = self._z * w
+        if npall(w == 1.0):
+            # All of the weights are 1, as when weights is None or constant,
+            # and so scaling by the square root of the weights does not
+            # change the data. The weighted data is the data, and avoiding
+            # the copies substantially reduces the memory used when the
+            # data is large (GH 607).
+            self._wy = self._y
+            self._wx = self._x
+            self._wz = self._z
+        else:
+            self._wy = self._y * w
+            self._wx = self._x * w
+            self._wz = self._z * w
 
         self._has_constant = False
         self._regressor_is_exog = array(
@@ -326,6 +401,7 @@ class _IVModelBase:
         if endog is None and instruments is None:
             self._method = "OLS"
         self._formula = ""
+        self._model_specs: dict[str, ModelSpec] = {}
 
     def predict(
         self,
@@ -365,8 +441,9 @@ class _IVModelBase:
         ValueError
             If ``data`` is used and the model was not created using a formula,
             if ``data`` is used with ``exog`` or ``endog``, if none of ``exog``,
-            ``endog`` and ``data`` is provided, or if ``exog`` and ``endog`` have
-            different numbers of rows.
+            ``endog`` and ``data`` is provided, if ``exog`` and ``endog`` have
+            different numbers of rows, or if a categorical variable has a level in
+            ``data`` that is not in the estimation data.
 
         Warns
         -----
@@ -388,6 +465,12 @@ class _IVModelBase:
         arrays of values corresponding to the formula-processed data, or using
         `data` which will be processed using the formula used to construct the
         values corresponding to the original model specification.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
         if data is not None and not self.formula:
             raise ValueError(
@@ -403,7 +486,9 @@ class _IVModelBase:
         if endog is not None:
             endog = IVData(endog, var_name="endog").pandas
         if data is not None:
-            parser = IVFormulaParser(self.formula, data, eval_env=eval_env)
+            parser = IVFormulaParser(
+                self.formula, data, eval_env=eval_env, model_specs=self._model_specs
+            )
             exog = parser.exog
             endog = parser.endog
         if all(a is None for a in (exog, endog, data)):
@@ -452,9 +537,10 @@ class _IVModelBase:
             The formula.
         """
         self._formula = value
+        self._model_specs = {}
 
     def _validate_inputs(self) -> None:
-        x, z = self._x, self._z
+        x = self._x
         if x.shape[1] == 0:
             raise ValueError("Model must contain at least one regressor.")
         if self.instruments.shape[1] < self.endog.shape[1]:
@@ -463,13 +549,38 @@ class _IVModelBase:
                 "as large as the number of endogenous regressors"
                 " ({}).".format(self.instruments.shape[1], self.endog.shape[1])
             )
-        if matrix_rank(x) < x.shape[1]:
-            raise ValueError("regressors [exog endog] do not have full column rank")
-        if matrix_rank(z) < z.shape[1]:
-            raise ValueError(
-                "instruments [exog instruments]  do not have full column rank"
-            )
+        # The weighted regressors and instruments are tested, since the estimates use
+        # them. They are x and z if the model has no weights or equal weights
+        checks = (
+            (self._wx, "regressors [exog endog] do not have full column rank", False),
+            (
+                self._wz,
+                "instruments [exog instruments]  do not have full column rank",
+                self._supports_qr,
+            ),
+        )
+        # The error that fit raises for a method that cannot estimate the model. The
+        # model is only rejected here if no method can estimate it
+        self._rank_errors: dict[str, str] = {}
+        # The orthonormal basis of the weighted instruments, which fit uses with
+        # method="qr". Its first columns are a basis of the weighted exog
+        self._qr_z_basis: linearmodels.typing.data.Float64Array | None = None
+        for a, message, keep_basis in checks:
+            # "qr" tests the columns scaled to unit length, so not their units
+            pinv_ok, qr_ok, basis = rank_tests(a, _RANK_TOLERANCE, basis=keep_basis)
+            qr_ok = qr_ok and self._supports_qr
+            if not pinv_ok:
+                if not qr_ok:
+                    raise ValueError(message)
+                self._rank_errors.setdefault("pinv", message + "." + _SCALE_HINT)
+            elif not qr_ok and self._supports_qr:
+                self._rank_errors.setdefault("qr", f"{message}. {_RANK_MESSAGE}")
+            if keep_basis:
+                self._qr_z_basis = basis
         self._has_constant, self._const_loc = has_constant(x)
+
+    # The k-class models can be estimated with method="qr"
+    _supports_qr = False
 
     def _drop_missing(self) -> linearmodels.typing.data.BoolArray:
         data = (self.dependent, self.exog, self.endog, self.instruments, self.weights)
@@ -564,11 +675,29 @@ class _IVModelBase:
     ) -> WaldTestStatistic | InvalidTestStatistic:
         const_loc = find_constant(self._x)
         nobs, nvar = self._x.shape
+        if self.has_constant and const_loc is None:
+            # Under the null, the coefficients are proportional to the vector
+            # that produces an intercept. Test its orthogonal complement rather
+            # than dropping an arbitrary dummy or testing the intercept itself.
+            scale = abs(self._x).max(axis=0)
+            intercept = pinv(self._x / scale) @ ones((nobs, 1))
+            basis, _ = qr(intercept, mode="complete")
+            restriction = basis[:, 1:].T * scale
+            params = restriction @ params
+            cov = restriction @ cov @ restriction.T
         return f_statistic(params, cov, debiased, nobs - nvar, const_loc)
 
-    def _estimate_kappa(self) -> float:
+    def _estimate_kappa(
+        self, method: Literal["pinv", "qr"] = "pinv"
+    ) -> tuple[float, linearmodels.typing.data.Float64Array]:
         """
         The value of kappa in LIML, which is the same for any estimator
+
+        Parameters
+        ----------
+        method : {"pinv", "qr"}, optional
+            The numerical method. The default is "pinv", which the models without
+            ``method`` use.
 
         Returns
         -------
@@ -577,6 +706,9 @@ class _IVModelBase:
             exogenous regressors, relative to the cross product of the residuals on
             the exogenous regressors and instruments. The residuals are those of the
             dependent variable and the endogenous regressors.
+        ndarray
+            The decomposition of the instruments, which fit reuses: the orthonormal
+            basis with method="qr", and pinv with "pinv".
 
         Raises
         ------
@@ -593,11 +725,12 @@ class _IVModelBase:
         Whether the residuals are linearly dependent does not depend on the units of
         the variables: the count of observations does not, and the rank is tested on
         residuals that are scaled to have columns of unit length. Kappa is computed
-        from the residuals as they are. Two cases are not covered, see issue 823. The
-        accuracy of kappa depends on the units of the variables if there are 2 or more
-        endogenous regressors, and a regressor that is exactly a linear combination of
-        the exogenous regressors and instruments, which has residuals that are only
-        rounding error, is not detected.
+        from the residuals as they are. Two cases are not covered, see issue 823. With
+        method="pinv", the accuracy of kappa depends on the units of the variables if
+        there are 2 or more endogenous regressors. With either method, a regressor
+        that is exactly a linear combination of the exogenous regressors and
+        instruments, which has residuals that are only rounding error, is not
+        detected.
         """
         y, x, z = self._wy, self._wx, self._wz
         is_exog = self._regressor_is_exog
@@ -619,11 +752,28 @@ class _IVModelBase:
                 "and instruments are linearly independent."
             )
 
-        ez = e - z @ (pinv(z) @ e)
-        if x1.shape[1] == 0:  # No exogenous regressors
-            ex1 = e
+        qr_method = method == "qr"
+        # x1 is z without endogenous regressors and instruments, as in OLS
+        same = x1.shape == z.shape and array_equal(x1, z)
+        # With "qr", the basis of z from the rank check. x1 is the first columns of z,
+        # so that the first columns of the basis are a basis of x1. With "pinv", the
+        # residuals on x1 are computed before z is decomposed, so that the two
+        # decompositions are not in memory at the same time
+        z_basis = cast("linearmodels.typing.data.Float64Array", self._qr_z_basis)
+        ex1 = e
+        if x1.shape[1] > 0 and not same:
+            if qr_method:
+                ex1 = _residuals(e, z_basis[:, : x1.shape[1]])
+            else:
+                ex1 = e - x1 @ (pinv(x1) @ e)
+        if qr_method:
+            z_dec = z_basis
+            ez = _residuals(e, z_dec)
         else:
-            ex1 = e - x1 @ (pinv(x1) @ e)
+            z_dec = pinv(z)
+            ez = e - z @ (z_dec @ e)
+        if same:
+            ex1 = ez
 
         # The rank is tested on a copy of the residuals with columns of unit length, so
         # that it does not depend on the units of the variables. A column that is exactly
@@ -641,9 +791,17 @@ class _IVModelBase:
                 "inverted to estimate kappa, is singular."
             )
 
+        if qr_method:
+            # The eigenvalues of (ez'ez)^(-1/2) (ex1'ex1) (ez'ez)^(-1/2) are the
+            # squared singular values of ex1 R^-1, where ez = QR. This does not form
+            # the cross products, and does not depend on the units of the variables
+            r = sp_qr(ez, mode="raw", check_finite=False)[1]
+            scaled_ex1 = solve_triangular(r, ex1.T, trans="T").T
+            return float(svd(scaled_ex1, compute_uv=False)[-1] ** 2), z_dec
+
         vpmzv_sqinv = inv_sqrth(ez.T @ ez)
         q = vpmzv_sqinv @ (ex1.T @ ex1) @ vpmzv_sqinv
-        return min(eigvalsh(q))
+        return min(eigvalsh(q)), z_dec
 
     def _post_estimation(
         self,
@@ -796,12 +954,16 @@ class _IVLSModelBase(_IVModelBase):
             kappa=kappa,
         )
 
+    _supports_qr = True
+
     @staticmethod
     def estimate_parameters(
         x: linearmodels.typing.data.Float64Array,
         y: linearmodels.typing.data.Float64Array,
         z: linearmodels.typing.data.Float64Array,
         kappa: linearmodels.typing.Numeric,
+        *,
+        method: Literal["pinv", "qr"] | None = None,
     ) -> linearmodels.typing.data.Float64Array:
         """
         Parameter estimation without error checking.
@@ -816,6 +978,12 @@ class _IVLSModelBase(_IVModelBase):
             Instrument matrix (nobs by ninstr).
         kappa : float
             Parameter value for k-class estimator.
+        method : {"pinv", "qr"}, optional
+            Numerical method, see :class:`IV2SLS`. With "qr", z must have full
+            column rank. If not given, "pinv" is used and a ``FutureWarning`` is
+            issued, since the default will be "qr" in linearmodels 8.0.
+
+            .. versionadded:: 7.2
 
         Returns
         -------
@@ -827,13 +995,19 @@ class _IVLSModelBase(_IVModelBase):
         Exposed as a static method to facilitate estimation with other data,
         e.g., bootstrapped samples.  Performs no error checking.
         """
-        pinvz = pinv(z)
-        p1 = (x.T @ x) * (1 - kappa) + kappa * ((x.T @ z) @ (pinvz @ x))
-        p2 = (x.T @ y) * (1 - kappa) + kappa * ((x.T @ z) @ (pinvz @ y))
-        return inv(p1) @ p2
+        method = resolve_method(method, "estimate_parameters")
+        if method == "pinv":
+            return _kclass_pinv(x, y, z, kappa, pinv(z))[0]
+        factors = kclass_factors(x, orthonormal_basis(z), float(kappa), y)
+        return kclass_solve(factors)
 
     def fit(
-        self, *, cov_type: str = "robust", debiased: bool = False, **cov_config: Any
+        self,
+        *,
+        cov_type: str = "robust",
+        debiased: bool = False,
+        method: Literal["pinv", "qr"] | None = None,
+        **cov_config: Any,
     ) -> OLSResults | IVResults:
         r"""
         Estimate model parameters.
@@ -857,6 +1031,12 @@ class _IVLSModelBase(_IVModelBase):
         debiased : bool, optional
             Flag indicating whether to debias the covariance estimator using
             a degree of freedom adjustment. The default is False.
+        method : {"pinv", "qr"}, optional
+            Numerical method, not case sensitive. "qr" is more accurate and does not
+            depend on the units of the variables. "pinv" is the method of
+            linearmodels 7.1. If not given, "pinv" is used and a ``FutureWarning`` is
+            issued, since the default will be "qr" in linearmodels 8.0. See the Notes
+            of :class:`IV2SLS`.
         **cov_config : dict
             Additional parameters to pass to the covariance estimator. The keys that
             are used depend on ``cov_type``. "unadjusted" and "robust" do not use any.
@@ -898,10 +1078,18 @@ class _IVLSModelBase(_IVModelBase):
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
             before 7.1 raised the ``TypeError`` of the constructor of the covariance
-            estimator.
+            estimator. It is also raised if ``method`` is not "pinv", "qr" or None,
+            or if ``[exog, endog]`` or ``[exog, instruments]`` does not have full
+            column rank for ``method``.
         UnknownOptionError
             If ``cov_type`` or ``kernel`` is not supported. It is both a
             ``KeyError`` and a ``ValueError``.
+
+        Warns
+        -----
+        FutureWarning
+            If ``method`` is not given, since the default will change from "pinv" to
+            "qr" in linearmodels 8.0.
 
         See Also
         --------
@@ -917,15 +1105,24 @@ class _IVLSModelBase(_IVModelBase):
         See the docstring of the specific covariance estimator for a list of
         supported options. Defaults are used if no covariance configuration
         is provided.
+
+        The estimates and their covariance use ``method``, see the Notes of
+        :class:`IV2SLS`. The results report it as ``fit_method``, and their
+        diagnostics use it.
         """
+        method = resolve_method(method, type(self).__name__)
+        if method in self._rank_errors:
+            raise ValueError(self._rank_errors[method])
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _LS_COV_KEYS, KERNEL_LOOKUP)
         self._check_clusters(cov_config)
         wy, wx, wz = self._wy, self._wx, self._wz
         kappa = self._kappa
-
+        # One decomposition of the instruments for kappa, the estimate and the
+        # covariance: by _estimate_kappa with "pinv", and from the rank check with "qr"
+        z_dec: linearmodels.typing.data.Float64Array | None = None
         try:
-            liml_kappa: float = self._estimate_kappa()
+            liml_kappa, z_dec = self._estimate_kappa(method)
         except Exception as exc:
             liml_kappa = nan
             if kappa is None:
@@ -943,16 +1140,33 @@ class _IVLSModelBase(_IVModelBase):
             nobs, ninstr = wz.shape
             est_kappa -= self._fuller / (nobs - ninstr)
 
-        params = self.estimate_parameters(wx, wy, wz, est_kappa)
+        reuse: dict[str, Any]
+        if method == "qr":
+            # The basis of the weighted instruments from the rank check
+            z_basis = cast("linearmodels.typing.data.Float64Array", self._qr_z_basis)
+            factors = kclass_factors(wx, z_basis, float(est_kappa), wy)
+            params = kclass_solve(factors)
+            reuse = {"z_basis": z_basis, "factors": factors}
+        else:
+            pinvz = pinv(wz) if z_dec is None else z_dec
+            params, pinvz_x, xpz_pinvz_x = _kclass_pinv(wx, wy, wz, est_kappa, pinvz)
+            reuse = {"pinvz_x": pinvz_x, "xpz_pinvz_x": xpz_pinvz_x}
 
         cov_estimator = lookup_option(COVARIANCE_ESTIMATORS, cov_type, "cov_type")
         cov_config["debiased"] = debiased
         cov_config["kappa"] = est_kappa
         cov_config_copy = dict(cov_config.items())
         cov_config_copy.pop("center", None)
-        cov_estimator_inst = cov_estimator(wx, wy, wz, params, **cov_config_copy)
+        cov_estimator_inst = cov_estimator(
+            wx, wy, wz, params, method=method, **cov_config_copy
+        )
+        cov_estimator_inst._reuse(**reuse)
 
-        results = {"kappa": est_kappa, "liml_kappa": liml_kappa}
+        results = {
+            "kappa": est_kappa,
+            "liml_kappa": liml_kappa,
+            "fit_method": method,
+        }
         pe = self._post_estimation(params, cov_estimator_inst, cov_type)
         results.update(pe)
 
@@ -1061,6 +1275,12 @@ class IVLIML(_IVLSModelBase):
        instead of 1 in a just-identified model with 3 observations, a constant, one
        endogenous regressor and one instrument. It was NaN on some platforms, with
        the estimates and their covariance, and a ``RuntimeWarning`` was emitted.
+
+    The ``method`` of ``fit`` is described in the Notes of :class:`IV2SLS`.
+
+    .. versionadded:: 7.2
+
+       The ``method`` keyword of ``fit``.
 
     Rows are paired by position. An input that carries labels (a pandas
     Series or DataFrame with an index other than the default 0, 1, ..., n-1,
@@ -1173,9 +1393,16 @@ class IVLIML(_IVLSModelBase):
         parser = IVFormulaParser(formula, data)
         dep, exog, endog, instr = parser.data
         mod: IVLIML = IVLIML(
-            dep, exog, endog, instr, weights=weights, fuller=fuller, kappa=kappa
+            dep,
+            exog,
+            endog,
+            instr,
+            weights=weights,
+            fuller=fuller,
+            kappa=kappa,
         )
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -1246,6 +1473,22 @@ class IV2SLS(_IVLSModelBase):
        :math:`\kappa` is not defined. Earlier versions computed them from the
        rounding error of a singular matrix, or the statistics were NaN.
 
+    ``method="qr"`` computes the estimates, their covariance and the kappa of LIML
+    from QR decompositions, as R's ``ivreg`` does, and treats ``[exog, endog]`` or
+    ``[exog, instruments]`` as rank deficient if the condition number of its columns,
+    scaled to unit length, is at least 1e9. With c that condition number, about
+    16 - log10(c) digits of the estimates are correct. ``"pinv"`` inverts cross
+    products, so only about 16 - 2 log10(c) digits are correct, e.g., 6 at c = 1e5
+    and none at c = 1e8. It also tests the rank of the columns as they are, so it
+    rejects columns on very different scales and accepts nearly collinear ones, such
+    as a variable and its square. ``"pinv"`` is the default until linearmodels 8.0,
+    when the default becomes ``"qr"``. With ``weights``, both methods test the
+    weighted columns, which the estimates use.
+
+    .. versionadded:: 7.2
+
+       The ``method`` keyword of ``fit``.
+
     Rows are paired by position. An input that carries labels (a pandas
     Series or DataFrame with an index other than the default 0, 1, ..., n-1,
     or an xarray DataArray with coordinates) must use the same index, in the
@@ -1279,12 +1522,21 @@ class IV2SLS(_IVLSModelBase):
     ):
         self._method = "IV-2SLS"
         super().__init__(
-            dependent, exog, endog, instruments, weights=weights, fuller=0, kappa=1
+            dependent,
+            exog,
+            endog,
+            instruments,
+            weights=weights,
+            fuller=0,
+            kappa=1,
         )
 
     @staticmethod
     def from_formula(
-        formula: str, data: DataFrame, *, weights: IVDataLike | None = None
+        formula: str,
+        data: DataFrame,
+        *,
+        weights: IVDataLike | None = None,
     ) -> IV2SLS:
         """
         Create a model from a formula.
@@ -1340,6 +1592,7 @@ class IV2SLS(_IVLSModelBase):
         dep, exog, endog, instr = parser.data
         mod = IV2SLS(dep, exog, endog, instr, weights=weights)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -2876,6 +3129,7 @@ def _gmm_model_from_formula(
         **weight_config,
     )
     mod.formula = formula
+    mod._model_specs = parser.model_specs
     return mod
 
 
@@ -3217,6 +3471,7 @@ class IVJIVE(_IVModelBase):
         dep, exog, endog, instr = parser.data
         mod = IVJIVE(dep, exog, endog, instr, weights=weights)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def fit(
@@ -3327,7 +3582,7 @@ class IVJIVE(_IVModelBase):
         )
         results = self._post_estimation(params, cov_estimator, cov_type)
         try:
-            liml_kappa = self._estimate_kappa()
+            liml_kappa = self._estimate_kappa()[0]
         except LinAlgError:
             # Only needed for two tests of overidentification
             liml_kappa = nan
