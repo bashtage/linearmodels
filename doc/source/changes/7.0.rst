@@ -47,6 +47,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
   number can differ greatly, so that a model whose weighted instruments are nearly
   collinear was accepted (:issue:`873`).
+- The McElroy R-squared of the system models is computed when the residual variances of
+  the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
+  weighted residuals of GLS and the McElroy R-squared are more accurate when the
+  equations have very different scales, and change by rounding error otherwise
+  (:issue:`885`).
 
 .. rubric:: Backward-incompatible changes
 
@@ -55,6 +60,10 @@ be added to 7.1. 7.2 also contains the fixes below.
   ``idiosyncratic=True``, which are only available in sample, or with ``fitted=False``
   and no other output. 7.1 ignored these options and returned the fitted values
   (:issue:`768`, :issue:`849`).
+- ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` if ``sigma`` contains
+  missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
+  it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
+  weight type other than "unadjusted" (:issue:`885`).
 
 .. rubric:: Bug fixes
 
@@ -68,6 +77,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- GLS estimation of ``SUR`` and ``IV3SLS`` raises a ``LinAlgError`` when the residual
+  covariance that it inverts is singular, as it is when there are more equations than
+  observations or when the residuals of some equations are linearly dependent, for
+  example share equations that sum to one. The check uses the correlation matrix, so it
+  does not depend on the units of the equations. 7.1 inverted the rounding error and
+  returned arbitrary estimates, at most with a ``RuntimeWarning`` (:issue:`885`).
 
 .. rubric:: Documentation and maintenance
 
