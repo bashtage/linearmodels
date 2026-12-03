@@ -138,12 +138,15 @@ def test_formula_equivalence(data):
 
 
 def test_formula_equivalence_weights(data):
+    # Seeded so that the weights, which can be badly conditioned, are the same in
+    # every run. The estimates from arrays and from a formula differ by rounding error
+    rng = np.random.default_rng(892)
     weights = {}
     eqn_copy = AttrDict()
     for key in data.eqns:
         eqn = dict(data.eqns[key].items())
         nobs = eqn["dependent"].shape[0]
-        w = np.random.chisquare(2, (nobs, 1)) / 2
+        w = rng.chisquare(2, (nobs, 1)) / 2
         weights[key] = w
         eqn["weights"] = w
         eqn_copy[key] = eqn
@@ -179,7 +182,7 @@ def test_formula_equivalence_weights(data):
     )
     res = mod.fit(cov_type="unadjusted")
     formula_res = formula_mod.fit(cov_type="unadjusted")
-    assert_allclose(res.params, formula_res.params)
+    assert_allclose(res.params, formula_res.params, rtol=1e-6)
 
 
 def test_weight_options(data):
