@@ -31,6 +31,9 @@ be added to 7.1. 7.2 also contains the fixes below.
   estimators (:issue:`823`, :issue:`850`, :issue:`870`).
 - ``fit`` of ``IV2SLS`` and ``IVLIML`` decomposes the instruments once instead of three
   times (:issue:`870`).
+- The clustered covariances of the panel, IV and system models sum the scores of all
+  of the clusters at once instead of in a loop over the clusters, which is much faster
+  when there are many clusters. The results only change by rounding (:issue:`878`).
 
 .. rubric:: Changes that alter results
 
@@ -86,7 +89,7 @@ be added to 7.1. 7.2 also contains the fixes below.
   estimators, as it already did for the system and asset pricing models. 7.1 accepted
   it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
   and with the quadratic spectral kernel the standard errors could differ
-  (:issue:`886`).
+  (:issue:`886`, :issue:`887`).
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
@@ -97,6 +100,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   example share equations that sum to one. The check uses the correlation matrix, so it
   does not depend on the units of the equations. 7.1 inverted the rounding error and
   returned arbitrary estimates, at most with a ``RuntimeWarning`` (:issue:`885`).
+- The two-way clustered covariance of ``IV2SLS``, ``IVLIML`` and ``AbsorbingLS`` puts
+  two observations in the same group of the intersection of the clusters only if they
+  share both labels. 7.1 encoded each pair of labels as an integer, so that float
+  labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
+  gave wrong standard errors without a warning, and string labels raised an error
+  (:issue:`864`).
 
 .. rubric:: Documentation and maintenance
 
@@ -124,7 +133,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 .. rubric:: Contributors
 
 - Thanks to inchang-ing (:issue:`849`, :issue:`850`), jackiectl2 (:issue:`858`),
-  CodingSelim (:issue:`859`) and DresdenGman (:issue:`862`).
+  CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq (:issue:`864`), AryanRG
+  (:issue:`871`), soodoku (:issue:`878`, :issue:`885`), WeiLiuu (:issue:`884`) and
+  leninworld (:issue:`887`, :issue:`889`, :issue:`890`).
 
 Version 7.1
 -----------
