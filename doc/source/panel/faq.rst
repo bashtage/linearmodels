@@ -389,6 +389,19 @@ missing are not used, and can be missing.
    ``BetweenOLS`` and ``FirstDifferenceOLS`` ignored some missing clusters and
    raised errors that did not name the missing values for the others.
 
+``exog`` and ``dependent`` can also be given for each combination of time period
+and entity without labels: ``exog`` as a 3-d array with the variables first, and
+``dependent`` as a 2-d array with ``nobs`` rows and ``nentity`` columns. If the
+other one carries labels, the grid is placed on its rows by time period and
+entity in the same way, whatever the order of the rows is. An array with a row
+for each observation is paired by position, in the order of the rows.
+
+.. versionchanged:: 7.2
+
+   A grid of ``exog`` or ``dependent`` without labels is placed by time period
+   and entity. 7.1 could attach its values to the wrong observations when the
+   rows of the other input were not sorted by entity and then time.
+
 In an unbalanced panel the order in which the time periods and entities first
 appear can differ from the order of the time periods and entities. If the first
 entity enters late and the rows are sorted by entity, for example, the first

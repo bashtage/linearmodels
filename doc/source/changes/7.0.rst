@@ -34,11 +34,11 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Changes that alter results
 
-- Panel models now place an unlabelled time-by-entity grid of dependent or exogenous values on
-  the same observations as a weights grid. When rows were sorted by time, 7.1
-  could pair a grid with the wrong observations. Inputs with one row per
-  observation follow row order and use the panel's groups for estimation
-  (:issue:`871`).
+- The panel models place an unlabelled grid of ``dependent`` or ``exog`` values, given
+  for each time period and entity, on the observations by time period and entity, as
+  they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
+  grid with the wrong observations. Inputs with one row per observation follow the
+  order of the rows and use the panel's groups for estimation (:issue:`871`).
 - A missing value of a categorical or string column is a missing value of each of its
   dummy variables in ``IVData`` and ``PanelData``, so that the observation is dropped
   with a ``MissingValueWarning``. 7.1 converted it to a row of zeros, which kept the
