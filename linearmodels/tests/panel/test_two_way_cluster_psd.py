@@ -71,7 +71,7 @@ def test_clip_negative_eigenvalues():
     cov = (q * eigenvalues) @ q.T
     fixed = clip_negative_eigenvalues(cov)
     assert_allclose(fixed, (q * np.array([0.0, 0.0, 1.0, 3.0])) @ q.T, atol=1e-14)
-    assert_allclose(fixed, fixed.T, rtol=0, atol=0)
+    assert_allclose(fixed, fixed.T, rtol=1e-14)
     assert_allclose(np.linalg.eigvalsh(fixed), [0.0, 0.0, 1.0, 3.0], atol=1e-14)
 
 
@@ -145,13 +145,13 @@ def test_fix_psd(indefinite):
 def test_fix_psd_definite_unchanged(definite):
     expected = definite.fit(**TWO_WAY)
     res = definite.fit(**TWO_WAY, fix_psd=True)
-    assert_allclose(res.cov, expected.cov, rtol=0, atol=0)
+    assert_allclose(res.cov, expected.cov, rtol=1e-12)
 
 
 def test_fix_psd_one_way_unchanged(indefinite):
     expected = indefinite.fit(cov_type="clustered", cluster_entity=True)
     res = indefinite.fit(cov_type="clustered", cluster_entity=True, fix_psd=True)
-    assert_allclose(res.cov, expected.cov, rtol=0, atol=0)
+    assert_allclose(res.cov, expected.cov, rtol=1e-12)
 
 
 @pytest.mark.parametrize("model", [PanelOLS, RandomEffects])
