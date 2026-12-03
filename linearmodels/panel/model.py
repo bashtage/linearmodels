@@ -468,6 +468,23 @@ def _is_labelled(value: object) -> bool:
     return is_labelled(value, columns=True)
 
 
+def _has_panel_index(value: object) -> bool:
+    return isinstance(value, PanelData) or (
+        isinstance(value, (Series, DataFrame)) and isinstance(value.index, MultiIndex)
+    )
+
+
+def _is_positional_rows(value: object, nrows: int, grid_shape: tuple[int, ...]) -> bool:
+    """Whether value has a row per observation and carries no row labels."""
+    return (
+        isinstance(value, (Series, DataFrame, np.ndarray))
+        and (isinstance(value, np.ndarray) or is_default_index(value.index))
+        and (isinstance(value, Series) or value.ndim == 2)
+        and len(value) == nrows
+        and value.shape != grid_shape
+    )
+
+
 def _is_grid(value: object) -> bool:
     """Whether a panel input has a value for each time period and entity.
 
@@ -619,18 +636,40 @@ class _PanelModelBase:
         weights: PanelArrayLike | None = None,
         check_rank: bool = True,
     ) -> None:
-        self.dependent = _panel_data(dependent, "dependent", "Dep")
-        self.exog = _panel_data(exog, "exog", "Exog")
-        # The inputs with labels use the labels of dependent. If dependent has no
-        # labels, they use the labels of the first of them that has labels
         self._labels: Index | None = None
         self._labels_name = "dependent"
-        self._check_labels("dependent", self.dependent.index, _is_labelled(dependent))
-        self._check_labels("exog", self.exog.index, _is_labelled(exog))
+        grid_shape = getattr(exog, "shape", ())[-2:]
+        if not _has_panel_index(dependent) and (
+            _has_panel_index(exog)
+            or (
+                len(grid_shape) == 2
+                and _is_positional_rows(
+                    dependent, grid_shape[0] * grid_shape[1], grid_shape
+                )
+            )
+        ):
+            # The regressors supply the panel layout for dependent.
+            self.exog = _panel_data(exog, "exog", "Exog")
+            self._original_index = self.exog.index
+            self.dependent = self._model_data_on_rows(
+                dependent, self.exog, "dependent", "Dep"
+            )
+            self._check_labels("exog", self.exog.index, _is_labelled(exog))
+        else:
+            self.dependent = _panel_data(dependent, "dependent", "Dep")
+            self._check_labels(
+                "dependent", self.dependent.index, _is_labelled(dependent)
+            )
+            self._original_index = self.dependent.index
+            self.exog = self._model_data_on_rows(exog, self.dependent, "exog", "Exog")
+        if len(self.exog.index) == len(
+            self.dependent.index
+        ) and not self.exog.index.equals(self.dependent.index):
+            self.exog = PanelData(
+                self.exog.dataframe.set_axis(self.dependent.index),
+                convert_dummies=False,
+            )
         self._original_shape = self.dependent.shape
-        # The rows of dependent, before the observations with missing values are
-        # dropped. The inputs that are given for each time period and entity are
-        # placed on these rows
         self._original_index = self.dependent.index.copy()
         self._constant = False
         self._formula: str | None = None
@@ -708,6 +747,36 @@ class _PanelModelBase:
                 self._labels, self._labels_name = labels, name
             return
         check_row_alignment(name, labels, self._labels, self._labels_name)
+
+    def _model_data_on_rows(
+        self, value: PanelDataLike, reference: PanelData, name: str, var_name: str
+    ) -> PanelData:
+        """Read stacked observations or place a grid on the reference rows."""
+        if _is_positional_rows(value, len(reference.index), reference.shape[1:]):
+            if isinstance(value, np.ndarray):
+                # Use the usual panel conversion for numeric values and variable names.
+                panel = _panel_data(value.T[:, :, None], name, var_name)
+                return PanelData(
+                    panel.dataframe.set_axis(reference.index), convert_dummies=False
+                )
+            assert isinstance(value, (Series, DataFrame))
+            frame = value.to_frame() if isinstance(value, Series) else value
+            return _panel_data(frame.set_axis(reference.index), name, var_name)
+
+        panel = _panel_data(value, name, var_name)
+        labelled = _is_labelled(value)
+        if _is_grid(value) and not labelled:
+            if panel.shape[1:] != reference.shape[1:]:
+                if len(panel.index) != len(reference.index):
+                    # Leave the length error and weight checks to model validation.
+                    return panel
+                raise ValueError(
+                    f"{name} grid must have the same number of time periods and "
+                    "entities as the other model input."
+                )
+            return self._grid_to_rows(panel, False, name)
+        self._check_labels(name, panel.index, labelled)
+        return panel
 
     def _panel_rows(self, value: Any, name: str, var_name: str) -> PanelData:
         """
@@ -1120,6 +1189,11 @@ class _PanelModelBase:
                     "The time and entity index",
                     self._labels_name,
                 )
+        if name == "dependent" and grid_index.equals(index):
+            # A complete, entity-major grid in chronological order already has
+            # the right groups and can keep its generated index.
+            if index.get_level_values(1).unique().is_monotonic_increasing:
+                return grid
         rows = rows.set_axis(grid_index, axis=0)
         if not grid_index.equals(index):
             rows = rows.reindex(index)
@@ -1179,6 +1253,14 @@ class _PanelModelBase:
         if y.shape[0] != w.shape[0]:
             raise ValueError(
                 "weights must have the same number of observations as dependent."
+            )
+
+        # Weights can carry labels when dependent has none. After validation,
+        # use dependent's groups for their means and differences as well.
+        if not self.weights.index.equals(self.dependent.index):
+            self.weights = PanelData(
+                self.weights.dataframe.set_axis(self.dependent.index),
+                convert_dummies=False,
             )
 
         # The rows that are missing in dependent and in all of the regressors are
