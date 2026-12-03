@@ -283,8 +283,62 @@ def model_matrix_from_spec(
             "data contains levels of categorical variables that are not in the "
             "estimation data. " + "; ".join(new_levels)
         )
-    # The warning was only for missing values, which formulaic reports again
-    return spec.get_model_matrix(data, context=context)
+    # The warning was only for missing values, which set_missing_rows makes
+    # missing in every column
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DataMismatchWarning)
+        return spec.get_model_matrix(data, context=context)
+
+
+def set_missing_rows(
+    frame: DataFrame,
+    spec: ModelSpec,
+    data: DataFrame,
+    context: Mapping[str, Any] | None = None,
+) -> DataFrame:
+    """
+    Make the rows of a model matrix with a missing variable missing in every column.
+
+    Parameters
+    ----------
+    frame : DataFrame
+        The model matrix of ``data``, built with ``spec`` with missing values
+        ignored.
+    spec : ModelSpec
+        The specification of ``frame``.
+    data : DataFrame
+        The data that ``frame`` was built from.
+    context : Mapping of str to object, optional
+        The variables that the formula can use, in addition to ``data``.
+
+    Returns
+    -------
+    DataFrame
+        ``frame``, with every column missing in the rows in which a variable of
+        the formula is missing.
+
+    Notes
+    -----
+    With missing values ignored, formulaic encodes a missing value of a
+    categorical variable as zeros in all of its columns, so that the
+    observation would be kept in the base level. A missing numeric value is
+    already missing in ``frame``, so only formulas with a categorical variable
+    are checked.
+    """
+    if not spec.factor_contrasts:
+        return frame
+    dropped: set[int] = set()
+    # The rows are found by position, since formulaic cannot drop rows of data
+    # whose index has duplicate labels
+    positional = data.set_axis(np.arange(data.shape[0]))
+    spec.update(na_action="drop").get_model_matrix(
+        positional, context=context, drop_rows=dropped
+    )
+    if not dropped:
+        return frame
+    frame = frame.copy()
+    frame.iloc[sorted(dropped)] = np.nan
+    return frame
 
 
 def panel_to_frame(

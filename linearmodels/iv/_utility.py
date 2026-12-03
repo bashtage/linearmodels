@@ -15,7 +15,7 @@ import numpy as np
 from pandas import DataFrame
 from scipy.linalg import qr as sp_qr, qr_multiply, solve_triangular
 
-from linearmodels.shared.utility import model_matrix_from_spec
+from linearmodels.shared.utility import model_matrix_from_spec, set_missing_rows
 import linearmodels.typing.data
 
 PARSING_ERROR = """
@@ -495,7 +495,7 @@ class IVFormulaParser:
         else:
             mm = model_matrix_from_spec(spec, self._data, self._context)
         self._model_specs[name] = mm.model_spec
-        return DataFrame(mm)
+        return set_missing_rows(DataFrame(mm), mm.model_spec, self._data, self._context)
 
     @property
     def model_specs(self) -> dict[str, ModelSpec]:
