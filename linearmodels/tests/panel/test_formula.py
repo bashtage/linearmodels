@@ -28,6 +28,7 @@ from linearmodels.panel.model import (
     PooledOLS,
     RandomEffects,
 )
+from linearmodels.shared.exceptions import MissingValueWarning
 from linearmodels.tests._utility import warns_if_missing
 from linearmodels.tests.panel._utility import datatypes, generate_data
 
@@ -375,3 +376,24 @@ def test_escaped_variable_name():
     mod = PanelOLS.from_formula("`var a` ~ 1", data=data)
     res = mod.fit()
     assert_allclose(res.params, data.mean(axis=0))
+
+
+def test_missing_categorical_value_is_dropped():
+    rng = np.random.default_rng(0)
+    index = MultiIndex.from_product([range(20), range(6)], names=["entity", "time"])
+    df = DataFrame(
+        {
+            "x": rng.standard_normal(120),
+            "g": rng.choice(["a", "b", "c"], 120).astype(object),
+        },
+        index=index,
+    )
+    df["y"] = df["x"] + df["g"].map({"a": 0.0, "b": 1.0, "c": 2.0})
+    df["y"] += rng.standard_normal(120)
+    df.iloc[[3, 50, 90], df.columns.get_loc("g")] = None
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        mod = PooledOLS.from_formula("y ~ 1 + x + C(g)", df)
+    expected = PooledOLS.from_formula("y ~ 1 + x + C(g)", df.dropna()).fit()
+    res = mod.fit()
+    assert res.nobs == 117
+    assert_allclose(res.params, expected.params, rtol=1e-10)

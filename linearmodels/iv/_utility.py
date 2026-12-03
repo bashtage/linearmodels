@@ -7,15 +7,16 @@ from types import FrameType
 from typing import Any, Literal, NamedTuple, cast
 import warnings
 
-from formulaic.formula import Formula
-from formulaic.materializers.types import NAAction as fNAAction
 from formulaic.model_spec import ModelSpec
 from formulaic.utils.context import capture_context
 import numpy as np
 from pandas import DataFrame
 from scipy.linalg import qr as sp_qr, qr_multiply, solve_triangular
 
-from linearmodels.shared.utility import model_matrix_from_spec
+from linearmodels.shared.utility import (
+    model_matrix_from_formula,
+    model_matrix_from_spec,
+)
 import linearmodels.typing.data
 
 PARSING_ERROR = """
@@ -486,11 +487,11 @@ class IVFormulaParser:
     def _model_matrix(self, name: str, fmla: str, ensure_full_rank: bool) -> DataFrame:
         spec = self._model_specs.get(name)
         if spec is None:
-            mm = Formula(fmla).get_model_matrix(
+            mm = model_matrix_from_formula(
+                fmla,
                 self._data,
                 context=self._context,
                 ensure_full_rank=ensure_full_rank,
-                na_action=fNAAction("ignore"),
             )
         else:
             mm = model_matrix_from_spec(spec, self._data, self._context)

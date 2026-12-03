@@ -20,8 +20,12 @@ import warnings
 
 from formulaic import ModelMatrix, ModelSpec
 from formulaic.errors import DataMismatchWarning
+from formulaic.materializers.base import FormulaMaterializer
+from formulaic.materializers.types import NAAction
+from formulaic.parser.types.factor import Factor
+from formulaic.utils.context import capture_context
 import numpy as np
-from pandas import DataFrame, Index, MultiIndex, Series
+from pandas import DataFrame, Index, MultiIndex, Series, isna
 
 from linearmodels.typing import AnyArray, Label
 
@@ -234,6 +238,97 @@ def ensure_unique_column(col_name: str, df: DataFrame, addition: str = "_") -> s
     return col_name
 
 
+def model_matrix_from_formula(
+    formula: str,
+    data: Any,
+    context: int | Mapping[str, Any] | None = None,
+    ensure_full_rank: bool = True,
+) -> ModelMatrix:
+    """
+    Build the model matrix of a formula keeping the observations with missing data.
+
+    Observations with a missing value in a categorical variable are kept in the
+    model matrix, which encodes the missing category as a row of zeros in the
+    dummy columns. This function sets these entries to NaN, so that the models
+    treat the observations as missing, as they do with arrays.
+
+    Parameters
+    ----------
+    formula : str
+        The formula that describes the model matrix.
+    data : Any
+        The data to build the model matrix from.
+    context : Mapping of str to object or int, optional
+        The variables that the formula can use, in addition to ``data``. An
+        integer is the depth of the caller frame to capture the variables from.
+    ensure_full_rank : bool, optional
+        Whether the model matrix should have full rank. The default is True.
+
+    Returns
+    -------
+    ModelMatrix
+        The model matrix of ``data``, with NaN in the dummy columns of the
+        observations where a categorical variable is missing.
+    """
+    if isinstance(context, int):
+        context = capture_context(context + 1)
+    spec = ModelSpec.from_spec(
+        formula, ensure_full_rank=ensure_full_rank, na_action=NAAction("ignore")
+    )
+    materializer = spec.get_materializer(data, context=context)
+    mm = materializer.get_model_matrix(spec)
+    _set_missing_categorical_dummies_to_nan(mm, materializer)
+    return mm
+
+
+def _set_missing_categorical_dummies_to_nan(
+    mm: ModelMatrix, materializer: FormulaMaterializer
+) -> None:
+    """
+    Set the dummy columns of missing categorical variables to NaN.
+
+    Parameters
+    ----------
+    mm : ModelMatrix
+        The model matrix to modify.
+    materializer : FormulaMaterializer
+        The materializer that built ``mm``, which caches the factor values.
+    """
+    spec = mm.model_spec
+    categorical = {
+        expr
+        for expr, state in spec.encoder_state.items()
+        if isinstance(state, tuple) and state[0] is Factor.Kind.CATEGORICAL
+    }
+    if not categorical:
+        return
+    missing: dict[Any, np.ndarray] = {}
+    for expr in categorical:
+        factor = materializer.factor_cache.get(expr)
+        if factor is None:
+            continue
+        values = getattr(factor.values, "__wrapped__", factor.values)
+        if isinstance(values, dict):
+            continue
+        try:
+            mask = np.asarray(isna(values))
+        except (TypeError, ValueError):
+            continue
+        if mask.ndim == 1 and mask.shape[0] == len(mm):
+            missing[expr] = mask
+    for term, factors in spec.term_factors.items():
+        mask = np.zeros(len(mm), dtype=bool)
+        for factor in factors:
+            if factor.expr in missing:
+                mask |= missing[factor.expr]
+        if not mask.any():
+            continue
+        columns = [mm.columns[i] for i in spec.term_indices[term]]
+        for column in columns:
+            mm[column] = mm[column].astype(float)
+            mm.loc[mask, column] = np.nan
+
+
 def model_matrix_from_spec(
     spec: ModelSpec, data: Any, context: Mapping[str, Any] | None = None
 ) -> ModelMatrix:
@@ -267,24 +362,28 @@ def model_matrix_from_spec(
     with warnings.catch_warnings():
         warnings.simplefilter("error", DataMismatchWarning)
         try:
-            return materializer.get_model_matrix(spec)
+            mm = materializer.get_model_matrix(spec)
         except DataMismatchWarning:
-            pass
-    levels = {f.expr: set(c.levels) for f, c in spec.factor_contrasts.items()}
-    new_levels = []
-    for expr in sorted(levels):
-        values = Series(materializer.factor_cache[expr].values.__wrapped__)
-        seen = values.dropna().drop_duplicates().tolist()
-        new = [v for v in seen if v not in levels[expr]]
-        if new:
-            new_levels.append(f"{expr}: {', '.join(map(repr, new))}")
-    if new_levels:
-        raise ValueError(
-            "data contains levels of categorical variables that are not in the "
-            "estimation data. " + "; ".join(new_levels)
-        )
-    # The warning was only for missing values, which formulaic reports again
-    return spec.get_model_matrix(data, context=context)
+            mm = None
+    if mm is None:
+        levels = {f.expr: set(c.levels) for f, c in spec.factor_contrasts.items()}
+        new_levels = []
+        for expr in sorted(levels):
+            values = Series(materializer.factor_cache[expr].values.__wrapped__)
+            seen = values.dropna().drop_duplicates().tolist()
+            new = [v for v in seen if v not in levels[expr]]
+            if new:
+                new_levels.append(f"{expr}: {', '.join(map(repr, new))}")
+        if new_levels:
+            raise ValueError(
+                "data contains levels of categorical variables that are not in the "
+                "estimation data. " + "; ".join(new_levels)
+            )
+        # The warning was only for missing values, which formulaic reports again
+        materializer = spec.get_materializer(data, context=context)
+        mm = materializer.get_model_matrix(spec)
+    _set_missing_categorical_dummies_to_nan(mm, materializer)
+    return mm
 
 
 def panel_to_frame(

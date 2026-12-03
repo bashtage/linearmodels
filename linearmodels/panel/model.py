@@ -8,8 +8,7 @@ from collections.abc import Mapping
 from typing import Any, NamedTuple, Union, cast
 import warnings
 
-from formulaic.formula import Formula
-from formulaic.model_spec import ModelSpec, NAAction
+from formulaic.model_spec import ModelSpec
 from formulaic.parser.algos.tokenize import tokenize
 from formulaic.utils.context import capture_context
 import numpy as np
@@ -84,6 +83,7 @@ from linearmodels.shared.typed_getters import get_panel_data_like
 from linearmodels.shared.utility import (
     AttrDict,
     ensure_unique_column,
+    model_matrix_from_formula,
     model_matrix_from_spec,
     panel_to_frame,
 )
@@ -336,7 +336,6 @@ class PanelFormulaParser:
     ) -> None:
         self._formula = formula
         self._data = _panel_data(data, "data", "x", convert_dummies=False, copy=False)
-        self._na_action = NAAction("ignore")
         self._eval_env = eval_env
         if not context:
             self._context = capture_context(eval_env)
@@ -416,10 +415,8 @@ class PanelFormulaParser:
     def _model_matrix(self, name: str, fmla: str) -> DataFrame:
         spec = self._model_specs.get(name)
         if spec is None:
-            mm = Formula(fmla).get_model_matrix(
-                self._data.dataframe,
-                context=self._context,
-                na_action=self._na_action,
+            mm = model_matrix_from_formula(
+                fmla, self._data.dataframe, context=self._context
             )
         else:
             mm = model_matrix_from_spec(spec, self._data.dataframe, self._context)

@@ -121,3 +121,32 @@ def test_predict_with_missing_values(frame, block):
     assert_allclose(
         complete.drop(index=new.index[2]), pred.drop(index=new.index[2]), rtol=1e-12
     )
+
+
+@pytest.fixture(scope="module")
+def categorical_frame():
+    rng = np.random.default_rng(0)
+    nobs = 400
+    df = pd.DataFrame(
+        {
+            "x": rng.standard_normal(nobs),
+            "g": rng.choice(["a", "b", "c"], nobs).astype(object),
+        }
+    )
+    effects = df["g"].map({"a": 0.0, "b": 1.0, "c": 2.0})
+    df["y"] = 1 + df["x"] + effects + rng.standard_normal(nobs)
+    df.loc[[3, 50, 120], "g"] = None
+    return df
+
+
+@pytest.mark.parametrize("formula", ["y ~ 1 + x + C(g)", "y ~ 1 + x + g"])
+@pytest.mark.parametrize("cls", [IV2SLS, IVLIML])
+def test_missing_categorical_value_is_dropped(categorical_frame, formula, cls):
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        mod = cls.from_formula(formula, categorical_frame)
+    assert mod.notnull.sum() == categorical_frame.shape[0] - 3
+    expected = cls.from_formula(formula, categorical_frame.dropna())
+    res = mod.fit()
+    assert res.nobs == categorical_frame.shape[0] - 3
+    assert_allclose(res.params, expected.fit().params, rtol=1e-10)
+    assert list(res.params.index) == list(expected.fit().params.index)

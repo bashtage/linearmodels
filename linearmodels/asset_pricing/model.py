@@ -7,8 +7,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
-from formulaic import model_matrix
-from formulaic.materializers.types import NAAction
 from formulaic.utils.context import capture_context
 import numpy as np
 from numpy.linalg import lstsq
@@ -39,7 +37,7 @@ from linearmodels.shared.hypotheses import WaldTestStatistic
 from linearmodels.shared.linalg import has_constant
 from linearmodels.shared.rsquared import r_squared
 from linearmodels.shared.typed_getters import get_float, get_string
-from linearmodels.shared.utility import AttrDict
+from linearmodels.shared.utility import AttrDict, model_matrix_from_formula
 import linearmodels.typing.data
 
 # The names of the covariance estimators of the models
@@ -270,36 +268,34 @@ class _FactorModelBase:
     ) -> tuple[DataFrame, DataFrame, str]:
         orig_formula = formula
         # Missing values are kept so that the model drops the observations with a
-        # missing value in the portfolios or the factors, as it does for arrays
-        na_action = NAAction("ignore")
+        # missing value in the portfolios or the factors, as it does for arrays.
+        # A missing categorical value is encoded as NaN in the dummy columns by
+        # model_matrix_from_formula, so that the observation is dropped too.
         # capture_context returns None if the frames of the caller are unavailable,
         # when formulaic looks in the namespace of this function
         eval_context: int | Mapping[str, Any] = 0 if context is None else context
         if portfolios is not None:
-            factors_mm = model_matrix(
+            factors_mm = model_matrix_from_formula(
                 formula + " + 0",
                 data,
                 context=eval_context,
                 ensure_full_rank=True,
-                na_action=na_action,
             )
             factors = DataFrame(factors_mm)
         else:
             formula_components = formula.split("~")
-            portfolios_mm = model_matrix(
+            portfolios_mm = model_matrix_from_formula(
                 formula_components[0].strip() + " + 0",
                 data,
                 context=eval_context,
                 ensure_full_rank=False,
-                na_action=na_action,
             )
             portfolios = DataFrame(portfolios_mm)
-            factors_mm = model_matrix(
+            factors_mm = model_matrix_from_formula(
                 formula_components[1].strip() + " + 0",
                 data,
                 context=eval_context,
                 ensure_full_rank=False,
-                na_action=na_action,
             )
             factors = DataFrame(factors_mm)
 
