@@ -70,6 +70,25 @@ class IndexWarning(Warning):
     """
 
 
+class NegativeVarianceWarning(RuntimeWarning):
+    """
+    Warning that the estimated variance of a parameter is negative.
+
+    The results of the panel models, of ``IV2SLS``, ``IVLIML`` and ``OLS`` and of
+    ``AbsorbingLS`` issue it when the estimated covariance of the parameters has
+    a negative variance on its diagonal. The standard errors, t-statistics and
+    p-values of those parameters are NaN. The two-way clustered covariance is
+    not guaranteed to be positive semi-definite, and in small samples it can
+    have a negative variance. Fitting with ``fix_psd=True`` sets its negative
+    eigenvalues to zero.
+
+    It is a ``RuntimeWarning``, the class of the warning that NumPy issues when it
+    takes the square root of a negative number.
+
+    .. versionadded:: 7.2
+    """
+
+
 class DefaultBandwidthWarning(UserWarning):
     """
     Warning that a kernel estimator uses the bandwidth that it selects by default.
@@ -124,6 +143,44 @@ def missing_warning(missing: BoolArray, stacklevel: int = 4) -> None:
         warnings.warn(
             missing_value_warning_msg, MissingValueWarning, stacklevel=stacklevel
         )
+
+
+def negative_variance_warning(
+    variances: Sequence[float] | np.ndarray, names: Sequence[Any], stacklevel: int = 2
+) -> None:
+    """
+    Warn if the estimated variance of a parameter is negative.
+
+    Parameters
+    ----------
+    variances : array_like
+        Estimated variances of the parameters, the diagonal of their covariance.
+    names : sequence of str
+        Names of the parameters, in the order of ``variances``.
+    stacklevel : int, optional
+        Stack level of the warning, counted from the caller of this function. The
+        default is 2.
+    """
+    negative = np.asarray(variances) < 0
+    if not np.any(negative):
+        return
+    found = [str(name) for name, neg in zip(names, negative, strict=True) if neg]
+    if len(found) == 1:
+        msg = (
+            f"The estimated variance of {found[0]} is negative, so its standard "
+            "error, t-statistic and p-value are NaN."
+        )
+    else:
+        msg = (
+            f"The estimated variances of {', '.join(found)} are negative, so their "
+            "standard errors, t-statistics and p-values are NaN."
+        )
+    msg += (
+        " If the covariance is two-way clustered, which is not guaranteed to be "
+        "positive semi-definite, fit with fix_psd=True to set its negative "
+        "eigenvalues to zero (Cameron, Gelbach and Miller, 2011)."
+    )
+    warnings.warn(msg, NegativeVarianceWarning, stacklevel=stacklevel + 1)
 
 
 class UnknownOptionError(ValueError, KeyError):
@@ -314,6 +371,7 @@ __all__ = [
     "InferenceUnavailableWarning",
     "MemoryWarning",
     "MissingValueWarning",
+    "NegativeVarianceWarning",
     "SingletonWarning",
     "UnknownOptionError",
     "check_cov_config",
@@ -321,5 +379,6 @@ __all__ = [
     "lower_option",
     "missing_value_warning_msg",
     "missing_warning",
+    "negative_variance_warning",
     "unknown_option_error",
 ]
