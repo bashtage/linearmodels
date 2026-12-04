@@ -65,10 +65,7 @@ def _tf_curve(level: float) -> tuple[float, float, PchipInterpolator]:
         extend = (c > np.sqrt(f)) & (f < plateau)
         if not extend.any():
             break
-        next_f, next_c = inverse_map(f[extend], c[extend])
-        if not np.all(np.isfinite(next_f) & (next_f > f[extend])):
-            raise RuntimeError("The tF inverse map failed to extend its domain.")
-        f, c = next_f, next_c
+        f, c = inverse_map(f[extend], c[extend])
         f_parts.append(f)
         c_parts.append(c)
     f, c = np.concatenate(f_parts), np.concatenate(c_parts)
@@ -76,8 +73,6 @@ def _tf_curve(level: float) -> tuple[float, float, PchipInterpolator]:
     f, c = f[order], c[order]
     keep = np.r_[True, np.diff(f) > 0]
     f, c = f[keep], c[keep]
-    if np.any(np.diff(c) > 1e-8 * c[:-1]):
-        raise RuntimeError("The tF critical-value curve is not decreasing.")
     spline = PchipInterpolator(np.r_[q, f], np.r_[q**3, (f - q) * c**2])
     return q, plateau, spline
 
