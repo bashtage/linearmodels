@@ -34,6 +34,14 @@ be added to 7.1. 7.2 also contains the fixes below.
 - The clustered covariances of the panel, IV and system models sum the scores of all
   of the clusters at once instead of in a loop over the clusters, which is much faster
   when there are many clusters. The results only change by rounding (:issue:`878`).
+- ``IVResults.tf_conf_int`` returns the tF confidence interval of Lee, McCrary, Moreira
+  and Porter (2022) for the coefficient of the endogenous regressor of an ``IV2SLS``
+  model with one endogenous regressor and one instrument, with unadjusted or robust
+  covariance. Its critical value grows as the first-stage F falls, so that the interval
+  stays valid with a weak instrument, and the interval is unbounded when F is at or
+  below the squared normal critical value. The critical values are computed from the
+  construction in the paper's Appendix B.3 at 18 confidence levels from 0.75 to 0.9999
+  (:issue:`860`).
 
 .. rubric:: Changes that alter results
 
