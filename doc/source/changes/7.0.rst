@@ -110,6 +110,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
   gave wrong standard errors without a warning, and string labels raised an error
   (:issue:`864`).
+- ``RandomEffects.fit`` returns the pooled estimates, with ``theta`` and the share of the
+  variance due to the effects set to 0, when both estimated variance components are 0,
+  which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
+  by 0 and raised a ``ValueError`` or a ``ZeroDivisionError``, depending on the platform
+  (:issue:`879`).
 
 .. rubric:: Documentation and maintenance
 
