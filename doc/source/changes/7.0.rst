@@ -11,6 +11,10 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: New features
 
+- ``AbsorbingLS.from_formula`` creates a model from a formula for the dependent
+  variable and the regressors that are not absorbed. The effects and interactions are
+  passed to ``absorb`` and ``interactions``, not written in the formula, so that they
+  stay sparse. ``AbsorbingLS.formula`` holds the formula (:issue:`371`, :issue:`890`).
 - ``IV2SLS.fit`` and ``IVLIML.fit`` have a ``method`` keyword, which the results report
   as ``fit_method``.
   ``method="qr"`` computes the estimates, their covariance and the kappa of LIML from QR
@@ -27,9 +31,17 @@ be added to 7.1. 7.2 also contains the fixes below.
   estimators (:issue:`823`, :issue:`850`, :issue:`870`).
 - ``fit`` of ``IV2SLS`` and ``IVLIML`` decomposes the instruments once instead of three
   times (:issue:`870`).
+- The clustered covariances of the panel, IV and system models sum the scores of all
+  of the clusters at once instead of in a loop over the clusters, which is much faster
+  when there are many clusters. The results only change by rounding (:issue:`878`).
 
 .. rubric:: Changes that alter results
 
+- The panel models place an unlabelled grid of ``dependent`` or ``exog`` values, given
+  for each time period and entity, on the observations by time period and entity, as
+  they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
+  grid with the wrong observations. Inputs with one row per observation follow the
+  order of the rows and use the panel's groups for estimation (:issue:`871`).
 - A missing value of a categorical or string column is a missing value of each of its
   dummy variables in ``IVData`` and ``PanelData``, so that the observation is dropped
   with a ``MissingValueWarning``. 7.1 converted it to a row of zeros, which kept the
@@ -43,6 +55,20 @@ be added to 7.1. 7.2 also contains the fixes below.
   instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
   number can differ greatly, so that a model whose weighted instruments are nearly
   collinear was accepted (:issue:`873`).
+- ``predict`` with ``data`` of a model created with ``from_formula`` builds the
+  regressors with the specification of the estimation data. Stateful transforms, such
+  as ``center``, ``scale``, ``bs`` and ``poly``, use the mean, scale, knots and
+  coefficients of the estimation data, and categorical variables keep its levels. 7.1
+  evaluated the formula again on the new data, so that predictions with a stateful
+  transform were wrong, new data without every level of a categorical variable raised
+  an error, and new data whose levels differ in order or set were silently encoded with
+  the wrong columns. New data with a level that is not in the estimation data raises a
+  ``ValueError``. The IV, panel and system models are affected (:issue:`884`).
+- The McElroy R-squared of the system models is computed when the residual variances of
+  the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
+  weighted residuals of GLS and the McElroy R-squared are more accurate when the
+  equations have very different scales, and change by rounding error otherwise
+  (:issue:`885`).
 
 .. rubric:: Backward-incompatible changes
 
@@ -51,13 +77,39 @@ be added to 7.1. 7.2 also contains the fixes below.
   ``idiosyncratic=True``, which are only available in sample, or with ``fitted=False``
   and no other output. 7.1 ignored these options and returned the fitted values
   (:issue:`768`, :issue:`849`).
+- ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` if ``sigma`` contains
+  missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
+  it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
+  weight type other than "unadjusted" (:issue:`885`).
 
 .. rubric:: Bug fixes
 
+- ``conf_int`` raises a ``ValueError`` when ``level`` is not strictly between 0
+  and 1. 7.1 returned intervals of NaN for a level above 1 (such as 95 for 95%),
+  intervals with the lower bound above the upper for a negative level, and
+  zero-width or infinite intervals for 0 and 1 (:issue:`898`, :issue:`899`).
+- A negative ``bandwidth`` now raises a ``ValueError`` in the kernel covariance
+  estimators of the panel and IV models and in the kernel weight matrix of the IV GMM
+  estimators, as it already did for the system and asset pricing models. 7.1 accepted
+  it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
+  and with the quadratic spectral kernel the standard errors could differ
+  (:issue:`886`, :issue:`887`).
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- GLS estimation of ``SUR`` and ``IV3SLS`` raises a ``LinAlgError`` when the residual
+  covariance that it inverts is singular, as it is when there are more equations than
+  observations or when the residuals of some equations are linearly dependent, for
+  example share equations that sum to one. The check uses the correlation matrix, so it
+  does not depend on the units of the equations. 7.1 inverted the rounding error and
+  returned arbitrary estimates, at most with a ``RuntimeWarning`` (:issue:`885`).
+- The two-way clustered covariance of ``IV2SLS``, ``IVLIML`` and ``AbsorbingLS`` puts
+  two observations in the same group of the intersection of the clusters only if they
+  share both labels. 7.1 encoded each pair of labels as an integer, so that float
+  labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
+  gave wrong standard errors without a warning, and string labels raised an error
+  (:issue:`864`).
 - ``RandomEffects.fit`` returns the pooled estimates, with ``theta`` and the share of the
   variance due to the effects set to 0, when both estimated variance components are 0,
   which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
@@ -90,7 +142,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 .. rubric:: Contributors
 
 - Thanks to inchang-ing (:issue:`849`, :issue:`850`), jackiectl2 (:issue:`858`),
-  CodingSelim (:issue:`859`) and DresdenGman (:issue:`862`).
+  CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq (:issue:`864`), AryanRG
+  (:issue:`871`), soodoku (:issue:`878`, :issue:`885`), WeiLiuu (:issue:`884`) and
+  leninworld (:issue:`887`, :issue:`889`, :issue:`890`).
 
 Version 7.1
 -----------
