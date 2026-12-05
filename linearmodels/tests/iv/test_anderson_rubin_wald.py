@@ -306,7 +306,8 @@ def test_fewer_clusters_than_instruments_is_invalid_in_other_samples(nobs, seed)
 
 
 def test_fewer_clusters_than_instruments_is_invalid_seed_sweep():
-    failures = []
+    two_cluster_results = {}
+    three_cluster_results = {}
     for nobs in (30, 50, 100):
         for seed in range(200):
             y, exog, endog, instr, _ = generate_data(nobs=nobs, seed=seed)
@@ -314,20 +315,29 @@ def test_fewer_clusters_than_instruments_is_invalid_seed_sweep():
             result = IV2SLS(y, exog, endog, instr).fit(
                 cov_type="clustered", clusters=clusters, method="qr"
             )
-            if not isinstance(result.anderson_rubin_wald(1.0), InvalidTestStatistic):
-                failures.append(("fewer clusters", nobs, seed))
+            two_cluster_results[nobs, seed] = isinstance(
+                result.anderson_rubin_wald(1.0), InvalidTestStatistic
+            )
 
             clusters = np.arange(nobs) % 3
             result = IV2SLS(y, exog, endog, instr).fit(
                 cov_type="clustered", clusters=clusters, method="qr"
             )
             test = result.anderson_rubin_wald(1.0)
-            if not isinstance(test, WaldTestStatistic) or not np.isfinite(test.stat):
-                failures.append(("more clusters", nobs, seed))
+            three_cluster_results[nobs, seed] = isinstance(
+                test, WaldTestStatistic
+            ) and np.isfinite(test.stat)
 
-    assert (
-        not failures
-    ), f"unexpected statistics for (direction, nobs, seed): {failures}"
+    assert all(two_cluster_results.values()), [
+        ("fewer clusters", *key)
+        for key, valid in two_cluster_results.items()
+        if not valid
+    ]
+    assert all(three_cluster_results.values()), [
+        ("more clusters", *key)
+        for key, valid in three_cluster_results.items()
+        if not valid
+    ]
 
 
 @pytest.mark.filterwarnings("error")
