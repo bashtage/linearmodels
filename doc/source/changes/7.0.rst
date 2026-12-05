@@ -11,6 +11,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: New features
 
+- ``IVResults.anderson_rubin_wald`` tests hypothesized coefficients on the endogenous
+  regressors using weak-instrument-robust Anderson-Rubin inference and the covariance
+  estimator used to fit the model (:issue:`372`, :issue:`900`).
 - ``AbsorbingLS.from_formula`` creates a model from a formula for the dependent
   variable and the regressors that are not absorbed. The effects and interactions are
   passed to ``absorb`` and ``interactions``, not written in the formula, so that they

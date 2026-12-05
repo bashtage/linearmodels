@@ -17,14 +17,17 @@ from numpy import (
     c_,
     diag,
     empty,
+    isfinite,
     isnan,
     log,
     ndarray,
     ones,
+    outer,
     sqrt,
     squeeze,
+    zeros,
 )
-from numpy.linalg import LinAlgError, inv
+from numpy.linalg import LinAlgError, eigvalsh, inv
 from pandas import DataFrame, Series, concat, to_numeric
 from scipy import stats
 from statsmodels.iolib.summary import SimpleTable, fmt_2cols, fmt_params
@@ -1371,6 +1374,146 @@ class IVResults(_CommonIVResults):
         super().__init__(results, model)
         self._kappa = results.get("kappa", 1)
 
+    def anderson_rubin_wald(
+        self, value: float | linearmodels.typing.data.ArrayLike | None = None
+    ) -> InvalidTestStatistic | WaldTestStatistic:
+        r"""
+        Anderson-Rubin Wald test of endogenous-regressor coefficients.
+
+        Parameters
+        ----------
+        value : float or array_like, optional
+            Hypothesized coefficients on the endogenous regressors, in the order
+            of ``model.endog.cols``. A scalar is accepted when there is one
+            endogenous regressor. A Series is aligned by endogenous-regressor name.
+            The default is a vector of zeros.
+
+        Returns
+        -------
+        WaldTestStatistic or InvalidTestStatistic
+            Test statistic, p-value, distribution and null hypothesis. An
+            InvalidTestStatistic is returned if the covariance of the instrument
+            coefficients is not positive definite.
+
+        Raises
+        ------
+        KeyError
+            If a Series does not contain exactly the endogenous-regressor names.
+        ValueError
+            If ``value`` has the wrong shape or contains a non-finite value.
+
+        See Also
+        --------
+        anderson_rubin
+            LIML-kappa test of overidentifying restrictions.
+        first_stage
+            Results for diagnosing instrument relevance.
+        wald_test
+            Wald test of linear restrictions on the fitted IV coefficients.
+
+        Notes
+        -----
+        For a hypothesized coefficient vector :math:`\beta_0`, the test fits
+
+        .. math::
+
+           y - Y\beta_0 = X\gamma + Z\delta + e
+
+        and tests :math:`H_0:\delta=0`, where :math:`Z` contains the excluded
+        instruments. The test is valid whatever the strength of the instruments
+        and uses the covariance estimator used to fit the IV model. Inverting the
+        test over a grid of values gives a weak-instrument-robust confidence set.
+
+        The statistic has a :math:`\chi^2_q` distribution, where :math:`q` is the
+        number of excluded instruments. If the model was fit with
+        ``debiased=True``, the covariance of the auxiliary regression is debiased
+        as well, and the statistic is divided by :math:`q` and has an
+        :math:`F_{q,n-k}` distribution, where :math:`k` is the number of exogenous
+        regressors and instruments.
+
+        With clustered covariances and ``debiased=True``, the denominator degrees
+        of freedom are :math:`n-k`, as in ``f_statistic``; Stata's ivreg2 reports
+        the same statistic for its AR F test but uses :math:`G-1`, where :math:`G`
+        is the number of clusters.
+
+        The test is not available for ``IVGMMResults``. ``extra_df``, if it was
+        passed to ``fit``, is not used, as in ``wooldridge_regression``.
+
+        .. versionadded:: 7.2
+        """
+        endog_names = list(self.model.endog.cols)
+        nendog = len(endog_names)
+        if value is None:
+            value_arr = zeros(nendog)
+        elif isinstance(value, Series):
+            if not value.index.is_unique:
+                raise KeyError("value must have unique endogenous-regressor names")
+            missing = [name for name in endog_names if name not in value.index]
+            unknown = [name for name in value.index if name not in endog_names]
+            if missing or unknown:
+                raise KeyError(
+                    "value names must match the endogenous regressors; "
+                    f"missing={missing}, unknown={unknown}"
+                )
+            value_arr = asarray(value.reindex(endog_names), dtype=float)
+        else:
+            value_arr = asarray(value, dtype=float)
+            if value_arr.ndim == 0:
+                value_arr = value_arr.reshape(1)
+
+        if value_arr.ndim != 1 or value_arr.shape[0] != nendog:
+            raise ValueError(
+                f"value must contain {nendog} coefficient value(s), one for each "
+                "endogenous regressor"
+            )
+        if not bool(asarray(isfinite(value_arr)).all()):
+            raise ValueError("value must contain only finite coefficient values")
+
+        from linearmodels.iv.model import _OLS
+
+        y0 = (
+            self.model.dependent.ndarray - self.model.endog.ndarray @ value_arr[:, None]
+        )
+        exog_instr = DataFrame(
+            c_[self.model.exog.ndarray, self.model.instruments.ndarray],
+            columns=self.model.exog.cols + self.model.instruments.cols,
+        )
+        mod = _OLS(y0, exog_instr, weights=self.model.weights)
+        res = mod.fit(
+            cov_type=self.cov_type,
+            method=self._numerical_method,
+            **self.cov_config,
+        )
+        ninstr = self.model.instruments.shape[1]
+        params = asarray(res.params.to_numpy()[-ninstr:], dtype=float)
+        cov = res.cov.to_numpy()[-ninstr:, -ninstr:]
+        name = "Anderson-Rubin Wald test"
+        # Positive definiteness is tested on the correlation matrix so that the
+        # tolerance does not depend on the units of the instruments.
+        variances = diag(cov)
+        positive_definite = bool(isfinite(cov).all() and (variances > 0).all())
+        if positive_definite:
+            std = sqrt(variances)
+            eigenvalues = eigvalsh(cov / outer(std, std))
+            # The covariance is singular if there are fewer clusters than
+            # instruments, and rounding leaves eigenvalues of up to about 50 eps,
+            # so the tolerance is well above eps. Valid covariances are far above it.
+            positive_definite = bool(eigenvalues[0] > 1e-10 * eigenvalues[-1])
+        if not positive_definite:
+            return InvalidTestStatistic(
+                "The covariance of the instrument coefficients is not positive "
+                "definite, so the statistic is not defined.",
+                name=name,
+            )
+        stat = float(params.T @ inv(cov) @ params)
+
+        df_denom = None
+        if self.debiased:
+            stat /= ninstr
+            df_denom = self.nobs - exog_instr.shape[1]
+        null = f"Coefficients on the endogenous variables are {value_arr.tolist()}"
+        return WaldTestStatistic(stat, null, ninstr, df_denom=df_denom, name=name)
+
     @cached_property
     def sargan(self) -> InvalidTestStatistic | WaldTestStatistic:
         r"""
@@ -1851,6 +1994,11 @@ class IVResults(_CommonIVResults):
         -------
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
+
+        See Also
+        --------
+        anderson_rubin_wald
+            Anderson-Rubin Wald test of the endogenous-regressor coefficients.
 
         Notes
         -----
