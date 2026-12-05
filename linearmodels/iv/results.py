@@ -17,7 +17,6 @@ from numpy import (
     c_,
     diag,
     empty,
-    finfo,
     isfinite,
     isnan,
     log,
@@ -1383,7 +1382,7 @@ class IVResults(_CommonIVResults):
 
         Parameters
         ----------
-        value : array_like, optional
+        value : float or array_like, optional
             Hypothesized coefficients on the endogenous regressors, in the order
             of ``model.endog.cols``. A scalar is accepted when there is one
             endogenous regressor. A Series is aligned by endogenous-regressor name.
@@ -1424,6 +1423,18 @@ class IVResults(_CommonIVResults):
         instruments. The test is valid whatever the strength of the instruments
         and uses the covariance estimator used to fit the IV model. Inverting the
         test over a grid of values gives a weak-instrument-robust confidence set.
+
+        The statistic has a :math:`\chi^2_q` distribution, where :math:`q` is the
+        number of excluded instruments. If the model was fit with
+        ``debiased=True``, the covariance of the auxiliary regression is debiased
+        as well, and the statistic is divided by :math:`q` and has an
+        :math:`F_{q,n-k}` distribution, where :math:`k` is the number of exogenous
+        regressors and instruments.
+
+        With clustered covariances and ``debiased=True``, the denominator degrees
+        of freedom are :math:`n-k`, as in ``f_statistic``; Stata's ivreg2 reports
+        the same statistic for its AR F test but uses :math:`G-1`, where :math:`G`
+        is the number of clusters.
 
         The test is not available for ``IVGMMResults``. ``extra_df``, if it was
         passed to ``fit``, is not used, as in ``wooldridge_regression``.
@@ -1484,8 +1495,10 @@ class IVResults(_CommonIVResults):
         if positive_definite:
             std = sqrt(variances)
             eigenvalues = eigvalsh(cov / outer(std, std))
-            tolerance = ninstr * finfo(float).eps * eigenvalues[-1]
-            positive_definite = bool(eigenvalues[0] > tolerance)
+            # The covariance is singular if there are fewer clusters than
+            # instruments, and rounding leaves eigenvalues of up to about 50 eps,
+            # so the tolerance is well above eps. Valid covariances are far above it.
+            positive_definite = bool(eigenvalues[0] > 1e-10 * eigenvalues[-1])
         if not positive_definite:
             return InvalidTestStatistic(
                 "The covariance of the instrument coefficients is not positive "
@@ -1981,6 +1994,11 @@ class IVResults(_CommonIVResults):
         -------
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
+
+        See Also
+        --------
+        anderson_rubin_wald
+            Anderson-Rubin Wald test of the endogenous-regressor coefficients.
 
         Notes
         -----

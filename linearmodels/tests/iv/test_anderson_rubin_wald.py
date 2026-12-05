@@ -5,7 +5,8 @@ import pytest
 from scipy import stats
 
 from linearmodels.iv import IV2SLS, IVGMM, IVJIVE, IVLIML
-from linearmodels.shared.hypotheses import InvalidTestStatistic
+from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 
 
 def generate_data(nobs=400, nendog=1, *, seed=372):
@@ -116,6 +117,26 @@ def test_robust_and_clustered_match_ols_wald(cov_type, cov_config):
     assert_allclose(actual.pval, expected.pval)
 
 
+def test_kernel_matches_ols_wald():
+    y, exog, endog, instr, _ = generate_data()
+    value = 0.75
+    cov_config = {"bandwidth": 4, "kernel": "bartlett"}
+    result = IV2SLS(y, exog, endog, instr).fit(
+        cov_type="kernel", method="pinv", **cov_config
+    )
+    actual = result.anderson_rubin_wald(value)
+
+    y0 = y - value * endog.to_numpy().squeeze()
+    regressors = pd.concat([exog, instr], axis=1)
+    expected_result = IV2SLS(y0, regressors, None, None).fit(
+        cov_type="kernel", method="pinv", **cov_config
+    )
+    expected = expected_result.wald_test(formula=["z1 = 0", "z2 = 0"])
+
+    assert_allclose(actual.stat, expected.stat)
+    assert_allclose(actual.pval, expected.pval)
+
+
 def test_value_input_forms_and_validation():
     y, exog, endog, instr, _ = generate_data(nendog=2)
     result = IV2SLS(y, exog, endog, instr).fit(method="pinv")
@@ -153,6 +174,14 @@ def test_duplicate_series_index_raises():
         result.anderson_rubin_wald(value)
 
 
+def test_series_value_with_unknown_name_raises():
+    result = fit_model()
+    value = pd.Series({"e1": 1.0, "unknown": 2.0})
+
+    with pytest.raises(KeyError, match="names must match"):
+        result.anderson_rubin_wald(value)
+
+
 def test_two_dimensional_value_raises():
     result = fit_model()
 
@@ -173,6 +202,43 @@ def test_true_value_and_distant_value():
 
     assert result.anderson_rubin_wald(beta).pval > 0.01
     assert result.anderson_rubin_wald(beta + 2.0).pval < 1e-6
+
+
+def test_dropped_missing_rows_match_pre_dropped_data():
+    y, exog, endog, instr, _ = generate_data()
+    y = pd.DataFrame({"y": y})
+    missing = [3, 17, 101]
+    y.loc[missing[0], "y"] = np.nan
+    exog.loc[missing[1:], "x"] = np.nan
+
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        result = IV2SLS(y, exog, endog, instr).fit(cov_type="robust", method="pinv")
+    actual = result.anderson_rubin_wald(1.0)
+
+    keep = ~pd.concat([y, exog, endog, instr], axis=1).isnull().any(axis=1)
+    expected_result = IV2SLS(
+        y.loc[keep], exog.loc[keep], endog.loc[keep], instr.loc[keep]
+    ).fit(cov_type="robust", method="pinv")
+    expected = expected_result.anderson_rubin_wald(1.0)
+
+    assert_allclose(actual.stat, expected.stat)
+    assert_allclose(actual.pval, expected.pval)
+
+
+def test_invariant_to_instrument_rescaling():
+    y, exog, endog, instr, _ = generate_data()
+    result = IV2SLS(y, exog, endog, instr).fit(cov_type="robust", method="pinv")
+    expected = result.anderson_rubin_wald(1.0)
+
+    scaled_instr = instr.copy()
+    scaled_instr["z1"] *= 1e6
+    scaled_result = IV2SLS(y, exog, endog, scaled_instr).fit(
+        cov_type="robust", method="pinv"
+    )
+    actual = scaled_result.anderson_rubin_wald(1.0)
+
+    assert_allclose(actual.stat, expected.stat, rtol=1e-8)
+    assert_allclose(actual.pval, expected.pval, rtol=1e-8)
 
 
 def test_liml_and_weighted_model():
@@ -227,6 +293,43 @@ def test_clustered_covariance_with_fewer_clusters_than_instruments_is_invalid():
     )
 
 
+@pytest.mark.parametrize(("nobs", "seed"), [(30, 3), (40, 23), (50, 95), (100, 23)])
+def test_fewer_clusters_than_instruments_is_invalid_in_other_samples(nobs, seed):
+    # The covariance of the instrument coefficients has rank 1 with 2 clusters
+    y, exog, endog, instr, _ = generate_data(nobs=nobs, seed=seed)
+    clusters = np.arange(nobs) % 2
+    result = IV2SLS(y, exog, endog, instr).fit(
+        cov_type="clustered", clusters=clusters, method="qr"
+    )
+
+    assert isinstance(result.anderson_rubin_wald(1.0), InvalidTestStatistic)
+
+
+def test_fewer_clusters_than_instruments_is_invalid_seed_sweep():
+    failures = []
+    for nobs in (30, 50, 100):
+        for seed in range(200):
+            y, exog, endog, instr, _ = generate_data(nobs=nobs, seed=seed)
+            clusters = np.arange(nobs) % 2
+            result = IV2SLS(y, exog, endog, instr).fit(
+                cov_type="clustered", clusters=clusters, method="qr"
+            )
+            if not isinstance(result.anderson_rubin_wald(1.0), InvalidTestStatistic):
+                failures.append(("fewer clusters", nobs, seed))
+
+            clusters = np.arange(nobs) % 3
+            result = IV2SLS(y, exog, endog, instr).fit(
+                cov_type="clustered", clusters=clusters, method="qr"
+            )
+            test = result.anderson_rubin_wald(1.0)
+            if not isinstance(test, WaldTestStatistic) or not np.isfinite(test.stat):
+                failures.append(("more clusters", nobs, seed))
+
+    assert (
+        not failures
+    ), f"unexpected statistics for (direction, nobs, seed): {failures}"
+
+
 @pytest.mark.filterwarnings("error")
 def test_two_way_clustered_negative_variance_is_invalid_without_warning():
     result, covariance = two_way_clustered_fixture(1, 10001)
@@ -274,6 +377,9 @@ def test_formula_model_and_gmm_exclusion():
     result = IV2SLS.from_formula("y ~ 1 + x + [e1 ~ z1 + z2]", data).fit(method="pinv")
 
     test = result.anderson_rubin_wald(pd.Series({"e1": 1.0}))
-    assert np.isfinite(test.stat)
+    array_result = IV2SLS(y, exog, endog, instr).fit(method="pinv")
+    array_test = array_result.anderson_rubin_wald(1.0)
+    assert_allclose(test.stat, array_test.stat)
+    assert_allclose(test.pval, array_test.pval)
     gmm = IVGMM(y, exog, endog, instr).fit()
     assert not hasattr(gmm, "anderson_rubin_wald")
