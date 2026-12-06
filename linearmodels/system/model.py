@@ -1989,6 +1989,13 @@ class IV3SLS(_LSSystemModelBase):
         braces to encapsulate equations.  The second uses a dictionary
         where each key is an equation name.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         The simplest format uses standard formulas for each equation
@@ -2257,6 +2264,13 @@ class SUR(_LSSystemModelBase):
         Models can be specified in one of two ways. The first uses curly
         braces to encapsulate equations.  The second uses a dictionary
         where each key is an equation name.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -2851,6 +2865,13 @@ class IVSystemGMM(_SystemModelBase):
         Models can be specified in one of two ways. The first uses curly
         braces to encapsulate equations.  The second uses a dictionary
         where each key is an equation name.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------

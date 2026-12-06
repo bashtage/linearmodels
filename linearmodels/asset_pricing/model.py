@@ -39,7 +39,7 @@ from linearmodels.shared.hypotheses import WaldTestStatistic
 from linearmodels.shared.linalg import has_constant
 from linearmodels.shared.rsquared import r_squared
 from linearmodels.shared.typed_getters import get_float, get_string
-from linearmodels.shared.utility import AttrDict
+from linearmodels.shared.utility import AttrDict, set_missing_rows
 import linearmodels.typing.data
 
 # The names of the covariance estimators of the models
@@ -272,9 +272,9 @@ class _FactorModelBase:
         # Missing values are kept so that the model drops the observations with a
         # missing value in the portfolios or the factors, as it does for arrays
         na_action = NAAction("ignore")
-        # capture_context returns None if the frames of the caller are unavailable,
-        # when formulaic looks in the namespace of this function
-        eval_context: int | Mapping[str, Any] = 0 if context is None else context
+        # The namespace of this function, since capture_context returns None if the
+        # frames of the caller are unavailable
+        eval_context = capture_context(0) if context is None else context
         if portfolios is not None:
             factors_mm = model_matrix(
                 formula + " + 0",
@@ -283,7 +283,9 @@ class _FactorModelBase:
                 ensure_full_rank=True,
                 na_action=na_action,
             )
-            factors = DataFrame(factors_mm)
+            factors = set_missing_rows(
+                DataFrame(factors_mm), factors_mm.model_spec, data, eval_context
+            )
         else:
             formula_components = formula.split("~")
             portfolios_mm = model_matrix(
@@ -293,7 +295,9 @@ class _FactorModelBase:
                 ensure_full_rank=False,
                 na_action=na_action,
             )
-            portfolios = DataFrame(portfolios_mm)
+            portfolios = set_missing_rows(
+                DataFrame(portfolios_mm), portfolios_mm.model_spec, data, eval_context
+            )
             factors_mm = model_matrix(
                 formula_components[1].strip() + " + 0",
                 data,
@@ -301,7 +305,9 @@ class _FactorModelBase:
                 ensure_full_rank=False,
                 na_action=na_action,
             )
-            factors = DataFrame(factors_mm)
+            factors = set_missing_rows(
+                DataFrame(factors_mm), factors_mm.model_spec, data, eval_context
+            )
 
         return factors, portfolios, orig_formula
 
@@ -394,6 +400,13 @@ class TradedFactorModel(_FactorModelBase):
 
            Variables and functions of the caller could not be used in the
            formula, and raised a ``FactorEvaluationError``.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -912,6 +925,13 @@ class LinearFactorModel(_LinearFactorModelBase):
            Variables and functions of the caller could not be used in the
            formula, and raised a ``FactorEvaluationError``.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels.datasets import french
@@ -1329,6 +1349,13 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
 
            Variables and functions of the caller could not be used in the
            formula, and raised a ``FactorEvaluationError``.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
