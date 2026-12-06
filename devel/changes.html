@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Log - linearmodels v7.2 (+113)</title>
+        <title>Change Log - linearmodels v7.2 (+115)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="linearmodels v7.2 (+113)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+115)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+113)
+            linearmodels v7.2 (+115)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="linearmodels v7.2 (+113)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+115)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+113)
+    linearmodels v7.2 (+115)
   </label>
   
     <div class="md-nav__source">
@@ -1270,6 +1270,13 @@ the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. 
 weighted residuals of GLS and the McElroy R-squared are more accurate when the
 equations have very different scales, and change by rounding error otherwise
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
+<li><p>A missing value of a categorical variable in a formula, such as <code class="docutils literal notranslate"><span class="pre">C(g)</span></code> or a column
+of strings, is a missing value of its observation, which is dropped with a
+<code class="docutils literal notranslate"><span class="pre">MissingValueWarning</span></code>, as when the same data are given as arrays. <code class="docutils literal notranslate"><span class="pre">predict</span></code> with
+<code class="docutils literal notranslate"><span class="pre">data</span></code> treats it as missing too. 7.1 encoded it as zeros in all of the dummy
+variables, which kept the observation in the base level. The formulas of the IV,
+panel, system and asset pricing models and of <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> are affected
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/891">GH891</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/895">GH895</a>).</p></li>
 </ul>
 <p class="rubric">Backward-incompatible changes</p>
 <ul class="simple">

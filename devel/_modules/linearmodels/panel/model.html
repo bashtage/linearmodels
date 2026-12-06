@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.model - linearmodels v7.2 (+113)</title>
+        <title>linearmodels.panel.model - linearmodels v7.2 (+115)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+113)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+113)
+            linearmodels v7.2 (+115)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+113)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+113)
+    linearmodels v7.2 (+115)
   </label>
   
     <div class="md-nav__source">
@@ -615,6 +615,7 @@
     <span class="n">ensure_unique_column</span><span class="p">,</span>
     <span class="n">model_matrix_from_spec</span><span class="p">,</span>
     <span class="n">panel_to_frame</span><span class="p">,</span>
+    <span class="n">set_missing_rows</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_weights</span><span class="p">,</span> <span class="n">normalize_weights</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoolArray</span>
@@ -953,7 +954,9 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">mm</span> <span class="o">=</span> <span class="n">model_matrix_from_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">dataframe</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">model_spec</span>
-        <span class="k">return</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">mm</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">set_missing_rows</span><span class="p">(</span>
+            <span class="n">DataFrame</span><span class="p">(</span><span class="n">mm</span><span class="p">),</span> <span class="n">mm</span><span class="o">.</span><span class="n">model_spec</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">dataframe</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_context</span>
+        <span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">model_specs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ModelSpec</span><span class="p">]:</span>
@@ -2488,6 +2491,13 @@
 <span class="sd">        Unlike standard  formula syntax, it is necessary to explicitly include</span>
 <span class="sd">        a constant using the constant indicator (1)</span>
 
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
+
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
 <span class="sd">        &gt;&gt;&gt; from linearmodels import PooledOLS</span>
@@ -3382,6 +3392,15 @@
 <span class="sd">        -------</span>
 <span class="sd">        PanelOLS</span>
 <span class="sd">            Model specified using the formula.</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -4698,6 +4717,13 @@
 <span class="sd">        Unlike standard  formula syntax, it is necessary to explicitly include</span>
 <span class="sd">        a constant using the constant indicator (1)</span>
 
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
+
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
 <span class="sd">        &gt;&gt;&gt; from linearmodels import BetweenOLS</span>
@@ -5262,6 +5288,13 @@
 <span class="sd">        Unlike standard  formula syntax, it is necessary to explicitly include</span>
 <span class="sd">        a constant using the constant indicator (1)</span>
 
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
+
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
 <span class="sd">        &gt;&gt;&gt; from linearmodels import FirstDifferenceOLS</span>
@@ -5451,6 +5484,13 @@
 <span class="sd">        -----</span>
 <span class="sd">        Unlike standard  formula syntax, it is necessary to explicitly include</span>
 <span class="sd">        a constant using the constant indicator (1)</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -6414,6 +6454,13 @@
 <span class="sd">        -----</span>
 <span class="sd">        Unlike standard  formula syntax, it is necessary to explicitly include</span>
 <span class="sd">        a constant using the constant indicator (1)</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>

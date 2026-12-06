@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.shared.utility - linearmodels v7.2 (+113)</title>
+        <title>linearmodels.shared.utility - linearmodels v7.2 (+115)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+113)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+113)
+            linearmodels v7.2 (+115)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+113)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+113)
+    linearmodels v7.2 (+115)
   </label>
   
     <div class="md-nav__source">
@@ -836,8 +836,62 @@
             <span class="s2">"data contains levels of categorical variables that are not in the "</span>
             <span class="s2">"estimation data. "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">new_levels</span><span class="p">)</span>
         <span class="p">)</span>
-    <span class="c1"># The warning was only for missing values, which formulaic reports again</span>
-    <span class="k">return</span> <span class="n">spec</span><span class="o">.</span><span class="n">get_model_matrix</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
+    <span class="c1"># The warning was only for missing values, which set_missing_rows makes</span>
+    <span class="c1"># missing in every column</span>
+    <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">DataMismatchWarning</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">spec</span><span class="o">.</span><span class="n">get_model_matrix</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">set_missing_rows</span><span class="p">(</span>
+    <span class="n">frame</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="n">ModelSpec</span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Make the rows of a model matrix with a missing variable missing in every column.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    frame : DataFrame</span>
+<span class="sd">        The model matrix of ``data``, built with ``spec`` with missing values</span>
+<span class="sd">        ignored.</span>
+<span class="sd">    spec : ModelSpec</span>
+<span class="sd">        The specification of ``frame``.</span>
+<span class="sd">    data : DataFrame</span>
+<span class="sd">        The data that ``frame`` was built from.</span>
+<span class="sd">    context : Mapping of str to object, optional</span>
+<span class="sd">        The variables that the formula can use, in addition to ``data``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    DataFrame</span>
+<span class="sd">        ``frame``, with every column missing in the rows in which a variable of</span>
+<span class="sd">        the formula is missing.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    With missing values ignored, formulaic encodes a missing value of a</span>
+<span class="sd">    categorical variable as zeros in all of its columns, so that the</span>
+<span class="sd">    observation would be kept in the base level. A missing numeric value is</span>
+<span class="sd">    already missing in ``frame``, so only formulas with a categorical variable</span>
+<span class="sd">    are checked.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">spec</span><span class="o">.</span><span class="n">factor_contrasts</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">frame</span>
+    <span class="n">dropped</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="c1"># The rows are found by position, since formulaic cannot drop rows of data</span>
+    <span class="c1"># whose index has duplicate labels</span>
+    <span class="n">positional</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">set_axis</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+    <span class="n">spec</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">na_action</span><span class="o">=</span><span class="s2">"drop"</span><span class="p">)</span><span class="o">.</span><span class="n">get_model_matrix</span><span class="p">(</span>
+        <span class="n">positional</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">,</span> <span class="n">drop_rows</span><span class="o">=</span><span class="n">dropped</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">dropped</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">frame</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">frame</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="nb">sorted</span><span class="p">(</span><span class="n">dropped</span><span class="p">)]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+    <span class="k">return</span> <span class="n">frame</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">panel_to_frame</span><span class="p">(</span>

@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+113)</title>
+        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+115)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+113)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+113)
+            linearmodels v7.2 (+115)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+113)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+113)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+113)
+    linearmodels v7.2 (+115)
   </label>
   
     <div class="md-nav__source">
@@ -568,7 +568,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_constant</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.rsquared</span><span class="w"> </span><span class="kn">import</span> <span class="n">r_squared</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.typed_getters</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_float</span><span class="p">,</span> <span class="n">get_string</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrDict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrDict</span><span class="p">,</span> <span class="n">set_missing_rows</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels.typing.data</span>
 
 <span class="c1"># The names of the covariance estimators of the models</span>
@@ -801,9 +801,9 @@
         <span class="c1"># Missing values are kept so that the model drops the observations with a</span>
         <span class="c1"># missing value in the portfolios or the factors, as it does for arrays</span>
         <span class="n">na_action</span> <span class="o">=</span> <span class="n">NAAction</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
-        <span class="c1"># capture_context returns None if the frames of the caller are unavailable,</span>
-        <span class="c1"># when formulaic looks in the namespace of this function</span>
-        <span class="n">eval_context</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">context</span>
+        <span class="c1"># The namespace of this function, since capture_context returns None if the</span>
+        <span class="c1"># frames of the caller are unavailable</span>
+        <span class="n">eval_context</span> <span class="o">=</span> <span class="n">capture_context</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">context</span>
         <span class="k">if</span> <span class="n">portfolios</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">factors_mm</span> <span class="o">=</span> <span class="n">model_matrix</span><span class="p">(</span>
                 <span class="n">formula</span> <span class="o">+</span> <span class="s2">" + 0"</span><span class="p">,</span>
@@ -812,7 +812,9 @@
                 <span class="n">ensure_full_rank</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">na_action</span><span class="o">=</span><span class="n">na_action</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="n">factors</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">factors_mm</span><span class="p">)</span>
+            <span class="n">factors</span> <span class="o">=</span> <span class="n">set_missing_rows</span><span class="p">(</span>
+                <span class="n">DataFrame</span><span class="p">(</span><span class="n">factors_mm</span><span class="p">),</span> <span class="n">factors_mm</span><span class="o">.</span><span class="n">model_spec</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">eval_context</span>
+            <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">formula_components</span> <span class="o">=</span> <span class="n">formula</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"~"</span><span class="p">)</span>
             <span class="n">portfolios_mm</span> <span class="o">=</span> <span class="n">model_matrix</span><span class="p">(</span>
@@ -822,7 +824,9 @@
                 <span class="n">ensure_full_rank</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="n">na_action</span><span class="o">=</span><span class="n">na_action</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="n">portfolios</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">portfolios_mm</span><span class="p">)</span>
+            <span class="n">portfolios</span> <span class="o">=</span> <span class="n">set_missing_rows</span><span class="p">(</span>
+                <span class="n">DataFrame</span><span class="p">(</span><span class="n">portfolios_mm</span><span class="p">),</span> <span class="n">portfolios_mm</span><span class="o">.</span><span class="n">model_spec</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">eval_context</span>
+            <span class="p">)</span>
             <span class="n">factors_mm</span> <span class="o">=</span> <span class="n">model_matrix</span><span class="p">(</span>
                 <span class="n">formula_components</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">" + 0"</span><span class="p">,</span>
                 <span class="n">data</span><span class="p">,</span>
@@ -830,7 +834,9 @@
                 <span class="n">ensure_full_rank</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="n">na_action</span><span class="o">=</span><span class="n">na_action</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="n">factors</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">factors_mm</span><span class="p">)</span>
+            <span class="n">factors</span> <span class="o">=</span> <span class="n">set_missing_rows</span><span class="p">(</span>
+                <span class="n">DataFrame</span><span class="p">(</span><span class="n">factors_mm</span><span class="p">),</span> <span class="n">factors_mm</span><span class="o">.</span><span class="n">model_spec</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">eval_context</span>
+            <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">factors</span><span class="p">,</span> <span class="n">portfolios</span><span class="p">,</span> <span class="n">orig_formula</span>
 
@@ -927,6 +933,13 @@
 
 <span class="sd">           Variables and functions of the caller could not be used in the</span>
 <span class="sd">           formula, and raised a ``FactorEvaluationError``.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -1454,6 +1467,13 @@
 <span class="sd">           Variables and functions of the caller could not be used in the</span>
 <span class="sd">           formula, and raised a ``FactorEvaluationError``.</span>
 
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
+
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
 <span class="sd">        &gt;&gt;&gt; from linearmodels.datasets import french</span>
@@ -1880,6 +1900,13 @@
 
 <span class="sd">           Variables and functions of the caller could not be used in the</span>
 <span class="sd">           formula, and raised a ``FactorEvaluationError``.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A missing value of a categorical variable, such as ``C(g)`` or a column</span>
+<span class="sd">           of strings, is a missing value of its observation, which is dropped. It</span>
+<span class="sd">           was encoded as zeros in all of the dummy variables, which kept the</span>
+<span class="sd">           observation in the base level.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
