@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.model - linearmodels v7.2 (+115)</title>
+        <title>linearmodels.panel.model - linearmodels v7.2 (+119)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+119)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+119)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+115)
+            linearmodels v7.2 (+119)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+115)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+119)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+119)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+115)
+    linearmodels v7.2 (+119)
   </label>
   
     <div class="md-nav__source">
@@ -5654,7 +5654,15 @@
 <span class="sd">        with the others in the means of the entities (the year dummies and the</span>
 <span class="sd">        constant in a balanced panel) is not in the between regression. A</span>
 <span class="sd">        ``ValueError`` is raised if either regression has no residual degrees of</span>
-<span class="sd">        freedom, since the variances cannot be estimated.</span>
+<span class="sd">        freedom, since the variances cannot be estimated. If both estimated</span>
+<span class="sd">        variances are zero, the fit is pooled least squares, with theta and the</span>
+<span class="sd">        reported share of variance due to effects both set to zero.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           If both estimated variances are zero, the fit is pooled least squares.</span>
+<span class="sd">           Earlier versions divided 0 by 0 and raised a ``ValueError`` or a</span>
+<span class="sd">           ``ZeroDivisionError``, depending on the platform.</span>
 
 <span class="sd">        .. versionchanged:: 7.1</span>
 
@@ -5795,9 +5803,14 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">t_bar</span> <span class="o">=</span> <span class="n">neffects</span> <span class="o">/</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
             <span class="n">sigma2_u</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">ssr</span> <span class="o">/</span> <span class="n">df_between</span> <span class="o">-</span> <span class="n">sigma2_e</span> <span class="o">/</span> <span class="n">t_bar</span><span class="p">)</span>
-        <span class="n">rho</span> <span class="o">=</span> <span class="n">sigma2_u</span> <span class="o">/</span> <span class="p">(</span><span class="n">sigma2_u</span> <span class="o">+</span> <span class="n">sigma2_e</span><span class="p">)</span>
-
-        <span class="n">theta</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sigma2_e</span> <span class="o">/</span> <span class="p">(</span><span class="n">t</span> <span class="o">*</span> <span class="n">sigma2_u</span> <span class="o">+</span> <span class="n">sigma2_e</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">sigma2_u</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">sigma2_e</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># With no variation in the errors, use pooled least squares. This also</span>
+            <span class="c1"># follows the PanelOLS convention for the share of a zero variance.</span>
+            <span class="n">rho</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="n">theta</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">rho</span> <span class="o">=</span> <span class="n">sigma2_u</span> <span class="o">/</span> <span class="p">(</span><span class="n">sigma2_u</span> <span class="o">+</span> <span class="n">sigma2_e</span><span class="p">)</span>
+            <span class="n">theta</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sigma2_e</span> <span class="o">/</span> <span class="p">(</span><span class="n">t</span> <span class="o">*</span> <span class="n">sigma2_u</span> <span class="o">+</span> <span class="n">sigma2_e</span><span class="p">))</span>
         <span class="n">theta_out</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">theta</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"theta"</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">wybar</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
         <span class="n">wy</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
             <span class="n">root_w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">values2d</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span>

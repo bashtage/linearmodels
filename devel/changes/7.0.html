@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+115)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+119)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+115)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+119)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+119)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+115)
+            linearmodels v7.2 (+119)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+115)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+115)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+119)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+119)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+115)
+    linearmodels v7.2 (+119)
   </label>
   
     <div class="md-nav__source">
@@ -638,6 +638,11 @@ share both labels. 7.1 encoded each pair of labels as an integer, so that float
 labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
 gave wrong standard errors without a warning, and string labels raised an error
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">RandomEffects.fit</span></code> returns the pooled estimates, with <code class="docutils literal notranslate"><span class="pre">theta</span></code> and the share of the
+variance due to the effects set to 0, when both estimated variance components are 0,
+which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
+by 0 and raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> or a <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code>, depending on the platform
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>).</p></li>
 </ul>
 <p class="rubric">Documentation and maintenance</p>
 <ul class="simple">
