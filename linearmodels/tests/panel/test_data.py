@@ -752,6 +752,53 @@ def test_general_demean_oneway(mi_df):
     assert_allclose(dm1, dm2.values2d, atol=1e-10)
 
 
+def test_general_demean_fractional_groups():
+    index = MultiIndex.from_product(
+        [["entity.0", "entity.1"], [0, 1]], names=["entity", "time"]
+    )
+    frame = DataFrame({"value": [1.0, 3.0, 10.0, 14.0]}, index=index)
+    groups = DataFrame({"group": [1.2, 1.2, 1.7, 1.7]}, index=index)
+    expected = np.array([[-1.0], [1.0], [-2.0], [2.0]])
+
+    actual = PanelData(frame).general_demean(groups)
+
+    assert_allclose(actual.values2d, expected)
+
+
+def test_general_demean_fractional_groups_twoway():
+    index = MultiIndex.from_product(
+        [[f"entity.{i}" for i in range(4)], range(4)], names=["entity", "time"]
+    )
+    values = np.arange(16, dtype=np.float64) ** 2 + np.arange(16) % 3
+    frame = DataFrame({"value": values}, index=index)
+    groups = DataFrame(
+        {
+            "group.0": np.repeat([1.2, 1.2, 1.7, 1.7], 4),
+            "group.1": np.tile([-0.2, -0.2, 0.2, 0.2], 4),
+        },
+        index=index,
+    )
+    d1 = get_dummies(Categorical(groups.iloc[:, 0])).astype(np.float64)
+    d2 = get_dummies(Categorical(groups.iloc[:, 1]), drop_first=True).astype(np.float64)
+    dummies = np.c_[d1, d2]
+    expected = frame.values - dummies @ lstsq(dummies, frame.values, rcond=None)[0]
+
+    actual = PanelData(frame).general_demean(groups)
+
+    assert_allclose(actual.values2d, expected, atol=1e-7)
+
+
+def test_general_demean_missing_groups():
+    index = MultiIndex.from_product(
+        [["entity.0", "entity.1"], [0, 1]], names=["entity", "time"]
+    )
+    frame = DataFrame({"value": [1.0, 3.0, 10.0, 14.0]}, index=index)
+    groups = DataFrame({"group": [1.2, np.nan, 1.7, 1.7]}, index=index)
+
+    with pytest.raises(ValueError, match="groups must not contain missing values"):
+        PanelData(frame).general_demean(groups)
+
+
 def test_general_demean_twoway(mi_df):
     y = PanelData(mi_df)
     dm1 = y.demean("both")

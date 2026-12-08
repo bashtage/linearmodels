@@ -643,7 +643,13 @@ class PanelData:
         ----------
         groups : PanelData or array_like
             Arrays with the same size containing group identifiers. Input that
-            is not a PanelData is converted with ``PanelData``.
+            is not a PanelData is converted with ``PanelData``. Group labels are
+            used exactly as given and are not converted to integers.
+
+            .. versionchanged:: 7.2
+
+               Non-integer group labels are no longer truncated, and missing
+               group labels raise a ``ValueError``.
         weights : PanelData, optional
             Weights to use in the weighted demeaning. If not provided, the
             observations have equal weights.
@@ -659,6 +665,8 @@ class PanelData:
         """
         if not isinstance(groups, PanelData):
             groups = PanelData(groups)
+        if groups.isnull.any():
+            raise ValueError("groups must not contain missing values")
         if self._frame.shape[1] == 0:
             # There are no variables to demean
             return PanelData(self._frame.copy())
@@ -670,7 +678,7 @@ class PanelData:
                     columns=["weights"],
                 )
             )
-        groups = groups.values2d.astype(np.int64, copy=False)
+        groups = groups.values2d
 
         weight_sum: dict[int, Series | DataFrame] = {}
 
