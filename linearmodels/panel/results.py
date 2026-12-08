@@ -393,10 +393,17 @@ class PanelResults(_SummaryStr):
         DataFrame
             Confidence interval of the form [lower, upper] for each parameter.
 
+        Raises
+        ------
+        ValueError
+            If level is not strictly between 0 and 1.
+
         Notes
         -----
         Uses a t(df_resid) if ``debiased`` is True, else normal.
         """
+        if not 0.0 < level < 1.0:
+            raise ValueError(f"level must be strictly between 0 and 1. Got {level}.")
         ci_quantiles = np.array([(1 - level) / 2, 1 - (1 - level) / 2])
         if self._debiased:
             q: np.ndarray = stats.t.ppf(ci_quantiles, self.df_resid)
@@ -606,8 +613,9 @@ class PanelResults(_SummaryStr):
         ------
         ValueError
             If both `exog` and `data` are provided, if no in-sample output
-            is selected, or if `effects` or `idiosyncratic` is requested for
-            out-of-sample predictions.
+            is selected, if `effects` or `idiosyncratic` is requested for
+            out-of-sample predictions, or if a categorical variable has a level
+            in `data` that is not in the estimation data.
 
         Notes
         -----
@@ -620,6 +628,12 @@ class PanelResults(_SummaryStr):
 
         Idiosyncratic errors and effects are not available for out-of-sample
         predictions.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
         if not (exog is None and data is None):
             if effects or idiosyncratic:

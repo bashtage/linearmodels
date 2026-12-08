@@ -370,10 +370,17 @@ class _LSModelResultsBase(_SummaryStr):
         DataFrame
             Confidence interval of the form [lower, upper] for each parameters.
 
+        Raises
+        ------
+        ValueError
+            If level is not strictly between 0 and 1.
+
         Notes
         -----
         Uses a t(df_resid) if ``debiased`` is True, else normal.
         """
+        if not 0.0 < level < 1.0:
+            raise ValueError(f"level must be strictly between 0 and 1. Got {level}.")
         ci_quantiles = array([(1 - level) / 2, 1 - (1 - level) / 2])
         if self._debiased:
             q: ndarray = stats.t.ppf(ci_quantiles, self.df_resid)
@@ -690,6 +697,12 @@ class OLSResults(_LSModelResultsBase):
         arrays of values corresponding to the formula-process data, or using
         `data` which will be processed using the formula used to construct the
         values corresponding to the original model specification.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
         if not (exog is None and endog is None and data is None):
             return self._out_of_sample(exog, endog, data, missing)

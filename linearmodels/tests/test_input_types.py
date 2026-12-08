@@ -1482,6 +1482,8 @@ def test_panel_array_with_the_wrong_dimensions_names_the_input(panel, name):
         build_panel(PooledOLS, panel, **{name: np.zeros(PN * PT)})
     with pytest.raises(ValueError, match=rf"{name}: 2 or 3-d array required"):
         build_panel(PooledOLS, panel, **{name: np.zeros((2, 2, 2, 2))})
+    with pytest.raises(ValueError, match=rf"{name} grid must have the same number"):
+        build_panel(PooledOLS, panel, **{name: grid(panel[name]).T})
 
 
 @pytest.mark.parametrize("cls", PANEL_MODELS, ids=PANEL_IDS)

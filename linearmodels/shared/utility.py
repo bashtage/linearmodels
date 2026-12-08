@@ -16,7 +16,10 @@ from collections.abc import (
     ValuesView,
 )
 from typing import Any, Protocol, TypeVar, cast
+import warnings
 
+from formulaic import ModelMatrix, ModelSpec
+from formulaic.errors import DataMismatchWarning
 import numpy as np
 from pandas import DataFrame, Index, MultiIndex, Series
 
@@ -229,6 +232,113 @@ def ensure_unique_column(col_name: str, df: DataFrame, addition: str = "_") -> s
     while col_name in df:
         col_name = addition + col_name + addition
     return col_name
+
+
+def model_matrix_from_spec(
+    spec: ModelSpec, data: Any, context: Mapping[str, Any] | None = None
+) -> ModelMatrix:
+    """
+    Build the model matrix of data with the specification of another model matrix.
+
+    Parameters
+    ----------
+    spec : ModelSpec
+        The specification of a model matrix, which sets the levels of the
+        categorical variables and the state of the stateful transforms, such as
+        ``center``.
+    data : DataFrame
+        The data to build the model matrix from.
+    context : Mapping of str to object, optional
+        The variables that the formula can use, in addition to ``data``.
+
+    Returns
+    -------
+    ModelMatrix
+        The model matrix of ``data``.
+
+    Raises
+    ------
+    ValueError
+        If a categorical variable has a value in ``data`` that is not one of its
+        levels in ``spec``. formulaic would encode it as the base level, with a
+        ``DataMismatchWarning``.
+    """
+    materializer = spec.get_materializer(data, context=context)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DataMismatchWarning)
+        try:
+            return materializer.get_model_matrix(spec)
+        except DataMismatchWarning:
+            pass
+    levels = {f.expr: set(c.levels) for f, c in spec.factor_contrasts.items()}
+    new_levels = []
+    for expr in sorted(levels):
+        values = Series(materializer.factor_cache[expr].values.__wrapped__)
+        seen = values.dropna().drop_duplicates().tolist()
+        new = [v for v in seen if v not in levels[expr]]
+        if new:
+            new_levels.append(f"{expr}: {', '.join(map(repr, new))}")
+    if new_levels:
+        raise ValueError(
+            "data contains levels of categorical variables that are not in the "
+            "estimation data. " + "; ".join(new_levels)
+        )
+    # The warning was only for missing values, which set_missing_rows makes
+    # missing in every column
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DataMismatchWarning)
+        return spec.get_model_matrix(data, context=context)
+
+
+def set_missing_rows(
+    frame: DataFrame,
+    spec: ModelSpec,
+    data: DataFrame,
+    context: Mapping[str, Any] | None = None,
+) -> DataFrame:
+    """
+    Make the rows of a model matrix with a missing variable missing in every column.
+
+    Parameters
+    ----------
+    frame : DataFrame
+        The model matrix of ``data``, built with ``spec`` with missing values
+        ignored.
+    spec : ModelSpec
+        The specification of ``frame``.
+    data : DataFrame
+        The data that ``frame`` was built from.
+    context : Mapping of str to object, optional
+        The variables that the formula can use, in addition to ``data``.
+
+    Returns
+    -------
+    DataFrame
+        ``frame``, with every column missing in the rows in which a variable of
+        the formula is missing.
+
+    Notes
+    -----
+    With missing values ignored, formulaic encodes a missing value of a
+    categorical variable as zeros in all of its columns, so that the
+    observation would be kept in the base level. A missing numeric value is
+    already missing in ``frame``, so only formulas with a categorical variable
+    are checked.
+    """
+    if not spec.factor_contrasts:
+        return frame
+    dropped: set[int] = set()
+    # The rows are found by position, since formulaic cannot drop rows of data
+    # whose index has duplicate labels
+    positional = data.set_axis(np.arange(data.shape[0]))
+    spec.update(na_action="drop").get_model_matrix(
+        positional, context=context, drop_rows=dropped
+    )
+    if not dropped:
+        return frame
+    frame = frame.copy()
+    frame.iloc[sorted(dropped)] = np.nan
+    return frame
 
 
 def panel_to_frame(
