@@ -115,7 +115,8 @@ def test_clustered_covariance_against_hand_computation(data, effect, pair):
     mod = build(data, effect)
     expected = {}
     for clusters in (list(pair), list(reversed(pair))):
-        res = mod.fit(cov_type="clustered", clusters=data[clusters])
+        # The hand computation is the raw two-way covariance (GH 831)
+        res = mod.fit(cov_type="clustered", clusters=data[clusters], two_way_psd=False)
         expected = clustered_covariance(
             data, effect, clusters, count_effects=not is_nested(data, effect, clusters)
         )

@@ -2071,6 +2071,12 @@ class PooledOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``two_way_psd`` - Boolean flag indicating whether to replace the
+            negative eigenvalues of a two-way clustered covariance with zero,
+            which can be negative in small samples (Cameron, Gelbach and
+            Miller, 2011). A ``TwoWayClusterWarning`` is issued when a
+            covariance has negative eigenvalues, whatever its value. It has no
+            effect with one-way clustering. The default is True.
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -3373,6 +3379,12 @@ class PanelOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``two_way_psd`` - Boolean flag indicating whether to replace the
+            negative eigenvalues of a two-way clustered covariance with zero,
+            which can be negative in small samples (Cameron, Gelbach and
+            Miller, 2011). A ``TwoWayClusterWarning`` is issued when a
+            covariance has negative eigenvalues, whatever its value. It has no
+            effect with one-way clustering. The default is True.
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -3971,6 +3983,12 @@ class BetweenOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``two_way_psd`` - Boolean flag indicating whether to replace the
+            negative eigenvalues of a two-way clustered covariance with zero,
+            which can be negative in small samples (Cameron, Gelbach and
+            Miller, 2011). A ``TwoWayClusterWarning`` is issued when a
+            covariance has negative eigenvalues, whatever its value. It has no
+            effect with one-way clustering. The default is True.
 
         When using a clustered covariance estimator, all cluster ids must be
         identical within an entity. The options ``cluster_entity`` and
@@ -4491,6 +4509,12 @@ class FirstDifferenceOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``two_way_psd`` - Boolean flag indicating whether to replace the
+            negative eigenvalues of a two-way clustered covariance with zero,
+            which can be negative in small samples (Cameron, Gelbach and
+            Miller, 2011). A ``TwoWayClusterWarning`` is issued when a
+            covariance has negative eigenvalues, whatever its value. It has no
+            effect with one-way clustering. The default is True.
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -5032,6 +5056,12 @@ class RandomEffects(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``two_way_psd`` - Boolean flag indicating whether to replace the
+            negative eigenvalues of a two-way clustered covariance with zero,
+            which can be negative in small samples (Cameron, Gelbach and
+            Miller, 2011). A ``TwoWayClusterWarning`` is issued when a
+            covariance has negative eigenvalues, whatever its value. It has no
+            effect with one-way clustering. The default is True.
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:

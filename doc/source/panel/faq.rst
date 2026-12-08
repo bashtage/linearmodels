@@ -34,6 +34,17 @@ covariance by :math:`g/(g-1) \times (n-1)/n`, where :math:`g` is the number of
 distinct clusters. With two-way clustering, it is applied to each of the three
 one-way covariances that are combined. The default is ``group_debias=False``.
 
+The two-way clustered covariance, the sum of the two one-way covariances less
+the one clustered by their intersection, is not guaranteed to be positive
+semi-definite, and in small samples a variance can be negative, so that its
+standard error would be NaN. A ``TwoWayClusterWarning`` is issued when it has a
+negative eigenvalue, and by default the negative eigenvalues are replaced with
+zero, as [CamEtAl]_ suggest. ``two_way_psd=False`` keeps the raw covariance.
+The correction changes the variances of every parameter, and the result depends
+on the parameters in the model: the slopes of ``PanelOLS``
+with effects and of ``PooledOLS`` with dummy variables for the effects, which
+have the same covariance before the replacement, can differ after it.
+
 Matching Stata
 **************
 Stata's ``regress`` with ``vce(cluster)`` scales the clustered covariance by

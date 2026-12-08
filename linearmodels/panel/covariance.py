@@ -19,7 +19,11 @@ from linearmodels.iv.covariance import (
     cov_kernel,
     kernel_optimal_bandwidth,
 )
-from linearmodels.shared.covariance import cluster_union, group_debias_coefficient
+from linearmodels.shared.covariance import (
+    clip_negative_eigenvalues,
+    cluster_union,
+    group_debias_coefficient,
+)
 from linearmodels.shared.exceptions import (
     check_cov_config,
     lookup_option,
@@ -285,6 +289,10 @@ class ClusteredCovariance(HomoskedasticCovariance):
     group_debias : bool, optional
         Flag indicating whether to apply small-number of groups adjustment.
         The default is False.
+    two_way_psd : bool, optional
+        Flag indicating whether to replace the negative eigenvalues of a
+        two-way cluster covariance with zero. It has no effect with one-way
+        clustering. The default is True.
 
     Raises
     ------
@@ -312,7 +320,11 @@ class ClusteredCovariance(HomoskedasticCovariance):
     of the scores.  Two-way clustering is implemented by summing up the two
     one-way cluster covariances and then subtracting the one-way clustering
     covariance computed using the group formed from the intersection of the
-    two groups.
+    two groups. The resulting covariance is not guaranteed to be positive
+    semi-definite. When ``two_way_psd`` is True, its negative eigenvalues are
+    replaced with zero (Cameron, Gelbach and Miller, 2011). A
+    ``TwoWayClusterWarning`` is issued when it has negative eigenvalues, whatever
+    the value of ``two_way_psd``.
 
     Two small sample adjustments are available. ``debiased=True`` will account
     for regressors in the main model. ``group_debias=True`` will provide a
@@ -326,7 +338,7 @@ class ClusteredCovariance(HomoskedasticCovariance):
     observations.
     """
 
-    ALLOWED_KWARGS = ("clusters", "group_debias")
+    ALLOWED_KWARGS = ("clusters", "group_debias", "two_way_psd")
 
     def __init__(
         self,
@@ -340,10 +352,12 @@ class ClusteredCovariance(HomoskedasticCovariance):
         extra_df: int = 0,
         clusters: linearmodels.typing.data.ArrayLike | None = None,
         group_debias: bool = False,
+        two_way_psd: bool = True,
     ) -> None:
         super().__init__(
             y, x, params, entity_ids, time_ids, debiased=debiased, extra_df=extra_df
         )
+        self._two_way_psd = bool(two_way_psd)
         if clusters is None:
             clusters = np.arange(self._x.shape[0])
         clusters = np.asarray(clusters).squeeze()
@@ -390,7 +404,10 @@ class ClusteredCovariance(HomoskedasticCovariance):
 
         xeex *= self._scale
         out = (xpxi @ xeex @ xpxi) / nobs
-        return (out + out.T) / 2
+        out = (out + out.T) / 2
+        if self._clusters.ndim == 2:
+            out = clip_negative_eigenvalues(out, self._two_way_psd)
+        return out
 
 
 class DriscollKraay(HomoskedasticCovariance):
@@ -1119,8 +1136,8 @@ def setup_covariance_estimator(
         columns in x. The default is 0.
     **cov_config
         Keyword arguments of the covariance estimator. The keys that are
-        allowed depend on the estimator: ``clusters`` and ``group_debias`` for
-        the clustered estimator, ``kernel`` and ``bandwidth`` for the
+        allowed depend on the estimator: ``clusters``, ``group_debias`` and
+        ``two_way_psd`` for the clustered estimator, ``kernel`` and ``bandwidth`` for the
         Driscoll-Kraay and autocorrelation robust estimators, and none for the
         homoskedastic and heteroskedastic estimators.
 
@@ -1145,6 +1162,10 @@ def setup_covariance_estimator(
     kernel = get_string(cov_config, "kernel")
     bandwidth = get_float(cov_config, "bandwidth")
     group_debias = get_bool(cov_config, "group_debias")
+    # Missing or None keeps the default, True
+    two_way_psd = cov_config.get("two_way_psd") is None or get_bool(
+        cov_config, "two_way_psd"
+    )
     clusters = get_array_like(cov_config, "clusters")
 
     if estimator is HomoskedasticCovariance:
@@ -1166,6 +1187,7 @@ def setup_covariance_estimator(
             extra_df=extra_df,
             clusters=clusters,
             group_debias=group_debias,
+            two_way_psd=two_way_psd,
         )
     elif estimator is DriscollKraay:
         return DriscollKraay(

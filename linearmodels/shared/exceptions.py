@@ -104,6 +104,24 @@ class DefaultBandwidthWarning(UserWarning):
     """
 
 
+class TwoWayClusterWarning(UserWarning):
+    """
+    Warning that a two-way cluster covariance had negative eigenvalues.
+
+    The two-way cluster covariance of Cameron, Gelbach and Miller (2011) sums the
+    covariances clustered by each of the two variables and subtracts the one
+    clustered by their intersection. It is not guaranteed to be positive
+    semi-definite, and in small samples a variance can be negative, so that its
+    standard error is NaN. This warning is issued when the covariance has a
+    negative eigenvalue. By default, the negative eigenvalues are replaced with
+    zero, as they suggest, so that every variance is non-negative. With
+    ``two_way_psd=False`` the covariance is kept unchanged.
+
+    It is issued by the panel models, the IV models (including
+    ``AbsorbingLS``) and the system models when they use two-way clustering.
+    """
+
+
 def missing_warning(missing: BoolArray, stacklevel: int = 4) -> None:
     """
     Warn if any observation has a missing value.
@@ -315,6 +333,7 @@ __all__ = [
     "MemoryWarning",
     "MissingValueWarning",
     "SingletonWarning",
+    "TwoWayClusterWarning",
     "UnknownOptionError",
     "check_cov_config",
     "lookup_option",

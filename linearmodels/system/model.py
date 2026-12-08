@@ -144,7 +144,7 @@ _LS_KEYS = {
     "unadjusted": ("debiased",),
     "robust": ("debiased",),
     "kernel": ("debiased", "kernel", "bandwidth"),
-    "clustered": ("debiased", "clusters", "group_debias"),
+    "clustered": ("debiased", "clusters", "group_debias", "two_way_psd"),
 }
 _LS_COV_KEYS = {name: _LS_KEYS[cov] for name, cov in COV_TYPES.items()}
 _GMM_COV_KEYS = {
@@ -1635,7 +1635,9 @@ class _LSSystemModelBase(_SystemModelBase):
             kernels are not case sensitive. "clustered" also
             accepts ``clusters`` (array_like), the cluster assignment of each
             observation with one or two columns, and ``group_debias`` (bool), which
-            debiases by the number of groups and is False by default. "unadjusted"
+            debiases by the number of groups and is False by default, and
+            ``two_way_psd`` (bool), which replaces the negative eigenvalues of a
+            two-way clustered covariance with zero and is True by default. "unadjusted"
             and "robust" accept only ``debiased``.
 
         Returns

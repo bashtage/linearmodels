@@ -13,7 +13,10 @@ from pandas import DataFrame
 from linearmodels.asset_pricing.covariance import _HACMixin
 from linearmodels.iv.covariance import cov_cluster
 from linearmodels.panel.covariance import cluster_union
-from linearmodels.shared.covariance import group_debias_coefficient
+from linearmodels.shared.covariance import (
+    clip_negative_eigenvalues,
+    group_debias_coefficient,
+)
 from linearmodels.shared.inputs import as_ndarray
 from linearmodels.shared.utility import AttrDict
 from linearmodels.system._utility import (
@@ -470,6 +473,12 @@ class ClusteredCovariance(HeteroskedasticCovariance):
     group_debias : bool, optional
         Flag indicating whether to debias by the number of groups. The default is
         False.
+    two_way_psd : bool, optional
+        Flag indicating whether to replace the negative eigenvalues of a two-way
+        clustered covariance of the parameters with zero, as Cameron, Gelbach
+        and Miller (2011) suggest. A ``TwoWayClusterWarning`` is issued when it has
+        negative eigenvalues, whatever its value. It has no effect with one-way
+        clustering. The default is True.
 
     See Also
     --------
@@ -513,6 +522,7 @@ class ClusteredCovariance(HeteroskedasticCovariance):
         constraints: LinearConstraint | None = None,
         clusters: linearmodels.typing.data.IntArray | None = None,
         group_debias: bool = False,
+        two_way_psd: bool = True,
     ) -> None:
         super().__init__(
             x,
@@ -524,6 +534,7 @@ class ClusteredCovariance(HeteroskedasticCovariance):
             constraints=constraints,
         )
         self._group_debias = group_debias
+        self._two_way_psd = bool(two_way_psd)
         self._nclusters: list[int] = []
         self._clusters = self._check_clusters(clusters)
         self._str_extra["Number of Grouping Variables"] = self._clusters.shape[1]
@@ -586,11 +597,20 @@ class ClusteredCovariance(HeteroskedasticCovariance):
             return xeex0 + xeex1 - xeex01
 
     @property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """Parameter covariance"""
+        cov = super().cov
+        if self._clusters.shape[1] == 2:
+            cov = clip_negative_eigenvalues(cov, self._two_way_psd)
+        return cov
+
+    @property
     def cov_config(self) -> AttrDict:
         """Configuration of the covariance estimator."""
         out = AttrDict([(k, v) for k, v in self._cov_config.items()])
         out["clusters"] = self._clusters
         out["group_debias"] = self._group_debias
+        out["two_way_psd"] = self._two_way_psd
         return out
 
 

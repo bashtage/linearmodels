@@ -2,20 +2,26 @@
 Core covariance estimators that the models share.
 """
 
+import warnings
+
 from numpy import (
     add,
     any as npany,
     arange,
     argsort,
     cumsum,
+    finfo,
     float64,
     lexsort,
+    maximum,
     r_,
     unique,
     where,
 )
+from numpy.linalg import eigh
 from pandas import isnull
 
+from linearmodels.shared.exceptions import TwoWayClusterWarning
 import linearmodels.typing.data
 
 
@@ -115,6 +121,75 @@ def cov_cluster(
         )
     group_sums = add.reduceat(z[sort_args], starts, axis=0, dtype=float64)
     return (group_sums.T @ group_sums) / z.shape[0]
+
+
+def clip_negative_eigenvalues(
+    cov: linearmodels.typing.data.Float64Array, clip: bool = True
+) -> linearmodels.typing.data.Float64Array:
+    r"""
+    Replace the negative eigenvalues of a two-way clustered covariance with zero.
+
+    Parameters
+    ----------
+    cov : ndarray
+        Two-way clustered covariance of the parameters, with shape (k, k).
+    clip : bool, optional
+        Flag indicating whether to replace the negative eigenvalues with zero. If
+        False, ``cov`` is returned unchanged, with a warning if it has negative
+        eigenvalues. The default is True.
+
+    Returns
+    -------
+    ndarray
+        The covariance, with its negative eigenvalues replaced with zero if
+        ``clip`` is True.
+
+    Notes
+    -----
+    The two-way clustered covariance of Cameron, Gelbach and Miller (2011) sums the
+    covariances clustered by each of the two variables and subtracts the one
+    clustered by their intersection. It is not guaranteed to be positive
+    semi-definite, and in small samples a variance can be negative. They suggest
+    replacing the negative eigenvalues with zero, which is done when ``clip`` is
+    True. A :class:`~linearmodels.shared.exceptions.TwoWayClusterWarning` is issued
+    whenever ``cov`` has a negative eigenvalue. Eigenvalues that are negative only
+    by rounding error are ignored, and a positive semi-definite covariance is
+    returned unchanged.
+
+    Replacing the negative eigenvalues changes the variances of all of the
+    parameters that load on the eigenvectors, and the result depends on which
+    parameters are in ``cov``. For example, the covariance of the slopes of a
+    model with absorbed effects differs from that of the same model with dummy
+    variables for the effects, although the two are equal before the
+    replacement.
+    """
+    vals, vecs = eigh(cov)
+    largest = float(abs(vals).max()) if vals.size else 0.0
+    negative = vals < -largest * cov.shape[0] * finfo(float64).eps
+    if not npany(negative):
+        return cov
+    count = int(negative.sum())
+    ratio = float(-vals.min() / largest)
+    found = (
+        f"The two-way clustered covariance has {count} negative eigenvalue(s), the "
+        f"smallest {ratio:.3g} times the largest in magnitude"
+    )
+    if clip:
+        msg = (
+            f"{found}. They were replaced with zero, as Cameron, Gelbach and Miller "
+            "(2011) suggest. Pass two_way_psd=False to keep the covariance "
+            "unchanged."
+        )
+        cov = (vecs * maximum(vals, 0.0)) @ vecs.T
+        cov = (cov + cov.T) / 2
+    else:
+        msg = (
+            f"{found}, and so is not positive semi-definite. Some variances may be "
+            "negative, and their standard errors NaN. Pass two_way_psd=True to "
+            "replace the negative eigenvalues with zero."
+        )
+    warnings.warn(msg, TwoWayClusterWarning, stacklevel=3)
+    return cov
 
 
 def cov_kernel(

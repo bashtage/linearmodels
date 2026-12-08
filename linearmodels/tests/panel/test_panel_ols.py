@@ -327,14 +327,19 @@ def test_panel_entity_lsdv(data):
 
     clusters = data.vc2
     ols_clusters = mod.reformat_clusters(data.vc2)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(
@@ -433,14 +438,19 @@ def test_panel_time_lsdv(large_data):
 
     clusters = large_data.vc2
     ols_clusters = mod.reformat_clusters(clusters)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(
@@ -542,14 +552,19 @@ def test_panel_both_lsdv(data):
 
     clusters = data.vc2
     ols_clusters = mod.reformat_clusters(clusters)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(
@@ -652,14 +667,19 @@ def test_panel_entity_lsdv_weighted(data):
 
     clusters = data.vc2
     ols_clusters = mod.reformat_clusters(clusters)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(
@@ -736,14 +756,19 @@ def test_panel_time_lsdv_weighted(large_data):
 
     clusters = large_data.vc2
     ols_clusters = mod.reformat_clusters(clusters)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(
@@ -826,14 +851,19 @@ def test_panel_both_lsdv_weighted(data):
 
     clusters = data.vc2
     ols_clusters = mod.reformat_clusters(clusters)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(
@@ -963,14 +993,19 @@ def test_panel_other_lsdv(data):
 
     clusters = data.vc2
     ols_clusters = mod.reformat_clusters(clusters)
+    # The raw two-way covariances of the slopes are equal. The default correction of
+    # the negative eigenvalues also acts on the dummy variables, so it differs (GH 831)
     res = mod.fit(
         cov_type="clustered",
         clusters=clusters,
         auto_df=False,
         count_effects=False,
         debiased=False,
+        two_way_psd=False,
     )
-    res2 = ols_mod.fit(cov_type="clustered", clusters=ols_clusters.dataframe)
+    res2 = ols_mod.fit(
+        cov_type="clustered", clusters=ols_clusters.dataframe, two_way_psd=False
+    )
     assert_results_equal(res, res2, test_fit=False)
 
     res = mod.fit(

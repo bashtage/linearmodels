@@ -34,7 +34,12 @@ from linearmodels.iv._utility import (
     orthonormal_basis,
     resolve_method,
 )
-from linearmodels.shared.covariance import cluster_union, cov_cluster, cov_kernel
+from linearmodels.shared.covariance import (
+    clip_negative_eigenvalues,
+    cluster_union,
+    cov_cluster,
+    cov_kernel,
+)
 from linearmodels.shared.exceptions import lower_option, unknown_option_error
 from linearmodels.shared.inputs import as_ndarray
 from linearmodels.shared.linalg import has_constant
@@ -1029,6 +1034,14 @@ class ClusteredCovariance(HomoskedasticCovariance):
         8.0.
 
         .. versionadded:: 7.2
+    two_way_psd : bool, optional
+        Flag indicating whether to replace the negative eigenvalues of a two-way
+        clustered covariance of the parameters with zero, as Cameron, Gelbach
+        and Miller (2011) suggest. A ``TwoWayClusterWarning`` is issued when it
+        has negative eigenvalues, whatever its value. It has no effect with
+        one-way clustering. The default is True.
+
+        .. versionadded:: 7.2
 
     Raises
     ------
@@ -1079,8 +1092,10 @@ class ClusteredCovariance(HomoskedasticCovariance):
         extra_df: int = 0,
         *,
         method: Literal["pinv", "qr"] | None = None,
+        two_way_psd: bool = True,
     ):
         super().__init__(x, y, z, params, debiased, kappa, extra_df, method=method)
+        self._two_way_psd = bool(two_way_psd)
 
         nobs = x.shape[0]
         clusters = arange(nobs) if clusters is None else clusters
@@ -1109,6 +1124,14 @@ class ClusteredCovariance(HomoskedasticCovariance):
         out = super().__str__()
         out += f"\nNum Clusters: {self._num_clusters_str}"
         return out
+
+    @property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """Return the covariance of the estimated parameters."""
+        cov = super().cov
+        if self._clusters.ndim == 2:
+            cov = clip_negative_eigenvalues(cov, self._two_way_psd)
+        return cov
 
     @property
     def s(self) -> linearmodels.typing.data.Float64Array:
@@ -1159,4 +1182,5 @@ class ClusteredCovariance(HomoskedasticCovariance):
             "debiased": self.debiased,
             "clusters": self._clusters,
             "kappa": self._kappa,
+            "two_way_psd": self._two_way_psd,
         }

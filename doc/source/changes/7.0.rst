@@ -76,6 +76,18 @@ be added to 7.1. 7.2 also contains the fixes below.
   variables, which kept the observation in the base level. The formulas of the IV,
   panel, system and asset pricing models and of ``AbsorbingLS`` are affected
   (:issue:`891`, :issue:`895`).
+- The two-way clustered covariance of the panel models, ``IV2SLS``, ``IVLIML``,
+  ``AbsorbingLS`` and the system models replaces its negative eigenvalues with zero, as
+  [CamEtAl]_ suggest, and issues a ``TwoWayClusterWarning`` when it does. The sum of the
+  two one-way covariances less the one clustered by their intersection is not
+  guaranteed to be positive semi-definite, and in small samples 7.1 could report a
+  negative variance and a NaN standard error with only a ``RuntimeWarning`` from NumPy.
+  A covariance that is positive semi-definite is unchanged. The correction is applied
+  to the covariance of the parameters, so it depends on the parameters in the model:
+  ``PanelOLS`` with effects and ``PooledOLS`` with dummy variables for the effects,
+  which have the same raw covariance of the slopes, can differ after it.
+  ``two_way_psd=False`` keeps the raw covariance of 7.1, with a ``TwoWayClusterWarning``
+  that says it is not positive semi-definite (:issue:`831`).
 
 .. rubric:: Backward-incompatible changes
 
