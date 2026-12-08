@@ -15,7 +15,7 @@
         <link rel="prev" href="../absorbing/linearmodels.iv.absorbing.AbsorbingRegressor.regressors.html">
       
       
-        <link rel="next" href="linearmodels.iv.results.IVResults.conf_int.html">
+        <link rel="next" href="linearmodels.iv.results.IVResults.anderson_rubin_wald.html">
       
       
       <link rel="icon" href="../../_static/favicon.ico">
@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.iv.results.IVResults - linearmodels v7.2 (+119)</title>
+        <title>linearmodels.iv.results.IVResults - linearmodels v7.2 (+129)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+119)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+119)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+129)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+129)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+119)
+            linearmodels v7.2 (+129)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+119)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+119)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+129)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+129)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+119)
+    linearmodels v7.2 (+129)
   </label>
   
     <div class="md-nav__source">
@@ -619,6 +619,30 @@
             <span title="linearmodels.iv.results.IVResults (Python class) — Results from IV estimation."><span>linearmodels.<wbr>iv.<wbr>results.<wbr>IVResults</span></span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="linearmodels.iv.results.IVResults.anderson_rubin_wald.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span title="/iv/iv/linearmodels.iv.results.ivresults.anderson_rubin_wald.rst (reference label)"><span>linearmodels.<wbr>iv.<wbr>results.<wbr>IVResults.<wbr>anderson_<wbr>rubin_<wbr>wald</span></span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1720,6 +1744,16 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="linearmodels.iv.results.IVResults.anderson_rubin_wald.html" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="/iv/iv/linearmodels.iv.results.ivresults.anderson_rubin_wald.rst (reference label)"><span>linearmodels.<wbr>iv.<wbr>results.<wbr>IVResults.<wbr>anderson_<wbr>rubin_<wbr>wald</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="linearmodels.iv.results.IVResults.conf_int.html" class="md-nav__link">
     
     <span class="md-ellipsis">
@@ -2779,19 +2813,22 @@
 <p class="rubric">Methods</p>
 <table class="autosummary longtable docutils data align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.conf_int.html#linearmodels.iv.results.IVResults.conf_int" title="linearmodels.iv.results.IVResults.conf_int (Python method) — Confidence interval construction."><code class="xref py py-obj docutils literal notranslate"><span class="pre">conf_int</span></code></a>([level])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.anderson_rubin_wald.html#linearmodels.iv.results.IVResults.anderson_rubin_wald" title="linearmodels.iv.results.IVResults.anderson_rubin_wald (Python method) — Anderson-Rubin Wald test of endogenous-regressor coefficients."><code class="xref py py-obj docutils literal notranslate"><span class="pre">anderson_rubin_wald</span></code></a>([value])</p></td>
+<td><p>Anderson-Rubin Wald test of endogenous-regressor coefficients.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.conf_int.html#linearmodels.iv.results.IVResults.conf_int" title="linearmodels.iv.results.IVResults.conf_int (Python method) — Confidence interval construction."><code class="xref py py-obj docutils literal notranslate"><span class="pre">conf_int</span></code></a>([level])</p></td>
 <td><p>Confidence interval construction.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.durbin.html#linearmodels.iv.results.IVResults.durbin" title="linearmodels.iv.results.IVResults.durbin (Python method) — Compute Durbin's test of exogeneity."><code class="xref py py-obj docutils literal notranslate"><span class="pre">durbin</span></code></a>([variables])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.durbin.html#linearmodels.iv.results.IVResults.durbin" title="linearmodels.iv.results.IVResults.durbin (Python method) — Compute Durbin's test of exogeneity."><code class="xref py py-obj docutils literal notranslate"><span class="pre">durbin</span></code></a>([variables])</p></td>
 <td><p>Compute Durbin's test of exogeneity.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.predict.html#linearmodels.iv.results.IVResults.predict" title="linearmodels.iv.results.IVResults.predict (Python method) — In- and out-of-sample predictions."><code class="xref py py-obj docutils literal notranslate"><span class="pre">predict</span></code></a>([exog, endog, data, fitted, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.predict.html#linearmodels.iv.results.IVResults.predict" title="linearmodels.iv.results.IVResults.predict (Python method) — In- and out-of-sample predictions."><code class="xref py py-obj docutils literal notranslate"><span class="pre">predict</span></code></a>([exog, endog, data, fitted, ...])</p></td>
 <td><p>In- and out-of-sample predictions.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.wald_test.html#linearmodels.iv.results.IVResults.wald_test" title="linearmodels.iv.results.IVResults.wald_test (Python method) — Test linear equality constraints using a Wald test."><code class="xref py py-obj docutils literal notranslate"><span class="pre">wald_test</span></code></a>([restriction, value, formula])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.wald_test.html#linearmodels.iv.results.IVResults.wald_test" title="linearmodels.iv.results.IVResults.wald_test (Python method) — Test linear equality constraints using a Wald test."><code class="xref py py-obj docutils literal notranslate"><span class="pre">wald_test</span></code></a>([restriction, value, formula])</p></td>
 <td><p>Test linear equality constraints using a Wald test.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.wu_hausman.html#linearmodels.iv.results.IVResults.wu_hausman" title="linearmodels.iv.results.IVResults.wu_hausman (Python method) — Wu-Hausman test of exogeneity."><code class="xref py py-obj docutils literal notranslate"><span class="pre">wu_hausman</span></code></a>([variables])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="linearmodels.iv.results.IVResults.wu_hausman.html#linearmodels.iv.results.IVResults.wu_hausman" title="linearmodels.iv.results.IVResults.wu_hausman (Python method) — Wu-Hausman test of exogeneity."><code class="xref py py-obj docutils literal notranslate"><span class="pre">wu_hausman</span></code></a>([variables])</p></td>
 <td><p>Wu-Hausman test of exogeneity.</p></td>
 </tr>
 </tbody>

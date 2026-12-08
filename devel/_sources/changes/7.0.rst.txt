@@ -11,6 +11,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: New features
 
+- ``IVResults.anderson_rubin_wald`` tests hypothesized coefficients on the endogenous
+  regressors using weak-instrument-robust Anderson-Rubin inference and the covariance
+  estimator used to fit the model (:issue:`372`, :issue:`900`).
 - ``AbsorbingLS.from_formula`` creates a model from a formula for the dependent
   variable and the regressors that are not absorbed. The effects and interactions are
   passed to ``absorb`` and ``interactions``, not written in the formula, so that they
@@ -90,6 +93,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   weight type other than "unadjusted" (:issue:`885`).
 
 .. rubric:: Bug fixes
+
+- A string column with missing values (``None`` or ``NaN``) is treated as a categorical
+  column in ``IVData`` and ``PanelData``, so that the observations with a missing value
+  are dropped with a ``MissingValueWarning``. 7.1 raised a ``ValueError`` in the IV models
+  and a ``TypeError`` in the panel models (:issue:`877`).
 
 - ``conf_int`` raises a ``ValueError`` when ``level`` is not strictly between 0
   and 1. 7.1 returned intervals of NaN for a level above 1 (such as 95 for 95%),

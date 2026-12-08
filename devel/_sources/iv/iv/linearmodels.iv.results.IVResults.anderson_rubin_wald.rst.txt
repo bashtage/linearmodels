@@ -1,0 +1,8 @@
+:orphan:
+
+linearmodels.iv.results.IVResults.anderson\_rubin\_wald
+=======================================================
+
+.. currentmodule:: linearmodels.iv.results
+
+.. automethod:: IVResults.anderson_rubin_wald
