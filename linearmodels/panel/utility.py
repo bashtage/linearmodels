@@ -224,7 +224,8 @@ def dummy_matrix(
         )
         replacements = np.arange(ncategories, dtype=f"int{bits:d}")
         cols = replacements[inverse]
-        if i == 0 and not drop_all:
+        drop_one = i > 0 or drop_all
+        if not drop_one:
             retain = np.arange(nobs)
         elif drop.lower() == "first":
             # remove first
@@ -235,13 +236,13 @@ def dummy_matrix(
         else:
             raise ValueError(f"Unknown drop option: {drop}")
         rows = rows[retain]
-        col_adj = -1 if (drop.lower() == "first" and i > 0) else 0
+        col_adj = -1 if (drop.lower() == "first" and drop_one) else 0
         cols = cols[retain] + total_dummies + col_adj
         values = np.ones(rows.shape)
         data["values"].append(values)
         data["rows"].append(rows)
         data["cols"].append(cols)
-        total_dummies += ncategories - (i > 0)
+        total_dummies += ncategories - drop_one
 
     if output_format == "csc":
         fmt: Callable[..., Any] = csc_array
@@ -255,7 +256,8 @@ def dummy_matrix(
         (
             np.concatenate(data["values"]),
             (np.concatenate(data["rows"]), np.concatenate(data["cols"])),
-        )
+        ),
+        shape=(nobs, total_dummies),
     )
     if precondition:
         out, cond = preconditioner(out, copy=False)
