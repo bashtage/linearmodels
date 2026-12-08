@@ -353,4 +353,11 @@ def test_string_missing_values_in_a_model() -> None:
     observed = frame["country"].notna()
     expected = IV2SLS(y[observed], frame.loc[observed], None, None).fit()
     assert result.nobs == 5
-    assert_series_equal(result.params, expected.params)
+    assert_allclose(result.params, expected.params, rtol=1e-12)
+
+
+@pytest.mark.parametrize("dtype", ["object", "str", "string"])
+def test_strings_all_missing_values_raise(dtype: str) -> None:
+    values = pd.Series([None, None, None], dtype=dtype, name="country")
+    with pytest.raises(ValueError, match="categorical data permitted"):
+        IVData(values)

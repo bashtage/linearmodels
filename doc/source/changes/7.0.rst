@@ -54,6 +54,11 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Bug fixes
 
+- A string column with missing values (``None`` or ``NaN``) is treated as a categorical
+  column in ``IVData`` and ``PanelData``, so that the observations with a missing value
+  are dropped with a ``MissingValueWarning``. 7.1 raised a ``ValueError`` in the IV models
+  and a ``TypeError`` in the panel models (:issue:`877`).
+
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
