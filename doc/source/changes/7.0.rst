@@ -91,6 +91,11 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Bug fixes
 
+- A string column with missing values (``None`` or ``NaN``) is treated as a categorical
+  column in ``IVData`` and ``PanelData``, so that the observations with a missing value
+  are dropped with a ``MissingValueWarning``. 7.1 raised a ``ValueError`` in the IV models
+  and a ``TypeError`` in the panel models (:issue:`877`).
+
 - ``conf_int`` raises a ``ValueError`` when ``level`` is not strictly between 0
   and 1. 7.1 returned intervals of NaN for a level above 1 (such as 95 for 95%),
   intervals with the lower bound above the upper for a negative level, and
