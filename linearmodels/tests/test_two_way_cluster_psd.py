@@ -54,7 +54,7 @@ def fit_pooled(**cov_config):
     res = PooledOLS(data.y, data[["const", "x"]]).fit(
         cov_type="clustered", cluster_entity=True, cluster_time=True, **cov_config
     )
-    res.cov  # noqa: B018
+    assert res.cov.shape == (2, 2)
     return res
 
 
