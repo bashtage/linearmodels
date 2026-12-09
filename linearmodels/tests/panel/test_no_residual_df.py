@@ -191,7 +191,7 @@ def test_famamacbeth_single_period_not_debiased():
     np.testing.assert_allclose(res.cov, 0.0)
     assert res.df_resid == 0
     assert isinstance(res.f_statistic_robust, InvalidTestStatistic)
-    str(res.summary)
+    _ = str(res.summary)
 
     res_bw0 = mod.fit(cov_type="kernel", bandwidth=0, debiased=False)
     np.testing.assert_allclose(res_bw0.cov, 0.0)
