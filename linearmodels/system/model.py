@@ -20,6 +20,7 @@ import textwrap
 from typing import Any, Literal, Optional, TypedDict, cast
 import warnings
 
+from formulaic.model_spec import ModelSpec
 from formulaic.utils.context import capture_context
 import numpy as np
 from numpy.linalg import inv, lstsq, matrix_rank, solve
@@ -53,6 +54,7 @@ from linearmodels.system._utility import (
     blocked_cross_prod,
     blocked_diag_product,
     blocked_inner_prod,
+    covariance_is_definite,
     inv_matrix_sqrt,
 )
 from linearmodels.system.covariance import (
@@ -228,6 +230,13 @@ class SystemFormulaParser:
     context : dict of str to object, optional
         Namespace used to evaluate the formulas. The default is the namespace
         of the frame at depth ``eval_env``.
+    model_specs : dict of str to dict of str to ModelSpec, optional
+        The ``model_specs`` of a parser of the same formula. If provided, the
+        variables are built with the categories and the state of the
+        transformations, such as ``center``, of that parser's data, and not of
+        ``data``, and a level of a categorical variable that is not in that
+        parser's data raises a ``ValueError``. Used to construct out-of-sample
+        predictions.
     """
 
     def __init__(
@@ -237,6 +246,7 @@ class SystemFormulaParser:
         weights: Mapping[str, linearmodels.typing.data.ArrayLike] | None = None,
         eval_env: int = 2,
         context: Mapping[str, Any] | None = None,
+        model_specs: Mapping[str, Mapping[str, ModelSpec]] | None = None,
     ) -> None:
         if not isinstance(formula, (Mapping, str)):
             raise TypeError("formula must be a string or dictionary-like")
@@ -253,6 +263,7 @@ class SystemFormulaParser:
         self._weight_dict: dict[str, Series | None] = {}
         self._eval_env = eval_env
         self._clean_formula: dict[str, str] = {}
+        self._model_specs = model_specs or {}
         if context is None:
             self._context = capture_context(eval_env)
         else:
@@ -296,7 +307,12 @@ class SystemFormulaParser:
             for formula_key in formula:
                 f = formula[formula_key]
                 f = self._prevent_autoconst(f)
-                parsers[formula_key] = IVFormulaParser(f, data, context=self._context)
+                parsers[formula_key] = IVFormulaParser(
+                    f,
+                    data,
+                    context=self._context,
+                    model_specs=self._model_specs.get(formula_key),
+                )
 
                 if weights is not None:
                     if formula_key in weights:
@@ -328,7 +344,12 @@ class SystemFormulaParser:
                     key = base_key + f".{count}"
                     count += 1
                 assert isinstance(key, str)
-                parsers[key] = IVFormulaParser(f, data, context=self._context)
+                parsers[key] = IVFormulaParser(
+                    f,
+                    data,
+                    context=self._context,
+                    model_specs=self._model_specs.get(key),
+                )
                 cln_formula[key] = f
                 if weights is not None:
                     if key in weights:
@@ -362,9 +383,17 @@ class SystemFormulaParser:
         for key in parsers:
             parser = parsers[key]
             new_parsers[key] = IVFormulaParser(
-                parser._formula, parser._data, context=self._context
+                parser._formula,
+                parser._data,
+                context=self._context,
+                model_specs=self._model_specs.get(key),
             )
         self._parsers = new_parsers
+
+    @property
+    def model_specs(self) -> dict[str, dict[str, ModelSpec]]:
+        """Specifications of the variables that have been built, by equation."""
+        return {key: parser.model_specs for key, parser in self._parsers.items()}
 
     @property
     def equation_labels(self) -> list[str]:
@@ -440,7 +469,12 @@ class _SystemModelBase:
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
     """
 
     def __init__(
@@ -462,13 +496,7 @@ class _SystemModelBase:
         self._equations = equations
         self._sigma = None
         if sigma is not None:
-            self._sigma = np.asarray(sigma)
-            k = len(self._equations)
-            if self._sigma.shape != (k, k):
-                raise ValueError(
-                    "sigma must be a square matrix with dimensions "
-                    "equal to the number of equations"
-                )
+            self._sigma = self._validate_sigma(sigma, len(self._equations))
         self._param_names: list[str] = []
         self._eq_labels: list[str] = []
         self._dependent: list[IVData] = []
@@ -486,6 +514,7 @@ class _SystemModelBase:
 
         self._weights: list[IVData] = []
         self._formula: str | dict[str, str] | None = None
+        self._model_specs: dict[str, dict[str, ModelSpec]] = {}
         self._constraints: LinearConstraint | None = None
         self._constant_loc: list[int] = []
         self._has_constant: Series = Series(dtype=bool)
@@ -505,6 +534,7 @@ class _SystemModelBase:
         self, value: str | dict[str, str] | None
     ) -> None:  # numpydoc ignore=GL08
         self._formula = value
+        self._model_specs = {}
 
     def _validate_data(self) -> None:
         ids = []
@@ -638,8 +668,9 @@ class _SystemModelBase:
             self._param_names.extend([label + "_" + col for col in cols])
             if y.shape[0] <= x.shape[1]:
                 raise ValueError(
-                    "Fewer observations than variables in "
-                    "equation `{eq}`".format(eq=label)
+                    "Fewer observations than variables in equation `{eq}`".format(
+                        eq=label
+                    )
                 )
             if matrix_rank(x) < x.shape[1]:
                 raise ValueError(
@@ -652,8 +683,9 @@ class _SystemModelBase:
                 )
             if z.shape[1] > z.shape[0]:
                 raise ValueError(
-                    "Fewer observations than instruments in "
-                    "equation `{eq}`".format(eq=label)
+                    "Fewer observations than instruments in equation `{eq}`".format(
+                        eq=label
+                    )
                 )
             if matrix_rank(z) < z.shape[1]:
                 raise ValueError(
@@ -803,8 +835,10 @@ class _SystemModelBase:
         Raises
         ------
         ValueError
-            If neither ``equations`` nor ``data`` is provided, or if ``params`` does
-            not have one element for each parameter of the model.
+            If neither ``equations`` nor ``data`` is provided, if ``params`` does
+            not have one element for each parameter of the model, or if a
+            categorical variable has a level in ``data`` that is not in the
+            estimation data.
 
         Notes
         -----
@@ -820,12 +854,21 @@ class _SystemModelBase:
         `[equations[eqn]["exog"], equations[eqn]["endog"]]` where `eqn` is
         an equation label. These must correspond to the columns in the
         estimated model.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
 
         if data is not None:
             assert self.formula is not None
             parser = SystemFormulaParser(
-                self.formula, data=data, context=capture_context(eval_env)
+                self.formula,
+                data=data,
+                context=capture_context(eval_env),
+                model_specs=self._model_specs,
             )
             equations_d = parser.data
         else:
@@ -917,6 +960,49 @@ class _SystemModelBase:
                 self._xhat.append(z @ delta)
                 self._wxhat.append(wz @ delta)
 
+    @staticmethod
+    def _validate_sigma(
+        sigma: linearmodels.typing.data.ArrayLike, k: int
+    ) -> linearmodels.typing.data.Float64Array:
+        """Validate a user-provided residual covariance for the estimator."""
+        sigma_arr = np.asarray(sigma, dtype=float)
+        if sigma_arr.shape != (k, k):
+            raise ValueError(
+                "sigma must be a square matrix with dimensions "
+                "equal to the number of equations"
+            )
+        if not np.all(np.isfinite(sigma_arr)):
+            raise ValueError("sigma must not contain missing or infinite values.")
+        scale = float(np.max(np.abs(sigma_arr)))
+        if np.max(np.abs(sigma_arr - sigma_arr.T)) > 1e-8 * scale:
+            raise ValueError("sigma must be symmetric.")
+        sigma_arr = 0.5 * sigma_arr + 0.5 * sigma_arr.T
+        if not covariance_is_definite(sigma_arr, allow_singular=True):
+            raise ValueError("sigma must be positive semidefinite.")
+        return sigma_arr
+
+    @staticmethod
+    def _check_sigma_invertible(
+        sigma: linearmodels.typing.data.Float64Array,
+        nobs: int,
+        full_cov: bool,
+        user_sigma: bool,
+    ) -> None:
+        k = sigma.shape[0]
+        if not covariance_is_definite(sigma):
+            if not user_sigma and full_cov and nobs < k:
+                raise np.linalg.LinAlgError(
+                    f"The residual covariance matrix is singular because there are "
+                    f"fewer observations ({nobs}) than equations ({k}). Use "
+                    f"method='ols', full_cov=False, or provide a positive definite "
+                    f"sigma."
+                )
+            raise np.linalg.LinAlgError(
+                "The residual covariance matrix is singular and cannot be inverted "
+                "for GLS estimation. Use method='ols' or full_cov=False, or drop "
+                "linearly dependent equations."
+            )
+
     def _gls_estimate(
         self,
         eps: linearmodels.typing.data.Float64Array,
@@ -943,6 +1029,7 @@ class _SystemModelBase:
 
         if not full_cov:
             sigma = np.diag(np.diag(sigma))
+        self._check_sigma_invertible(sigma, nobs, full_cov, self._sigma is not None)
         sigma_inv = cast("linearmodels.typing.data.Float64Array", inv(sigma))
 
         k = len(wy)
@@ -1319,7 +1406,7 @@ class _SystemModelBase:
 
         mcelroy = np.nan
         # Check that the matrix is invertible
-        if np.linalg.matrix_rank(sigma) == sigma.shape[0]:
+        if covariance_is_definite(sigma):
             # McElroy
             sigma_m12 = inv_matrix_sqrt(sigma)
             std_eps = eps @ sigma_m12
@@ -1569,6 +1656,10 @@ class _LSSystemModelBase(_SystemModelBase):
         UnknownOptionError
             If ``cov_type`` or ``kernel`` is not supported. It is both a
             ``KeyError`` and a ``ValueError``.
+        numpy.linalg.LinAlgError
+            If ``method`` is "gls" and the residual covariance that GLS inverts
+            (``sigma``, or its estimate, or only their diagonal if ``full_cov`` is
+            False) is singular.
 
         See Also
         --------
@@ -1684,7 +1775,12 @@ class IV3SLS(_LSSystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
 
     Notes
     -----
@@ -1866,7 +1962,13 @@ class IV3SLS(_LSSystemModelBase):
         sigma : array_like, optional
             Prespecified residual covariance to use in GLS estimation, with shape
             (nequations, nequations). If not provided, FGLS is implemented based on
-            an estimate of sigma.
+            an estimate of sigma. It must be finite, symmetric and positive
+            semidefinite.
+
+            .. versionchanged:: 7.2
+
+               A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+               semidefinite.
         weights : dict of str to array_like, optional
             Dictionary like object (e.g. a DataFrame) containing variable
             weights.  Each entry must have the same number of observations as
@@ -1886,6 +1988,13 @@ class IV3SLS(_LSSystemModelBase):
         Models can be specified in one of two ways. The first uses curly
         braces to encapsulate equations.  The second uses a dictionary
         where each key is an equation name.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -1916,6 +2025,7 @@ class IV3SLS(_LSSystemModelBase):
         eqns = parser.data
         mod = cls(eqns, sigma=sigma)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -1936,7 +2046,12 @@ class SUR(_LSSystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
 
     Notes
     -----
@@ -2123,7 +2238,13 @@ class SUR(_LSSystemModelBase):
         sigma : array_like, optional
             Prespecified residual covariance to use in GLS estimation, with shape
             (nequations, nequations). If not provided, FGLS is implemented based on
-            an estimate of sigma.
+            an estimate of sigma. It must be finite, symmetric and positive
+            semidefinite.
+
+            .. versionchanged:: 7.2
+
+               A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+               semidefinite.
         weights : dict of str to array_like, optional
             Dictionary like object (e.g. a DataFrame) containing variable
             weights.  Each entry must have the same number of observations as
@@ -2143,6 +2264,13 @@ class SUR(_LSSystemModelBase):
         Models can be specified in one of two ways. The first uses curly
         braces to encapsulate equations.  The second uses a dictionary
         where each key is an equation name.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -2172,6 +2300,7 @@ class SUR(_LSSystemModelBase):
         eqns = parser.data
         mod = cls(eqns, sigma=sigma)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -2195,9 +2324,15 @@ class IVSystemGMM(_SystemModelBase):
     sigma : array_like, optional
         Prespecified residual covariance to use in GLS estimation, with shape
         (nequations, nequations). If not provided, FGLS is implemented based on an
-        estimate of sigma. Only used if weight_type is "unadjusted" or
-        "homoskedastic". A ``UserWarning`` is issued, and sigma is ignored, if it is
-        provided with another weight type.
+        estimate of sigma. It must be finite, symmetric and positive semidefinite.
+        Only used if weight_type is "unadjusted" or "homoskedastic". A
+        ``UserWarning`` is issued, and sigma is ignored, if it is provided with
+        another weight type.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if sigma is not finite, symmetric and positive
+           semidefinite.
     weight_type : str, optional
         Name of moment condition weight function to use in the GMM estimation. The
         default is "robust". The names are not case sensitive. The supported weight
@@ -2731,6 +2866,13 @@ class IVSystemGMM(_SystemModelBase):
         braces to encapsulate equations.  The second uses a dictionary
         where each key is an equation name.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         The simplest format uses standard formulas for each equation
@@ -2760,6 +2902,7 @@ class IVSystemGMM(_SystemModelBase):
         eqns = parser.data
         mod = cls(eqns, sigma=None, weight_type=weight_type, **weight_config)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def _j_statistic(

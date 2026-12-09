@@ -157,7 +157,11 @@ def convert_columns(s: Series, drop_first: bool) -> linearmodels.typing.AnyPanda
         A DataFrame of dummy variables, named ``name.category``, if s contains
         strings or is categorical. Otherwise, s.
     """
-    if is_string_dtype(s.dtype) and s.map(lambda v: isinstance(v, str)).all():
+    if (
+        is_string_dtype(s.dtype)
+        and s.notna().any()
+        and s.map(lambda v: isinstance(v, str), na_action="ignore").all()
+    ):
         s = s.astype("category")
 
     if isinstance(s.dtype, pd.CategoricalDtype):

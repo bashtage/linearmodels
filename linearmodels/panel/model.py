@@ -9,7 +9,7 @@ from typing import Any, NamedTuple, Union, cast
 import warnings
 
 from formulaic.formula import Formula
-from formulaic.model_spec import NAAction
+from formulaic.model_spec import ModelSpec, NAAction
 from formulaic.parser.algos.tokenize import tokenize
 from formulaic.utils.context import capture_context
 import numpy as np
@@ -81,7 +81,13 @@ from linearmodels.shared.inputs import as_array_like, as_float64
 from linearmodels.shared.linalg import has_constant
 from linearmodels.shared.rsquared import r_squared, total_ss_is_zero
 from linearmodels.shared.typed_getters import get_panel_data_like
-from linearmodels.shared.utility import AttrDict, ensure_unique_column, panel_to_frame
+from linearmodels.shared.utility import (
+    AttrDict,
+    ensure_unique_column,
+    model_matrix_from_spec,
+    panel_to_frame,
+    set_missing_rows,
+)
 from linearmodels.shared.weights import check_weights, normalize_weights
 from linearmodels.typing import BoolArray
 import linearmodels.typing.data
@@ -308,6 +314,13 @@ class PanelFormulaParser:
     context : Mapping of str to object, optional
         The variables that the formula can use, by name. If not provided, it is
         captured at the stack depth `eval_env`.
+    model_specs : Mapping of str to ModelSpec, optional
+        The ``model_specs`` of a parser of the same formula. If provided, the
+        variables are built with the categories and the state of the
+        transformations, such as ``center``, of that parser's data, and not of
+        ``data``, and a level of a categorical variable that is not in that
+        parser's data raises a ``ValueError``. Used to construct out-of-sample
+        predictions.
 
     Notes
     -----
@@ -320,6 +333,7 @@ class PanelFormulaParser:
         data: PanelDataLike,
         eval_env: int = 2,
         context: Mapping[str, Any] | None = None,
+        model_specs: Mapping[str, ModelSpec] | None = None,
     ) -> None:
         self._formula = formula
         self._data = _panel_data(data, "data", "x", convert_dummies=False, copy=False)
@@ -329,6 +343,7 @@ class PanelFormulaParser:
             self._context = capture_context(eval_env)
         else:
             self._context = context
+        self._model_specs: dict[str, ModelSpec] = dict(model_specs or {})
         self._dependent = self._exog = None
         self._parse()
 
@@ -399,27 +414,35 @@ class PanelFormulaParser:
         out = self.dependent, self.exog
         return out
 
-    @property
-    def dependent(self) -> DataFrame:
-        """DataFrame containing the dependent variable."""
-        return DataFrame(
-            Formula(self._lhs).get_model_matrix(
+    def _model_matrix(self, name: str, fmla: str) -> DataFrame:
+        spec = self._model_specs.get(name)
+        if spec is None:
+            mm = Formula(fmla).get_model_matrix(
                 self._data.dataframe,
                 context=self._context,
                 na_action=self._na_action,
             )
+        else:
+            mm = model_matrix_from_spec(spec, self._data.dataframe, self._context)
+        self._model_specs[name] = mm.model_spec
+        return set_missing_rows(
+            DataFrame(mm), mm.model_spec, self._data.dataframe, self._context
         )
+
+    @property
+    def model_specs(self) -> dict[str, ModelSpec]:
+        """Specifications of the variables that have been built, by name."""
+        return dict(self._model_specs)
+
+    @property
+    def dependent(self) -> DataFrame:
+        """DataFrame containing the dependent variable."""
+        return self._model_matrix("dependent", self._lhs)
 
     @property
     def exog(self) -> DataFrame:
         """DataFrame containing the exogenous variables."""
-        return DataFrame(
-            Formula(self._rhs).get_model_matrix(
-                self._data.dataframe,
-                context=self._context,
-                na_action=self._na_action,
-            )
-        )
+        return self._model_matrix("exog", self._rhs)
 
 
 class AmbiguityError(Exception):
@@ -466,6 +489,23 @@ def _is_labelled(value: object) -> bool:
     :func:`linearmodels.shared.alignment.is_labelled`.
     """
     return is_labelled(value, columns=True)
+
+
+def _has_panel_index(value: object) -> bool:
+    return isinstance(value, PanelData) or (
+        isinstance(value, (Series, DataFrame)) and isinstance(value.index, MultiIndex)
+    )
+
+
+def _is_positional_rows(value: object, nrows: int, grid_shape: tuple[int, ...]) -> bool:
+    """Whether value has a row per observation and carries no row labels."""
+    return (
+        isinstance(value, (Series, DataFrame, np.ndarray))
+        and (isinstance(value, np.ndarray) or is_default_index(value.index))
+        and (isinstance(value, Series) or value.ndim == 2)
+        and len(value) == nrows
+        and value.shape != grid_shape
+    )
 
 
 def _is_grid(value: object) -> bool:
@@ -619,21 +659,44 @@ class _PanelModelBase:
         weights: PanelArrayLike | None = None,
         check_rank: bool = True,
     ) -> None:
-        self.dependent = _panel_data(dependent, "dependent", "Dep")
-        self.exog = _panel_data(exog, "exog", "Exog")
-        # The inputs with labels use the labels of dependent. If dependent has no
-        # labels, they use the labels of the first of them that has labels
         self._labels: Index | None = None
         self._labels_name = "dependent"
-        self._check_labels("dependent", self.dependent.index, _is_labelled(dependent))
-        self._check_labels("exog", self.exog.index, _is_labelled(exog))
+        grid_shape = getattr(exog, "shape", ())[-2:]
+        if not _has_panel_index(dependent) and (
+            _has_panel_index(exog)
+            or (
+                len(grid_shape) == 2
+                and _is_positional_rows(
+                    dependent, grid_shape[0] * grid_shape[1], grid_shape
+                )
+            )
+        ):
+            # The regressors supply the panel layout for dependent.
+            self.exog = _panel_data(exog, "exog", "Exog")
+            self._original_index = self.exog.index
+            self.dependent = self._model_data_on_rows(
+                dependent, self.exog, "dependent", "Dep"
+            )
+            self._check_labels("exog", self.exog.index, _is_labelled(exog))
+        else:
+            self.dependent = _panel_data(dependent, "dependent", "Dep")
+            self._check_labels(
+                "dependent", self.dependent.index, _is_labelled(dependent)
+            )
+            self._original_index = self.dependent.index
+            self.exog = self._model_data_on_rows(exog, self.dependent, "exog", "Exog")
+        if len(self.exog.index) == len(
+            self.dependent.index
+        ) and not self.exog.index.equals(self.dependent.index):
+            self.exog = PanelData(
+                self.exog.dataframe.set_axis(self.dependent.index),
+                convert_dummies=False,
+            )
         self._original_shape = self.dependent.shape
-        # The rows of dependent, before the observations with missing values are
-        # dropped. The inputs that are given for each time period and entity are
-        # placed on these rows
         self._original_index = self.dependent.index.copy()
         self._constant = False
         self._formula: str | None = None
+        self._model_specs: dict[str, ModelSpec] = {}
         self._is_weighted = True
         self._name = self.__class__.__name__
         self.weights = self._adapt_weights(weights)
@@ -708,6 +771,36 @@ class _PanelModelBase:
                 self._labels, self._labels_name = labels, name
             return
         check_row_alignment(name, labels, self._labels, self._labels_name)
+
+    def _model_data_on_rows(
+        self, value: PanelDataLike, reference: PanelData, name: str, var_name: str
+    ) -> PanelData:
+        """Read stacked observations or place a grid on the reference rows."""
+        if _is_positional_rows(value, len(reference.index), reference.shape[1:]):
+            if isinstance(value, np.ndarray):
+                # Use the usual panel conversion for numeric values and variable names.
+                panel = _panel_data(value.T[:, :, None], name, var_name)
+                return PanelData(
+                    panel.dataframe.set_axis(reference.index), convert_dummies=False
+                )
+            assert isinstance(value, (Series, DataFrame))
+            frame = value.to_frame() if isinstance(value, Series) else value
+            return _panel_data(frame.set_axis(reference.index), name, var_name)
+
+        panel = _panel_data(value, name, var_name)
+        labelled = _is_labelled(value)
+        if _is_grid(value) and not labelled:
+            if panel.shape[1:] != reference.shape[1:]:
+                if len(panel.index) != len(reference.index):
+                    # Leave the length error and weight checks to model validation.
+                    return panel
+                raise ValueError(
+                    f"{name} grid must have the same number of time periods and "
+                    "entities as the other model input."
+                )
+            return self._grid_to_rows(panel, False, name)
+        self._check_labels(name, panel.index, labelled)
+        return panel
 
     def _panel_rows(self, value: Any, name: str, var_name: str) -> PanelData:
         """
@@ -1120,6 +1213,11 @@ class _PanelModelBase:
                     "The time and entity index",
                     self._labels_name,
                 )
+        if name == "dependent" and grid_index.equals(index):
+            # A complete, entity-major grid in chronological order already has
+            # the right groups and can keep its generated index.
+            if index.get_level_values(1).unique().is_monotonic_increasing:
+                return grid
         rows = rows.set_axis(grid_index, axis=0)
         if not grid_index.equals(index):
             rows = rows.reindex(index)
@@ -1181,6 +1279,14 @@ class _PanelModelBase:
                 "weights must have the same number of observations as dependent."
             )
 
+        # Weights can carry labels when dependent has none. After validation,
+        # use dependent's groups for their means and differences as well.
+        if not self.weights.index.equals(self.dependent.index):
+            self.weights = PanelData(
+                self.weights.dataframe.set_axis(self.dependent.index),
+                convert_dummies=False,
+            )
+
         # The rows that are missing in dependent and in all of the regressors are
         # dropped without a warning. If there are no regressors, the rows that are
         # missing in dependent only get the warning
@@ -1224,6 +1330,7 @@ class _PanelModelBase:
     @formula.setter
     def formula(self, value: str | None) -> None:  # numpydoc ignore=GL08
         self._formula = value
+        self._model_specs = {}
 
     @property
     def has_constant(self) -> bool:
@@ -1618,8 +1725,10 @@ class _PanelModelBase:
         ------
         ValueError
             If `data` is provided and the model was not created using a formula,
-            if both `exog` and `data` are provided, if neither is provided, or
-            if `exog` does not have as many columns as there are parameters.
+            if both `exog` and `data` are provided, if neither is provided, if
+            `exog` does not have as many columns as there are parameters, or if a
+            categorical variable has a level in `data` that is not in the
+            estimation data.
         TypeError
             If `exog` is a container that is not supported, e.g., a list or a tuple.
 
@@ -1629,6 +1738,12 @@ class _PanelModelBase:
 
            Calling without `exog` and `data` raises a ``ValueError``. It raised
            an ``AssertionError``.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
 
         If `data` is not None, then `exog` must be None.
         Predictions from models constructed using formulas can
@@ -1655,7 +1770,9 @@ class _PanelModelBase:
             assert data is not None
             if context is None:
                 context = capture_context(eval_env)
-            parser = PanelFormulaParser(self._formula, data, context=context)
+            parser = PanelFormulaParser(
+                self._formula, data, context=context, model_specs=self._model_specs
+            )
             exog = parser.exog
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
@@ -1838,6 +1955,13 @@ class PooledOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import PooledOLS
@@ -1850,6 +1974,7 @@ class PooledOLS(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def fit(
@@ -2129,8 +2254,10 @@ class PooledOLS(_PanelModelBase):
         ------
         ValueError
             If `data` is provided and the model was not created using a formula,
-            if both `exog` and `data` are provided, if neither is provided, or
-            if `exog` does not have as many columns as there are parameters.
+            if both `exog` and `data` are provided, if neither is provided, if
+            `exog` does not have as many columns as there are parameters, or if a
+            categorical variable has a level in `data` that is not in the
+            estimation data.
         TypeError
             If `exog` is a container that is not supported, e.g., a list or a tuple.
 
@@ -2140,6 +2267,12 @@ class PooledOLS(_PanelModelBase):
 
            Calling without `exog` and `data` raises a ``ValueError``. It raised
            an ``AssertionError``.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
 
         If `data` is not None, then `exog` must be None.
         Predictions from models constructed using formulas can
@@ -2166,7 +2299,9 @@ class PooledOLS(_PanelModelBase):
             assert data is not None
             if context is None:
                 context = capture_context(eval_env)
-            parser = PanelFormulaParser(self._formula, data, context=context)
+            parser = PanelFormulaParser(
+                self._formula, data, context=context, model_specs=self._model_specs
+            )
             exog = parser.exog
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
@@ -2710,6 +2845,15 @@ class PanelOLS(_PanelModelBase):
         PanelOLS
             Model specified using the formula.
 
+        Notes
+        -----
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import PanelOLS
@@ -2739,6 +2883,7 @@ class PanelOLS(_PanelModelBase):
             check_rank=check_rank,
         )
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def _lsmr_path(
@@ -4012,6 +4157,13 @@ class BetweenOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import BetweenOLS
@@ -4024,6 +4176,7 @@ class BetweenOLS(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -4566,6 +4719,13 @@ class FirstDifferenceOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import FirstDifferenceOLS
@@ -4578,6 +4738,7 @@ class FirstDifferenceOLS(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -4749,6 +4910,13 @@ class RandomEffects(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import RandomEffects
@@ -4761,6 +4929,7 @@ class RandomEffects(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def fit(
@@ -4907,7 +5076,15 @@ class RandomEffects(_PanelModelBase):
         with the others in the means of the entities (the year dummies and the
         constant in a balanced panel) is not in the between regression. A
         ``ValueError`` is raised if either regression has no residual degrees of
-        freedom, since the variances cannot be estimated.
+        freedom, since the variances cannot be estimated. If both estimated
+        variances are zero, the fit is pooled least squares, with theta and the
+        reported share of variance due to effects both set to zero.
+
+        .. versionchanged:: 7.2
+
+           If both estimated variances are zero, the fit is pooled least squares.
+           Earlier versions divided 0 by 0 and raised a ``ValueError`` or a
+           ``ZeroDivisionError``, depending on the platform.
 
         .. versionchanged:: 7.1
 
@@ -5048,9 +5225,14 @@ class RandomEffects(_PanelModelBase):
         else:
             t_bar = neffects / ((1.0 / t).sum())
             sigma2_u = max(0, ssr / df_between - sigma2_e / t_bar)
-        rho = sigma2_u / (sigma2_u + sigma2_e)
-
-        theta = 1.0 - np.sqrt(sigma2_e / (t * sigma2_u + sigma2_e))
+        if sigma2_u == 0 and sigma2_e == 0:
+            # With no variation in the errors, use pooled least squares. This also
+            # follows the PanelOLS convention for the share of a zero variance.
+            rho = 0.0
+            theta = np.zeros_like(t, dtype=float)
+        else:
+            rho = sigma2_u / (sigma2_u + sigma2_e)
+            theta = 1.0 - np.sqrt(sigma2_e / (t * sigma2_u + sigma2_e))
         theta_out = DataFrame(theta, columns=["theta"], index=wybar.index)
         wy: linearmodels.typing.data.Float64Array = np.asarray(
             root_w * self.dependent.values2d, dtype=float
@@ -5699,6 +5881,13 @@ class FamaMacBeth(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import FamaMacBeth
@@ -5711,4 +5900,5 @@ class FamaMacBeth(_PanelModelBase):
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
