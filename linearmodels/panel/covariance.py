@@ -913,6 +913,16 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
     provided, when the estimator is created, so that the ``fit`` method of the
     model raises the error.
 
+    .. versionchanged:: 7.2
+
+       A ``ValueError`` is raised when the estimator is created if there are no
+       residual degrees of freedom, which occurs when at most one
+       cross-sectional estimate is available and ``debiased`` is True, or if no
+       finite cross-sectional estimates are available. With one estimate and
+       ``debiased`` True, earlier versions divided by zero when the covariance
+       was first used and returned NaN standard errors with a
+       ``RuntimeWarning``.
+
     .. versionchanged:: 7.1
 
        A bandwidth that is not below the number of time periods raises a
