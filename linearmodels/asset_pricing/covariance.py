@@ -4,7 +4,7 @@ Covariance estimators for linear factor models.
 
 from __future__ import annotations
 
-from numpy import empty, errstate, ndarray, zeros_like
+from numpy import empty, errstate, isfinite, ndarray, zeros_like
 from numpy.linalg import inv
 
 from linearmodels.iv.covariance import (
@@ -61,6 +61,8 @@ class _HACMixin:
                 bandwidth = float(bandwidth)
             except (TypeError, ValueError) as exc:
                 raise TypeError("bandwidth must be either None or a float") from exc
+            if not isfinite(bandwidth):
+                raise ValueError("bandwidth must be finite.")
             if bandwidth < 0:
                 raise ValueError("bandwidth must be non-negative.")
 
