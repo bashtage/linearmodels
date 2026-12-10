@@ -22,7 +22,7 @@ from linearmodels.system._utility import (
     blocked_diag_product,
     inv_matrix_sqrt,
 )
-from linearmodels.system.model import SUR
+from linearmodels.system.model import IV3SLS, SUR, IVSystemGMM
 from linearmodels.tests._utility import warns_if_missing
 from linearmodels.tests.system._utility import (
     generate_data,
@@ -1201,8 +1201,17 @@ def test_gls_covariance_in_different_units():
     assert_allclose(inv_matrix_sqrt(sigma), np.diag([1.0, 1e-8]), atol=0)
 
 
-def test_empty_equations():
-    with pytest.raises(
-        ValueError, match="equations must contain at least one equation"
-    ):
-        SUR({})
+@pytest.mark.parametrize("model", [SUR, IV3SLS, IVSystemGMM])
+def test_empty_equations(model):
+    data = DataFrame({"y": np.arange(5.0), "x": np.arange(5.0) ** 2})
+    match = "equations must contain at least one equation"
+    with pytest.raises(ValueError, match=match):
+        model({})
+    with pytest.raises(ValueError, match=match):
+        model.from_formula({}, data)
+
+
+def test_multivariate_ls_without_dependent():
+    data = DataFrame({"y": np.arange(5.0), "x": np.arange(5.0) ** 2})
+    with pytest.raises(ValueError, match="at least one equation"):
+        SUR.multivariate_ls(data[[]], data[["x"]])
