@@ -1192,3 +1192,10 @@ def test_gls_covariance_in_different_units():
     fit = mod.fit(method="gls", full_cov=False)
     assert_allclose(fit.params.iloc[0], fit.params.iloc[1] / 1e8)
     assert_allclose(inv_matrix_sqrt(sigma), np.diag([1.0, 1e-8]), atol=0)
+
+
+def test_empty_equations():
+    with pytest.raises(
+        ValueError, match="equations must contain at least one equation"
+    ):
+        SUR({})

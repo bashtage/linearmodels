@@ -489,6 +489,8 @@ class _SystemModelBase:
     ) -> None:
         if not isinstance(equations, Mapping):
             raise TypeError("equations must be a dictionary-like")
+        if len(equations) == 0:
+            raise ValueError("equations must contain at least one equation")
         for key in equations:
             if not isinstance(key, str):
                 raise ValueError("Equation labels (keys) must be strings")
