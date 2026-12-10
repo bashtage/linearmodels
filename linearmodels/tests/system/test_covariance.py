@@ -1,8 +1,11 @@
+from contextlib import nullcontext
+
 import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 
 from linearmodels.iv.covariance import kernel_weight_bartlett, kernel_weight_parzen
+from linearmodels.shared.exceptions import NegativeVarianceWarning
 from linearmodels.system.covariance import (
     ClusteredCovariance,
     GMMHeteroskedasticCovariance,
@@ -265,7 +268,15 @@ def test_clustered_smoke(cov_data, debias, clusters, group_debias):
         clusters=clusters,
         group_debias=group_debias,
     )
-    assert isinstance(clustered.cov, np.ndarray)
+    # The two-way clustered covariance of this data is not positive semi-definite
+    two_way = np.ndim(clusters) == 2 and np.shape(clusters)[1] == 2
+    with (
+        pytest.warns(NegativeVarianceWarning, match="not positive semi-definite")
+        if two_way
+        else nullcontext()
+    ):
+        cov = clustered.cov
+    assert isinstance(cov, np.ndarray)
     assert "clusters" in clustered.cov_config
     assert "group_debias" in clustered.cov_config
     assert clustered.cov_config["group_debias"] is group_debias

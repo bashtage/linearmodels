@@ -6,14 +6,14 @@ from __future__ import annotations
 
 from typing import cast
 
-from numpy import empty, eye, ndarray, ones, sqrt, vstack, zeros
+from numpy import bool_, empty, eye, ndarray, ones, sqrt, vstack, zeros
 from numpy.linalg import inv
 from pandas import DataFrame
 
 from linearmodels.asset_pricing.covariance import _HACMixin
 from linearmodels.iv.covariance import cov_cluster
 from linearmodels.panel.covariance import cluster_union
-from linearmodels.shared.covariance import group_debias_coefficient
+from linearmodels.shared.covariance import _two_way_psd, group_debias_coefficient
 from linearmodels.shared.inputs import as_ndarray
 from linearmodels.shared.utility import AttrDict
 from linearmodels.system._utility import (
@@ -470,6 +470,23 @@ class ClusteredCovariance(HeteroskedasticCovariance):
     group_debias : bool, optional
         Flag indicating whether to debias by the number of groups. The default is
         False.
+    fix_psd : bool, optional
+        Flag indicating whether to set the negative eigenvalues of a two-way
+        clustered covariance to zero, so that it is positive semi-definite. It
+        has no effect with one-way clustering. The default is False.
+
+        .. versionadded:: 7.2
+
+    Raises
+    ------
+    TypeError
+        If ``fix_psd`` is not a bool.
+
+    Warns
+    -----
+    NegativeVarianceWarning
+        If the covariance is two-way clustered, ``fix_psd`` is False and the
+        covariance is not positive semi-definite.
 
     See Also
     --------
@@ -477,6 +494,8 @@ class ClusteredCovariance(HeteroskedasticCovariance):
         Core cluster covariance estimator.
     linearmodels.shared.covariance.group_debias_coefficient
         Scale that debiases a covariance by the number of groups.
+    linearmodels.shared.covariance.clip_negative_eigenvalues
+        Sets the negative eigenvalues of a covariance to zero.
 
     Notes
     -----
@@ -499,6 +518,21 @@ class ClusteredCovariance(HeteroskedasticCovariance):
 
     where :math:`\hat{S}` is a clustered estimator of the covariance of the
     model scores.
+
+    With two-way clustering, the estimator of the scores is the sum of the
+    estimators clustered by each of the two variables minus the estimator
+    clustered by their intersection (Cameron, Gelbach and Miller, 2011). The
+    covariance is then not guaranteed to be positive semi-definite, and in small
+    samples a variance can be negative. ``fix_psd=True`` replaces the covariance
+    :math:`V = U \Lambda U'` with :math:`U \Lambda_+ U'`, where
+    :math:`\Lambda_+` sets the negative eigenvalues to zero. The covariance is
+    not changed if it has no negative eigenvalues.
+
+    References
+    ----------
+    .. [*] Cameron, A. C., Gelbach, J. B. and Miller, D. L. (2011). "Robust
+       Inference With Multiway Clustering". Journal of Business & Economic
+       Statistics, 29(2), 238-249.
     """
 
     def __init__(
@@ -513,7 +547,11 @@ class ClusteredCovariance(HeteroskedasticCovariance):
         constraints: LinearConstraint | None = None,
         clusters: linearmodels.typing.data.IntArray | None = None,
         group_debias: bool = False,
+        fix_psd: bool = False,
     ) -> None:
+        if not isinstance(fix_psd, (bool, bool_)):
+            raise TypeError(f"fix_psd must be a bool, not {type(fix_psd).__name__}.")
+        self._fix_psd = bool(fix_psd)
         super().__init__(
             x,
             eps,
@@ -586,11 +624,22 @@ class ClusteredCovariance(HeteroskedasticCovariance):
             return xeex0 + xeex1 - xeex01
 
     @property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """Covariance of the parameter estimates."""
+        cov = super().cov
+        if self._clusters.shape[1] == 2:
+            # Reported to the caller of fit, which reads cov in the method that
+            # finalizes the results
+            cov = _two_way_psd(cov, self._fix_psd, stacklevel=4)
+        return cov
+
+    @property
     def cov_config(self) -> AttrDict:
         """Configuration of the covariance estimator."""
         out = AttrDict([(k, v) for k, v in self._cov_config.items()])
         out["clusters"] = self._clusters
         out["group_debias"] = self._group_debias
+        out["fix_psd"] = self._fix_psd
         return out
 
 
