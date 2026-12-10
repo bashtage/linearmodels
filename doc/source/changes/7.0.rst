@@ -11,6 +11,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: New features
 
+- ``IVResults.anderson_rubin_wald`` tests hypothesized coefficients on the endogenous
+  regressors using weak-instrument-robust Anderson-Rubin inference and the covariance
+  estimator used to fit the model (:issue:`372`, :issue:`900`).
 - ``AbsorbingLS.from_formula`` creates a model from a formula for the dependent
   variable and the regressors that are not absorbed. The effects and interactions are
   passed to ``absorb`` and ``interactions``, not written in the formula, so that they
@@ -97,6 +100,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   contained excluded categories. With ``drop="last"`` and the default
   ``precondition=True``, it could also divide a column by zero, which gave ``inf``
   values. The models do not use ``drop_all`` (:issue:`904`, :issue:`905`).
+- A string column with missing values (``None`` or ``NaN``) is treated as a categorical
+  column in ``IVData`` and ``PanelData``, so that the observations with a missing value
+  are dropped with a ``MissingValueWarning``. 7.1 raised a ``ValueError`` in the IV models
+  and a ``TypeError`` in the panel models (:issue:`877`).
+
 - ``conf_int`` raises a ``ValueError`` when ``level`` is not strictly between 0
   and 1. 7.1 returned intervals of NaN for a level above 1 (such as 95 for 95%),
   intervals with the lower bound above the upper for a negative level, and
@@ -107,6 +115,8 @@ be added to 7.1. 7.2 also contains the fixes below.
   it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
   and with the quadratic spectral kernel the standard errors could differ
   (:issue:`886`, :issue:`887`).
+- A NaN or infinite ``bandwidth`` now raises a ``ValueError`` in the IV, panel, system
+  and asset-pricing kernel estimators (:issue:`908`, :issue:`909`).
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
@@ -123,6 +133,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
   gave wrong standard errors without a warning, and string labels raised an error
   (:issue:`864`).
+- ``RandomEffects.fit`` returns the pooled estimates, with ``theta`` and the share of the
+  variance due to the effects set to 0, when both estimated variance components are 0,
+  which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
+  by 0 and raised a ``ValueError`` or a ``ZeroDivisionError``, depending on the platform
+  (:issue:`879`).
 
 .. rubric:: Documentation and maintenance
 
