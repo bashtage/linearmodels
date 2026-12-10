@@ -1,8 +1,9 @@
 """
 The two-way clustered covariance is not always positive semi-definite.
 
-In small panels a variance of the two-way clustered covariance can be negative.
-The results then issue a NegativeVarianceWarning that names the parameters, and
+In small panels the two-way clustered covariance can have a negative eigenvalue,
+and a variance can be negative. A NegativeVarianceWarning then says so and names
+fix_psd, and another names the parameters whose variances are negative.
 fix_psd=True sets the negative eigenvalues of the covariance to zero, as in
 Cameron, Gelbach and Miller (2011).
 """
@@ -87,12 +88,12 @@ def test_negative_variance_warns(indefinite):
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         std_errors = res.std_errors
-    # Only the warning that names the parameter, not NumPy's from np.sqrt
-    assert len(record) == 1
-    assert record[0].category is NegativeVarianceWarning
-    message = str(record[0].message)
-    assert "variance of const is negative" in message
-    assert "fix_psd=True" in message
+    # The covariance is not positive semi-definite, and the variance of const is
+    # negative. NumPy does not warn from np.sqrt.
+    assert [w.category for w in record] == [NegativeVarianceWarning] * 2
+    assert "not positive semi-definite" in str(record[0].message)
+    assert "fix_psd=True" in str(record[0].message)
+    assert "variance of const is negative" in str(record[1].message)
     # The covariance is not changed by default
     data = small_panel(4)
     expected = two_way_by_hand(data.y, data[["const", "x"]])
@@ -100,6 +101,50 @@ def test_negative_variance_warns(indefinite):
     assert expected[0, 0] < 0
     assert np.isnan(std_errors["const"])
     assert np.isfinite(std_errors["x"])
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e6])
+def test_not_psd_warns(scale):
+    # Every variance is positive, and the warning does not depend on the units
+    data = small_panel(3)
+    data["x"] *= scale
+    res = PooledOLS(data.y, data[["const", "x"]]).fit(**TWO_WAY)
+    with pytest.warns(NegativeVarianceWarning, match="not positive semi") as record:
+        cov = np.asarray(res.cov)
+    assert len(record) == 1
+    # Reported to the caller of cov
+    assert record[0].filename == __file__
+    assert np.all(np.diag(cov) > 0)
+    assert np.linalg.eigvalsh(cov)[0] < 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert np.all(np.isfinite(res.std_errors))
+
+
+@pytest.mark.parametrize("seed", [2, 4])
+@pytest.mark.parametrize("scale", [1.0, 1e6])
+def test_singular_psd_does_not_warn(seed, scale):
+    # Each observation is its own cluster in the second variable, so the
+    # covariance is the one-way covariance clustered by entity. With 2 entities
+    # and 3 regressors it is singular, and rounding gives it a negative
+    # eigenvalue near zero
+    rng = np.random.default_rng(seed)
+    index = pd.MultiIndex.from_product([range(2), range(10)], names=["entity", "time"])
+    data = pd.DataFrame(
+        rng.standard_normal((20, 3)), index=index, columns=["x1", "x2", "y"]
+    )
+    data["x1"] *= scale
+    data["const"] = 1.0
+    clusters = pd.DataFrame(
+        {"entity": index.codes[0], "obs": np.arange(20)}, index=index
+    )
+    mod = PooledOLS(data.y, data[["const", "x1", "x2"]])
+    res = mod.fit(cov_type="clustered", clusters=clusters)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cov = np.asarray(res.cov)
+    one_way = mod.fit(cov_type="clustered", cluster_entity=True)
+    assert_allclose(cov, one_way.cov, rtol=1e-8)
 
 
 def test_negative_variances_warn():
@@ -110,18 +155,21 @@ def test_negative_variances_warn():
     )
     data["const"] = 1.0
     res = PooledOLS(data.y, data[["const", "x1", "x2"]]).fit(**TWO_WAY)
-    with pytest.warns(
-        NegativeVarianceWarning, match="variances of x1, x2 are negative"
-    ):
+    with pytest.warns(NegativeVarianceWarning) as record:
         std_errors = res.std_errors
+    assert len(record) == 2
+    assert "not positive semi-definite" in str(record[0].message)
+    assert "variances of x1, x2 are negative" in str(record[1].message)
     assert np.isfinite(std_errors["const"])
     assert std_errors[["x1", "x2"]].isna().all()
 
 
 def test_negative_variance_warning_is_runtime_warning(indefinite):
     res = indefinite.fit(**TWO_WAY)
-    with pytest.warns(RuntimeWarning, match="variance of const is negative"):
+    with pytest.warns(RuntimeWarning) as record:
         assert res.cov.shape == (2, 2)
+    assert {w.category for w in record} == {NegativeVarianceWarning}
+    assert issubclass(NegativeVarianceWarning, RuntimeWarning)
 
 
 def test_fix_psd(indefinite):

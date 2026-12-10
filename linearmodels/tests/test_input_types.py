@@ -47,7 +47,7 @@ from linearmodels.panel import (
 )
 from linearmodels.panel.data import PanelData
 from linearmodels.panel.utility import dummy_matrix
-from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 from linearmodels.system import IV3SLS, SUR, IVSystemGMM
 
 try:
@@ -862,9 +862,15 @@ def test_interaction_rejects_complex_values(absorbing):
 @pytest.mark.parametrize("kind", ["list2d", "tuple", "ndarray", "dataframe"])
 def test_absorbing_two_way_clusters_containers(absorbing, kind):
     mod = build_absorbing(absorbing)
-    expected = mod.fit(cov_type="clustered", clusters=absorbing["clusters2"].to_numpy())
+    # The two-way clustered covariance is not positive semi-definite
+    not_psd = "not positive semi-definite"
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        expected = mod.fit(
+            cov_type="clustered", clusters=absorbing["clusters2"].to_numpy()
+        )
     clusters = make(absorbing["clusters2"], kind)
-    res = mod.fit(cov_type="clustered", clusters=clusters)
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        res = mod.fit(cov_type="clustered", clusters=clusters)
     assert_allclose(res.cov, expected.cov, rtol=1e-10)
 
 

@@ -278,8 +278,8 @@ def assert_same_index(index, expected):
 
 
 def compare_results(res, expected):
-    # The covariance of two-way clusters is not positive in some of the small samples,
-    # so it warns that a variance is negative, and the standard errors are not used
+    # The covariance of two-way clusters is not positive semi-definite in some of the
+    # small samples, so it warns, and the standard errors are not used
     assert res.nobs == expected.nobs
     assert_allclose(res.params, expected.params, rtol=1e-10)
     with warnings.catch_warnings():

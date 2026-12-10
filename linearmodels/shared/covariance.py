@@ -2,22 +2,28 @@
 Core covariance estimators that the models share.
 """
 
+import warnings
+
 from numpy import (
     add,
     any as npany,
     arange,
     argsort,
     cumsum,
+    diag,
+    finfo,
     float64,
     lexsort,
     maximum,
     r_,
+    sqrt,
     unique,
     where,
 )
-from numpy.linalg import eigh
+from numpy.linalg import eigh, eigvalsh
 from pandas import isnull
 
+from linearmodels.shared.exceptions import NegativeVarianceWarning
 import linearmodels.typing.data
 
 
@@ -115,6 +121,61 @@ def clip_negative_eigenvalues(
         return cov
     out = (eigenvectors * maximum(eigenvalues, 0.0)) @ eigenvectors.T
     return (out + out.T) / 2
+
+
+def _is_psd(cov: linearmodels.typing.data.Float64Array) -> bool:
+    """
+    Test whether a symmetric covariance is positive semi-definite.
+
+    The eigenvalues are those of the correlation matrix, so the test does not depend
+    on the units of the parameters. An eigenvalue above -sqrt(eps) is a rounding
+    error of a singular covariance.
+    """
+    variances = diag(cov)
+    if npany(variances < 0):
+        return False
+    # The row and column of a parameter with a zero variance are not scaled
+    scale = 1 / sqrt(where(variances > 0, variances, 1.0))
+    corr = scale[:, None] * cov * scale[None, :]
+    # initial handles a model without parameters, whose covariance is empty
+    return bool(eigvalsh(corr).min(initial=0.0) >= -sqrt(finfo(float64).eps))
+
+
+def _two_way_psd(
+    cov: linearmodels.typing.data.Float64Array, fix_psd: bool, stacklevel: int
+) -> linearmodels.typing.data.Float64Array:
+    """
+    Make, or check, a two-way clustered covariance positive semi-definite.
+
+    Parameters
+    ----------
+    cov : ndarray
+        Two-way clustered covariance of the parameters.
+    fix_psd : bool
+        Flag indicating whether to set the negative eigenvalues of ``cov`` to zero.
+        If False, a ``NegativeVarianceWarning`` is issued if ``cov`` is not
+        positive semi-definite.
+    stacklevel : int
+        Stack level of the warning, counted from the caller of this function.
+
+    Returns
+    -------
+    ndarray
+        The covariance, with its negative eigenvalues set to zero if ``fix_psd``.
+    """
+    if fix_psd:
+        return clip_negative_eigenvalues(cov)
+    if not _is_psd(cov):
+        warnings.warn(
+            "The two-way clustered covariance of the parameters is not positive "
+            "semi-definite, so the estimated variance of a parameter, or of a "
+            "linear combination of the parameters, can be negative. Fit with "
+            "fix_psd=True to set its negative eigenvalues to zero (Cameron, "
+            "Gelbach and Miller, 2011).",
+            NegativeVarianceWarning,
+            stacklevel=stacklevel + 1,
+        )
+    return cov
 
 
 def cov_cluster(

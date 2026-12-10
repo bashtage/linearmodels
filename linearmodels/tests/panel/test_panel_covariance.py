@@ -110,6 +110,11 @@ def test_homoskedastic_smoke(panel_data) -> None:
     assert cov.shape == (panel_data.k, panel_data.k)
 
 
+# The data are random, and the two-way clustered covariance is not always positive
+# semi-definite
+@pytest.mark.filterwarnings(
+    "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
+)
 @pytest.mark.smoke
 def test_clustered_covariance_smoke(panel_data) -> None:
     cov = ClusteredCovariance(

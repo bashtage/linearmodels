@@ -26,7 +26,7 @@ from scipy import stats
 from linearmodels.datasets import card
 from linearmodels.iv import IV2SLS, IVJIVE, compare
 from linearmodels.iv.results import IVResults
-from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 from linearmodels.shared.hypotheses import InvalidTestStatistic
 
 CWD = os.path.split(os.path.abspath(__file__))[0]
@@ -587,8 +587,10 @@ def test_two_way_clusters_are_not_supported():
     y, exog, endog, z = simulate(9)
     nobs = y.shape[0]
     two_way = np.column_stack([np.arange(nobs) // 10, np.arange(nobs) % 7])
-    # The other models do support two-way clustering
-    IV2SLS(y, exog, endog, z).fit(cov_type="clustered", clusters=two_way)
+    # The other models do support two-way clustering. This covariance is not
+    # positive semi-definite
+    with pytest.warns(NegativeVarianceWarning, match="not positive semi-definite"):
+        IV2SLS(y, exog, endog, z).fit(cov_type="clustered", clusters=two_way)
     with pytest.raises(ValueError, match="one-way clustering"):
         IVJIVE(y, exog, endog, z).fit(cov_type="clustered", clusters=two_way)
     # A column is one-way clustering

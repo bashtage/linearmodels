@@ -5,7 +5,7 @@ import pytest
 from scipy import stats
 
 from linearmodels.iv import IV2SLS, IVGMM, IVJIVE, IVLIML
-from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 
 
@@ -39,15 +39,18 @@ def two_way_clustered_fixture(data_seed, cluster_seed):
     y, exog, endog, instr, _ = generate_data(nobs=30, seed=data_seed)
     rng = np.random.default_rng(cluster_seed)
     clusters = np.c_[rng.integers(0, 4, len(y)), rng.integers(0, 5, len(y))]
-    result = IV2SLS(y, exog, endog, instr).fit(
-        cov_type="clustered", clusters=clusters, method="pinv"
-    )
+    # Both two-way clustered covariances are not positive semi-definite
+    with pytest.warns(NegativeVarianceWarning, match="not positive semi-definite"):
+        result = IV2SLS(y, exog, endog, instr).fit(
+            cov_type="clustered", clusters=clusters, method="pinv"
+        )
 
     y0 = y - endog.to_numpy().squeeze()
     regressors = pd.concat([exog, instr], axis=1)
-    auxiliary = IV2SLS(y0, regressors, None, None).fit(
-        cov_type="clustered", clusters=clusters, method="pinv"
-    )
+    with pytest.warns(NegativeVarianceWarning, match="not positive semi-definite"):
+        auxiliary = IV2SLS(y0, regressors, None, None).fit(
+            cov_type="clustered", clusters=clusters, method="pinv"
+        )
     covariance = auxiliary.cov.to_numpy()[-2:, -2:]
     return result, covariance
 

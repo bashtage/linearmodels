@@ -391,6 +391,11 @@ def test_panel_entity_fwl(data):
     assert_results_equal(res, res2, test_df=False)
 
 
+# The two-way clustered covariance of the dummy-variable regression, with many
+# parameters and few clusters, is not positive semi-definite
+@pytest.mark.filterwarnings(
+    "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
+)
 def test_panel_time_lsdv(large_data):
     with warns_if_missing(large_data.y, large_data.x):
         mod = PanelOLS(large_data.y, large_data.x, time_effects=True)
@@ -495,6 +500,11 @@ def test_panel_time_fwl(data):
     assert_results_equal(res, res2, test_df=False)
 
 
+# The two-way clustered covariance of the dummy-variable regression, with many
+# parameters and few clusters, is not positive semi-definite
+@pytest.mark.filterwarnings(
+    "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
+)
 def test_panel_both_lsdv(data):
     with warns_if_missing(data.y, data.x):
         mod = PanelOLS(data.y, data.x, entity_effects=True, time_effects=True)
@@ -689,6 +699,11 @@ def test_panel_entity_lsdv_weighted(data):
     assert_results_equal(res, res2, test_fit=False)
 
 
+# The two-way clustered covariance of the dummy-variable regression, with many
+# parameters and few clusters, is not positive semi-definite
+@pytest.mark.filterwarnings(
+    "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
+)
 def test_panel_time_lsdv_weighted(large_data):
     with warns_if_missing(large_data.y, large_data.x):
         mod = PanelOLS(
@@ -773,6 +788,11 @@ def test_panel_time_lsdv_weighted(large_data):
     assert_results_equal(res, res2, test_fit=False)
 
 
+# The two-way clustered covariance of the dummy-variable regression, with many
+# parameters and few clusters, is not positive semi-definite
+@pytest.mark.filterwarnings(
+    "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
+)
 def test_panel_both_lsdv_weighted(data):
     with warns_if_missing(data.y, data.x):
         mod = PanelOLS(
@@ -908,6 +928,11 @@ def test_panel_entity_time_other_equivalence(data):
     assert "Model includes 2 other effects" in res2.summary.as_text()
 
 
+# The two-way clustered covariance of the dummy-variable regression, with many
+# parameters and few clusters, is not positive semi-definite
+@pytest.mark.filterwarnings(
+    "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
+)
 def test_panel_other_lsdv(data):
     with warns_if_missing(data.y, data.x):
         mod = PanelOLS(data.y, data.x, other_effects=data.c)

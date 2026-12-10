@@ -109,7 +109,7 @@ def is_nested(data, effect, clusters):
     return all(by_effect[c].nunique().max() == 1 for c in clusters)
 
 
-# A variance of the two-way clustered covariance is negative in some of the samples
+# The two-way clustered covariance is not positive semi-definite in some samples
 @pytest.mark.filterwarnings(
     "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
 )
@@ -126,7 +126,7 @@ def test_clustered_covariance_against_hand_computation(data, effect, pair):
         assert_allclose(res.cov.to_numpy(), expected, rtol=1e-8)
 
 
-# A variance of the two-way clustered covariance is negative in some of the samples
+# The two-way clustered covariance is not positive semi-definite in some samples
 @pytest.mark.filterwarnings(
     "ignore::linearmodels.shared.exceptions.NegativeVarianceWarning"
 )

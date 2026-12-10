@@ -72,15 +72,20 @@ class IndexWarning(Warning):
 
 class NegativeVarianceWarning(RuntimeWarning):
     """
-    Warning that the estimated variance of a parameter is negative.
+    Warning that an estimated variance is, or can be, negative.
 
-    The results of the panel models, of ``IV2SLS``, ``IVLIML`` and ``OLS`` and of
-    ``AbsorbingLS`` issue it when the estimated covariance of the parameters has
-    a negative variance on its diagonal. The standard errors, t-statistics and
-    p-values of those parameters are NaN. The two-way clustered covariance is
-    not guaranteed to be positive semi-definite, and in small samples it can
-    have a negative variance. Fitting with ``fix_psd=True`` sets its negative
-    eigenvalues to zero.
+    It is issued in two cases:
+
+    * A two-way clustered covariance of the parameters is not positive
+      semi-definite, so the variance of a parameter, or of a linear combination
+      of the parameters, can be negative. The panel models, ``IV2SLS``,
+      ``IVLIML``, ``OLS``, ``AbsorbingLS``, ``SUR`` and ``IV3SLS`` issue it when
+      the covariance is estimated. Fitting with ``fix_psd=True`` sets the
+      negative eigenvalues of the covariance to zero, and then it is not issued.
+    * The estimated variance of a parameter, on the diagonal of the covariance,
+      is negative. The results issue it when the standard errors are computed,
+      and the standard errors, t-statistics and p-values of those parameters
+      are NaN.
 
     It is a ``RuntimeWarning``, the class of the warning that NumPy issues when it
     takes the square root of a negative number.
@@ -175,11 +180,6 @@ def negative_variance_warning(
             f"The estimated variances of {', '.join(found)} are negative, so their "
             "standard errors, t-statistics and p-values are NaN."
         )
-    msg += (
-        " If the covariance is two-way clustered, which is not guaranteed to be "
-        "positive semi-definite, fit with fix_psd=True to set its negative "
-        "eigenvalues to zero (Cameron, Gelbach and Miller, 2011)."
-    )
     warnings.warn(msg, NegativeVarianceWarning, stacklevel=stacklevel + 1)
 
 

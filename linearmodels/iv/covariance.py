@@ -36,7 +36,7 @@ from linearmodels.iv._utility import (
     resolve_method,
 )
 from linearmodels.shared.covariance import (
-    clip_negative_eigenvalues,
+    _two_way_psd,
     cluster_union,
     cov_cluster,
     cov_kernel,
@@ -1052,6 +1052,12 @@ class ClusteredCovariance(HomoskedasticCovariance):
     TypeError
         If ``fix_psd`` is not a bool.
 
+    Warns
+    -----
+    NegativeVarianceWarning
+        If the covariance is two-way clustered, ``fix_psd`` is False and the
+        covariance is not positive semi-definite.
+
     Notes
     -----
     Covariance is estimated using
@@ -1189,8 +1195,9 @@ class ClusteredCovariance(HomoskedasticCovariance):
     def cov(self) -> linearmodels.typing.data.Float64Array:
         """Return the covariance of the estimated parameters."""
         cov = super().cov
-        if self._fix_psd and self._clusters.ndim == 2:
-            cov = clip_negative_eigenvalues(cov)
+        if self._clusters.ndim == 2:
+            # Reported to the caller of fit, which reads cov in _post_estimation
+            cov = _two_way_psd(cov, self._fix_psd, stacklevel=4)
         return cov
 
     @property

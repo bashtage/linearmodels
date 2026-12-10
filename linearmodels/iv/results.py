@@ -10,6 +10,7 @@ from collections.abc import Sequence
 import datetime as dt
 from functools import cached_property
 from typing import Any, Literal, Union
+import warnings
 
 from numpy import (
     array,
@@ -21,6 +22,7 @@ from numpy import (
     isfinite,
     isnan,
     log,
+    nan,
     ndarray,
     ones,
     outer,
@@ -39,7 +41,10 @@ from linearmodels.iv._utility import annihilate, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
-from linearmodels.shared.exceptions import negative_variance_warning
+from linearmodels.shared.exceptions import (
+    NegativeVarianceWarning,
+    negative_variance_warning,
+)
 from linearmodels.shared.hypotheses import (
     InvalidTestStatistic,
     WaldTestStatistic,
@@ -1172,8 +1177,12 @@ class FirstStageResults(_SummaryStr):
             params = full.params.to_numpy()[-nz:]
             params = params[:, None]
             c = asarray(full.cov)[-nz:, -nz:]
-            stat = params.T @ inv(c) @ params
-            stat = float(stat.squeeze())
+            try:
+                stat = float((params.T @ inv(c) @ params).squeeze())
+            except LinAlgError:
+                # A two-way clustered covariance whose negative eigenvalues were
+                # set to zero (fix_psd=True) can be singular
+                stat = nan
             if full.cov_type in ("homoskedastic", "unadjusted"):
                 df_denom = full.df_resid
                 stat /= params.shape[0]
@@ -1485,11 +1494,15 @@ class IVResults(_CommonIVResults):
             columns=self.model.exog.cols + self.model.instruments.cols,
         )
         mod = _OLS(y0, exog_instr, weights=self.model.weights)
-        res = mod.fit(
-            cov_type=self.cov_type,
-            method=self._numerical_method,
-            **self.cov_config,
-        )
+        with warnings.catch_warnings():
+            # A two-way clustered covariance that is not positive semi-definite
+            # makes the test invalid below, which says so
+            warnings.simplefilter("ignore", NegativeVarianceWarning)
+            res = mod.fit(
+                cov_type=self.cov_type,
+                method=self._numerical_method,
+                **self.cov_config,
+            )
         ninstr = self.model.instruments.shape[1]
         params = asarray(res.params.to_numpy()[-ninstr:], dtype=float)
         cov = res.cov.to_numpy()[-ninstr:, -ninstr:]
