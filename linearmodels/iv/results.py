@@ -41,6 +41,7 @@ from linearmodels.iv._utility import annihilate, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
+from linearmodels.shared.covariance import _is_singular
 from linearmodels.shared.exceptions import NegativeVarianceWarning
 from linearmodels.shared.hypotheses import (
     InvalidTestStatistic,
@@ -1172,12 +1173,12 @@ class FirstStageResults(_SummaryStr):
             params = full.params.to_numpy()[-nz:]
             params = params[:, None]
             c = asarray(full.cov)[-nz:, -nz:]
-            try:
-                stat = float((params.T @ inv(c) @ params).squeeze())
-            except LinAlgError:
+            if _is_singular(c):
                 # A two-way clustered covariance whose negative eigenvalues were
                 # set to zero (fix_psd=True) can be singular
                 stat = nan
+            else:
+                stat = float((params.T @ inv(c) @ params).squeeze())
             if full.cov_type in ("homoskedastic", "unadjusted"):
                 df_denom = full.df_resid
                 stat /= params.shape[0]

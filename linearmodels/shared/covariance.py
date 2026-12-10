@@ -122,22 +122,48 @@ def clip_negative_eigenvalues(
     return (out + out.T) / 2
 
 
+def _unit_diagonal(
+    cov: linearmodels.typing.data.Float64Array,
+) -> linearmodels.typing.data.Float64Array:
+    """
+    Scale a symmetric covariance so that its eigenvalues do not depend on units.
+
+    The rows and columns are divided by the square roots of the absolute variances,
+    so the diagonal of the result is 1, -1 or 0. It is the correlation matrix if all
+    variances are positive.
+    """
+    variances = abs(diag(cov))
+    # The row and column of a parameter with a zero variance are not scaled
+    scale = 1 / sqrt(where(variances > 0, variances, 1.0))
+    return scale[:, None] * cov * scale[None, :]
+
+
 def _is_psd(cov: linearmodels.typing.data.Float64Array) -> bool:
     """
     Test whether a symmetric covariance is positive semi-definite.
 
-    The eigenvalues are those of the correlation matrix, so the test does not depend
-    on the units of the parameters. An eigenvalue above -sqrt(eps) is a rounding
-    error of a singular covariance.
+    The eigenvalues are those of the covariance scaled by ``_unit_diagonal``, so the
+    test does not depend on the units of the parameters. A negative variance is -1
+    on the diagonal of the scaled covariance, so its smallest eigenvalue is at most
+    -1. An eigenvalue above -sqrt(eps) is a rounding error of a singular covariance.
     """
-    variances = diag(cov)
-    if npany(variances < 0):
-        return False
-    # The row and column of a parameter with a zero variance are not scaled
-    scale = 1 / sqrt(where(variances > 0, variances, 1.0))
-    corr = scale[:, None] * cov * scale[None, :]
     # initial handles a model without parameters, whose covariance is empty
-    return bool(eigvalsh(corr).min(initial=0.0) >= -sqrt(finfo(float64).eps))
+    eigenvalues = eigvalsh(_unit_diagonal(cov))
+    return bool(eigenvalues.min(initial=0.0) >= -sqrt(finfo(float64).eps))
+
+
+def _is_singular(cov: linearmodels.typing.data.Float64Array) -> bool:
+    """
+    Test whether a symmetric covariance is singular.
+
+    The eigenvalues are those of the covariance scaled by ``_unit_diagonal``, so the
+    test does not depend on the units of the parameters. An eigenvalue within
+    sqrt(eps) of zero is a rounding error of a zero eigenvalue, which is what a
+    covariance whose negative eigenvalues were set to zero has. Whether ``inv``
+    raises for such a covariance depends on the LAPACK library.
+    """
+    eigenvalues = eigvalsh(_unit_diagonal(cov))
+    return bool(abs(eigenvalues).min() < sqrt(finfo(float64).eps))
 
 
 class _PSDCheck(NamedTuple):

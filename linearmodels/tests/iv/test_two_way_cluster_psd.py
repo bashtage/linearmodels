@@ -129,9 +129,8 @@ def test_not_psd_warns():
         assert np.all(np.isfinite(res.std_errors))
 
 
-def test_first_stage_fix_psd():
-    # The covariance of the instruments in the first stage is singular after its
-    # negative eigenvalues are set to zero
+def first_stage_data():
+    """Data whose two-way clustered first-stage covariance is not PSD."""
     rng = np.random.default_rng(168)
     nobs = 80
     z = rng.standard_normal((nobs, 2))
@@ -139,10 +138,17 @@ def test_first_stage_fix_psd():
     endog = pd.Series(z @ [0.3, 0.15] + v, name="e")
     exog = pd.DataFrame({"const": 1.0, "w": rng.standard_normal(nobs)})
     dep = exog.w * 0.5 + 0.5 * endog + 0.5 * v + rng.standard_normal(nobs)
-    instr = pd.DataFrame(z, columns=["z1", "z2"])
     clusters = pd.DataFrame(
         {"a": rng.integers(0, 5, nobs), "b": rng.integers(0, 5, nobs)}
     )
+    return dep, exog, endog, z, clusters
+
+
+def test_first_stage_fix_psd():
+    # The covariance of the instruments in the first stage is singular after its
+    # negative eigenvalues are set to zero
+    dep, exog, endog, z, clusters = first_stage_data()
+    instr = pd.DataFrame(z, columns=["z1", "z2"])
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         res = IV2SLS(dep, exog, endog, instr).fit(
@@ -157,10 +163,34 @@ def test_first_stage_fix_psd():
     assert record
     assert all(w.category is NegativeVarianceWarning for w in record)
     assert all(CLIPPED in str(w.message) for w in record)
-    assert np.linalg.matrix_rank(cov) == 1
+    singular_values = np.linalg.svd(cov, compute_uv=False)
+    assert singular_values[1] < 1e-10 * singular_values[0]
     assert np.isnan(diagnostics.loc["e", "f.stat"])
     assert np.isnan(diagnostics.loc["e", "f.pval"])
     assert "First Stage Estimation Results" in summary
+
+
+@pytest.mark.parametrize("two_way", [False, True])
+def test_first_stage_f_stat_does_not_depend_on_units(two_way):
+    # The covariance of the instrument coefficients is not singular. It is positive
+    # definite with robust standard errors, and negative definite with two-way
+    # clustered ones whose negative eigenvalues are kept. Measuring z2 in units 1e5
+    # times smaller makes some of its eigenvalues about 1e10 times smaller
+    dep, exog, endog, z, clusters = first_stage_data()
+    config = {"cov_type": "robust"}
+    if two_way:
+        config = {"cov_type": "clustered", "clusters": clusters}
+    stats = []
+    for scale in (1.0, 1e5):
+        instr = pd.DataFrame(z * [1.0, scale], columns=["z1", "z2"])
+        with warnings.catch_warnings(record=True) as record:
+            warnings.simplefilter("always")
+            res = IV2SLS(dep, exog, endog, instr).fit(method="qr", **config)
+            stats.append(res.first_stage.diagnostics.loc["e", "f.stat"])
+        assert bool(record) == two_way
+        assert all(w.category is NegativeVarianceWarning for w in record)
+    assert np.isfinite(stats[0])
+    assert_allclose(stats[1], stats[0], rtol=1e-6)
 
 
 @pytest.mark.parametrize("method", ["pinv", "qr"])
