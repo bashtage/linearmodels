@@ -109,8 +109,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
   and with the quadratic spectral kernel the standard errors could differ
   (:issue:`886`, :issue:`887`).
-- A NaN or infinite ``bandwidth`` now raises a ``ValueError`` in the IV, panel, system
-  and asset-pricing kernel estimators (:issue:`908`, :issue:`909`).
+- A NaN or infinite ``bandwidth`` now raises a ``ValueError`` in the kernel covariance
+  estimators and kernel weight matrices of the IV, panel, system and asset pricing
+  models, as a negative one does. With the Bartlett and Parzen kernels 7.1 raised an
+  error later, mostly one that did not name the option, such as an ``OverflowError``,
+  and with the quadratic spectral kernel it mostly returned NaN standard errors
+  (:issue:`908`, :issue:`909`).
 - The IV estimators do not store weighted copies of the data when all of the weights
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,

@@ -855,7 +855,7 @@ class KernelCovariance(HomoskedasticCovariance):
         If the number of rows of x, y and z differ, if x and params have
         incompatible dimensions or if ``debiased`` is True and there are no more
         observations than the columns of x plus ``extra_df``, or if ``bandwidth``
-        is negative.
+        is negative or not finite.
     UnknownOptionError
         If ``kernel`` is not one of the supported kernels. It is both a
         ``KeyError`` and a ``ValueError``.
