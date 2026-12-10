@@ -697,6 +697,13 @@ def test_invalid_kernel_options(kernel_options):
         mod.fit(cov_type="kernel", **ko)
 
 
+@pytest.mark.parametrize("bandwidth", [np.nan, np.inf])
+def test_kernel_nonfinite_bandwidth(bandwidth):
+    mod = SUR(generate_data(k=2))
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        mod.fit(cov_type="kernel", bandwidth=bandwidth)
+
+
 def test_fitted(data):
     mod = SUR(data)
     res = mod.fit()
@@ -1192,3 +1199,10 @@ def test_gls_covariance_in_different_units():
     fit = mod.fit(method="gls", full_cov=False)
     assert_allclose(fit.params.iloc[0], fit.params.iloc[1] / 1e8)
     assert_allclose(inv_matrix_sqrt(sigma), np.diag([1.0, 1e-8]), atol=0)
+
+
+def test_empty_equations():
+    with pytest.raises(
+        ValueError, match="equations must contain at least one equation"
+    ):
+        SUR({})

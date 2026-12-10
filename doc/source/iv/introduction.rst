@@ -388,6 +388,13 @@ definitions are in :ref:`iv-mathematical-notation`.
 The tests differ in what they assume about the errors, and in whether they use
 the covariance estimator that was used to fit the model.
 
+Tests of hypothesized coefficients on the endogenous regressors:
+
+* :meth:`~linearmodels.iv.results.IVResults.anderson_rubin_wald` is the
+  weak-instrument-robust Anderson-Rubin Wald test. It uses the covariance estimator
+  that was used to fit the model and is available for IV2SLS, IVLIML and IVJIVE
+  results, not for GMM results.
+
 Tests of whether the endogenous regressors are exogenous:
 
 * :meth:`~linearmodels.iv.results.IVResults.durbin` and

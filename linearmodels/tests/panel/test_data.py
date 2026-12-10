@@ -1078,3 +1078,45 @@ def test_categorical_missing_values_in_a_model():
     assert res.nobs == keep.sum()
     assert list(res.params.index) == ["const", "x", "g.b", "g.c"]
     assert_allclose(res.params, expected, rtol=1e-10)
+
+
+@pytest.mark.parametrize("dtype", ["object", "str", "string"])
+@pytest.mark.parametrize("drop_first", [True, False])
+def test_strings_with_missing_values_match_categoricals(dtype, drop_first):
+    index = MultiIndex.from_product([["a", "b"], [0, 1]])
+    group = Series(["first", None, "second", "first"], dtype=dtype, index=index)
+    values = DataFrame({"group": group})
+    data = PanelData(values, drop_first=drop_first)
+    expected = PanelData(values.astype("category"), drop_first=drop_first)
+    assert_frame_equal(data.dataframe, expected.dataframe)
+    assert_equal(data.isnull.to_numpy(), [False, True, False, False])
+
+
+@pytest.mark.parametrize("dtype", ["object", "str", "string"])
+def test_strings_all_missing_values(dtype):
+    # Without observed strings, keep the column and its missing observations.
+    index = MultiIndex.from_product([["a", "b"], [0, 1]])
+    values = DataFrame({"group": Series([None] * 4, dtype=dtype, index=index)})
+    data = PanelData(values)
+    assert list(data.dataframe.columns) == ["group"]
+    assert data.isnull.all()
+
+
+def test_string_missing_values_in_a_model():
+    rng = np.random.default_rng(877)
+    index = MultiIndex.from_product([range(20), range(10)])
+    nobs = len(index)
+    labels = rng.choice(["a", "b", "c"], nobs).astype(object)
+    labels[rng.choice(nobs, 20, replace=False)] = None
+    x = rng.standard_normal(nobs)
+    y = 1 + x + 0.5 * (labels == "b") + rng.standard_normal(nobs)
+    frame = DataFrame({"y": y, "const": 1.0, "x": x, "g": labels}, index=index)
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        res = PooledOLS(frame.y, frame[["const", "x", "g"]]).fit()
+    as_categorical = frame.assign(g=Categorical(labels))
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        expected = PooledOLS(
+            as_categorical.y, as_categorical[["const", "x", "g"]]
+        ).fit()
+    assert res.nobs == 180
+    assert_allclose(res.params, expected.params, rtol=1e-12)
