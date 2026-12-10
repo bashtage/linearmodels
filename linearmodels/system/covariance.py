@@ -482,12 +482,6 @@ class ClusteredCovariance(HeteroskedasticCovariance):
     TypeError
         If ``fix_psd`` is not a bool.
 
-    Warns
-    -----
-    NegativeVarianceWarning
-        If the covariance is two-way clustered, ``fix_psd`` is False and the
-        covariance is not positive semi-definite.
-
     See Also
     --------
     linearmodels.shared.covariance.cov_cluster
@@ -628,9 +622,8 @@ class ClusteredCovariance(HeteroskedasticCovariance):
         """Covariance of the parameter estimates."""
         cov = super().cov
         if self._clusters.shape[1] == 2:
-            # Reported to the caller of fit, which reads cov in the method that
-            # finalizes the results
-            cov = _two_way_psd(cov, self._fix_psd, stacklevel=4)
+            # The model reports the check when it finalizes the results
+            cov, self._psd_check = _two_way_psd(cov, self._fix_psd)
         return cov
 
     @property

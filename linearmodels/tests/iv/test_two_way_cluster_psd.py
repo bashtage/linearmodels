@@ -3,10 +3,10 @@ The two-way clustered covariance of the IV models is not always positive semi-de
 
 IV2SLS, IVLIML and AbsorbingLS use the two-way clustered covariance of
 linearmodels.iv.covariance, which can have a negative eigenvalue, and a negative
-variance, in small samples. Fitting then issues a NegativeVarianceWarning that
-names fix_psd, and the results issue another that names the parameters whose
-variances are negative. fix_psd=True sets the negative eigenvalues of the
-covariance to zero, as in Cameron, Gelbach and Miller (2011).
+variance, in small samples. Fitting then issues one NegativeVarianceWarning that
+names fix_psd and the parameters whose variances are negative. fix_psd=True sets
+the negative eigenvalues of the covariance to zero, as in Cameron, Gelbach and
+Miller (2011), and the warning then says so.
 """
 
 import warnings
@@ -20,6 +20,8 @@ from linearmodels.iv import IV2SLS, IVLIML, AbsorbingLS
 from linearmodels.shared.exceptions import NegativeVarianceWarning
 
 NOT_PSD = "not positive semi-definite"
+# The warning of fix_psd=True
+CLIPPED = "was not positive semi-definite"
 
 
 def clip(cov):
@@ -83,21 +85,21 @@ def test_negative_variance_warns(ols_data):
         res = IV2SLS(dependent, exog, None, None).fit(
             cov_type="clustered", clusters=clusters, method="qr"
         )
+    # One warning names the parameter and fix_psd
     assert len(record) == 1
-    assert "fix_psd=True" in str(record[0].message)
+    message = str(record[0].message)
+    assert "variance of x is negative" in message
+    assert "fix_psd=True" in message
     # Reported to the caller of fit
     assert record[0].filename == __file__
     expected = two_way_by_hand(dependent, exog, clusters)
     assert expected[1, 1] < 0
     # The covariance is not changed by default
     assert_allclose(res.cov, expected, rtol=1e-10)
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
+    # No other warning, and not NumPy's from np.sqrt
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         std_errors = res.std_errors
-    # Only the warning that names the parameter, not NumPy's from np.sqrt
-    assert len(record) == 1
-    assert record[0].category is NegativeVarianceWarning
-    assert "variance of x is negative" in str(record[0].message)
     assert np.isnan(std_errors["x"])
     assert np.isfinite(std_errors["const"])
 
@@ -117,6 +119,7 @@ def test_not_psd_warns():
         )
     assert len(record) == 1
     assert record[0].filename == __file__
+    assert "linear combination" in str(record[0].message)
     expected = two_way_by_hand(dependent, exog, clusters)
     assert_allclose(res.cov, expected, rtol=1e-10)
     assert np.all(np.diag(expected) > 0)
@@ -140,16 +143,24 @@ def test_first_stage_fix_psd():
     clusters = pd.DataFrame(
         {"a": rng.integers(0, 5, nobs), "b": rng.integers(0, 5, nobs)}
     )
-    res = IV2SLS(dep, exog, endog, instr).fit(
-        cov_type="clustered", clusters=clusters, method="qr", fix_psd=True
-    )
-    first_stage = res.first_stage
-    cov = np.asarray(first_stage.individual["e"].cov)[-2:, -2:]
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        res = IV2SLS(dep, exog, endog, instr).fit(
+            cov_type="clustered", clusters=clusters, method="qr", fix_psd=True
+        )
+        first_stage = res.first_stage
+        cov = np.asarray(first_stage.individual["e"].cov)[-2:, -2:]
+        diagnostics = first_stage.diagnostics
+        summary = str(first_stage)
+    # The first-stage regressions of fix_psd=True say that they set eigenvalues to
+    # zero
+    assert record
+    assert all(w.category is NegativeVarianceWarning for w in record)
+    assert all(CLIPPED in str(w.message) for w in record)
     assert np.linalg.matrix_rank(cov) == 1
-    diagnostics = first_stage.diagnostics
     assert np.isnan(diagnostics.loc["e", "f.stat"])
     assert np.isnan(diagnostics.loc["e", "f.pval"])
-    assert "First Stage Estimation Results" in str(first_stage)
+    assert "First Stage Estimation Results" in summary
 
 
 @pytest.mark.parametrize("method", ["pinv", "qr"])
@@ -157,11 +168,13 @@ def test_first_stage_fix_psd():
 def test_fix_psd(iv_data, model, method):
     mod = model(iv_data.y, iv_data[["const", "w"]], iv_data.x, iv_data[["z1", "z2"]])
     config = {"cov_type": "clustered", "clusters": iv_data[["a", "b"]]}
-    with pytest.warns(NegativeVarianceWarning, match=NOT_PSD):
-        expected = mod.fit(method=method, **config)
     with pytest.warns(NegativeVarianceWarning, match="variance of w is negative"):
-        assert np.isnan(expected.std_errors["w"])
-    res = mod.fit(method=method, fix_psd=True, **config)
+        expected = mod.fit(method=method, **config)
+    assert np.isnan(expected.std_errors["w"])
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED) as record:
+        res = mod.fit(method=method, fix_psd=True, **config)
+    assert len(record) == 1
+    assert "variance of w was negative" in str(record[0].message)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         std_errors = res.std_errors
@@ -179,13 +192,16 @@ def test_fix_psd(iv_data, model, method):
 def test_fix_psd_absorbing(iv_data):
     mod = AbsorbingLS(iv_data.y, iv_data[["const", "w", "x"]], absorb=iv_data[["g"]])
     config = {"cov_type": "clustered", "clusters": iv_data[["a", "b"]]}
-    with pytest.warns(NegativeVarianceWarning, match=NOT_PSD) as record:
+    with pytest.warns(
+        NegativeVarianceWarning, match="variance of w is negative"
+    ) as record:
         expected = mod.fit(**config)
     # Reported to the caller of fit
     assert record[0].filename == __file__
-    with pytest.warns(NegativeVarianceWarning, match="variance of w is negative"):
-        assert np.isnan(expected.std_errors["w"])
-    res = mod.fit(fix_psd=True, **config)
+    assert np.isnan(expected.std_errors["w"])
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED) as record:
+        res = mod.fit(fix_psd=True, **config)
+    assert record[0].filename == __file__
     assert_allclose(res.cov, clip(expected.cov), rtol=1e-10)
     assert np.all(np.isfinite(res.std_errors))
 
@@ -193,10 +209,15 @@ def test_fix_psd_absorbing(iv_data):
 def test_fix_psd_cov_config_refit(iv_data):
     # The cov_config of the results can be passed to fit again
     mod = IV2SLS(iv_data.y, iv_data[["const", "w"]], iv_data.x, iv_data[["z1", "z2"]])
-    res = mod.fit(
-        cov_type="clustered", clusters=iv_data[["a", "b"]], fix_psd=True, method="qr"
-    )
-    again = mod.fit(cov_type="clustered", method="qr", **res.cov_config)
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED):
+        res = mod.fit(
+            cov_type="clustered",
+            clusters=iv_data[["a", "b"]],
+            fix_psd=True,
+            method="qr",
+        )
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED):
+        again = mod.fit(cov_type="clustered", method="qr", **res.cov_config)
     assert_allclose(again.cov, res.cov, rtol=1e-12)
 
 

@@ -1052,12 +1052,6 @@ class ClusteredCovariance(HomoskedasticCovariance):
     TypeError
         If ``fix_psd`` is not a bool.
 
-    Warns
-    -----
-    NegativeVarianceWarning
-        If the covariance is two-way clustered, ``fix_psd`` is False and the
-        covariance is not positive semi-definite.
-
     Notes
     -----
     Covariance is estimated using
@@ -1196,8 +1190,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
         """Return the covariance of the estimated parameters."""
         cov = super().cov
         if self._clusters.ndim == 2:
-            # Reported to the caller of fit, which reads cov in _post_estimation
-            cov = _two_way_psd(cov, self._fix_psd, stacklevel=4)
+            # The model reports the check when it reads cov in _post_estimation
+            cov, self._psd_check = _two_way_psd(cov, self._fix_psd)
         return cov
 
     @property

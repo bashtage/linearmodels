@@ -77,6 +77,7 @@ from linearmodels.shared.exceptions import (
     check_cov_config,
     lookup_option,
     missing_warning,
+    negative_variance_warning,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 from linearmodels.shared.inputs import as_array_like
@@ -1936,6 +1937,10 @@ class AbsorbingLS:
 
         weps = self.wresids(params)
         cov = cov_estimator.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            columns, getattr(cov_estimator, "_psd_check", None), stacklevel=3
+        )
         debiased = cov_estimator.debiased
 
         residual_ss = (weps.T @ weps)[0, 0]

@@ -40,6 +40,7 @@ from linearmodels.shared.exceptions import (
     check_cov_config,
     lower_option,
     missing_warning,
+    negative_variance_warning,
     unknown_option_error,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
@@ -1076,6 +1077,10 @@ class _SystemModelBase:
             **cov_config,
         )
         cov = cov_est.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            self._param_names, getattr(cov_est, "_psd_check", None), stacklevel=3
+        )
 
         # eps are the weighted residuals. The residuals do not use the weights
         loc = 0
@@ -1451,6 +1456,10 @@ class _SystemModelBase:
             **cov_config,
         )
         cov = cov_est.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            self._param_names, getattr(cov_est, "_psd_check", None), stacklevel=3
+        )
 
         # Repackage results for individual equations
         individual = AttrDict()

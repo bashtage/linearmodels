@@ -2,7 +2,7 @@
 Core covariance estimators that the models share.
 """
 
-import warnings
+from typing import NamedTuple
 
 from numpy import (
     add,
@@ -23,7 +23,6 @@ from numpy import (
 from numpy.linalg import eigh, eigvalsh
 from pandas import isnull
 
-from linearmodels.shared.exceptions import NegativeVarianceWarning
 import linearmodels.typing.data
 
 
@@ -141,9 +140,26 @@ def _is_psd(cov: linearmodels.typing.data.Float64Array) -> bool:
     return bool(eigvalsh(corr).min(initial=0.0) >= -sqrt(finfo(float64).eps))
 
 
+class _PSDCheck(NamedTuple):
+    """
+    A two-way clustered covariance that is not positive semi-definite.
+
+    Attributes
+    ----------
+    fixed : bool
+        Flag indicating whether its negative eigenvalues were set to zero.
+    negative : ndarray
+        Boolean array that is True for the parameters whose variances were
+        negative before any negative eigenvalues were set to zero.
+    """
+
+    fixed: bool
+    negative: linearmodels.typing.data.BoolArray
+
+
 def _two_way_psd(
-    cov: linearmodels.typing.data.Float64Array, fix_psd: bool, stacklevel: int
-) -> linearmodels.typing.data.Float64Array:
+    cov: linearmodels.typing.data.Float64Array, fix_psd: bool
+) -> tuple[linearmodels.typing.data.Float64Array, _PSDCheck | None]:
     """
     Make, or check, a two-way clustered covariance positive semi-definite.
 
@@ -153,29 +169,19 @@ def _two_way_psd(
         Two-way clustered covariance of the parameters.
     fix_psd : bool
         Flag indicating whether to set the negative eigenvalues of ``cov`` to zero.
-        If False, a ``NegativeVarianceWarning`` is issued if ``cov`` is not
-        positive semi-definite.
-    stacklevel : int
-        Stack level of the warning, counted from the caller of this function.
 
     Returns
     -------
-    ndarray
+    cov : ndarray
         The covariance, with its negative eigenvalues set to zero if ``fix_psd``.
+    check : _PSDCheck or None
+        None if ``cov`` is positive semi-definite. The models report the check in a
+        ``NegativeVarianceWarning``.
     """
+    check = None if _is_psd(cov) else _PSDCheck(fix_psd, diag(cov) < 0)
     if fix_psd:
-        return clip_negative_eigenvalues(cov)
-    if not _is_psd(cov):
-        warnings.warn(
-            "The two-way clustered covariance of the parameters is not positive "
-            "semi-definite, so the estimated variance of a parameter, or of a "
-            "linear combination of the parameters, can be negative. Fit with "
-            "fix_psd=True to set its negative eigenvalues to zero (Cameron, "
-            "Gelbach and Miller, 2011).",
-            NegativeVarianceWarning,
-            stacklevel=stacklevel + 1,
-        )
-    return cov
+        cov = clip_negative_eigenvalues(cov)
+    return cov, check
 
 
 def cov_cluster(

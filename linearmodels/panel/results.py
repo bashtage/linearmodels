@@ -101,8 +101,11 @@ class PanelResults(_SummaryStr):
         cov = DataFrame(
             self._deferred_cov(), columns=self._var_names, index=self._var_names
         )
+        # The check of a two-way clustered covariance, set when it is estimated
+        estimator = getattr(self._deferred_cov, "__self__", None)
+        psd_check = getattr(estimator, "_psd_check", None)
         # Reported to the caller of cov, past cached_property
-        negative_variance_warning(np.diag(cov), cov.index, stacklevel=3)
+        negative_variance_warning(cov.index, psd_check, stacklevel=3)
         return cov
 
     @property

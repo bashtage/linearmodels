@@ -304,12 +304,6 @@ class ClusteredCovariance(HomoskedasticCovariance):
         ``debiased`` is True, is not positive. It is also raised if
         `clusters` has more than 2 columns or does not have nobs rows.
 
-    Warns
-    -----
-    NegativeVarianceWarning
-        If the covariance is two-way clustered, ``fix_psd`` is False and the
-        covariance is not positive semi-definite.
-
     Notes
     -----
     The estimator of the covariance is
@@ -423,9 +417,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
         out = (xpxi @ xeex @ xpxi) / nobs
         out = (out + out.T) / 2
         if self._clusters.ndim == 2:
-            # Reported to the caller of the cov of the results, which calls this
-            # cached_property through deferred_cov and is itself a cached_property
-            out = _two_way_psd(out, self._fix_psd, stacklevel=6)
+            # The cov of the results reports the check
+            out, self._psd_check = _two_way_psd(out, self._fix_psd)
         return out
 
 

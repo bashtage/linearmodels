@@ -88,6 +88,7 @@ from linearmodels.shared.exceptions import (
     lookup_option,
     lower_option,
     missing_warning,
+    negative_variance_warning,
     unknown_option_error,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
@@ -818,6 +819,10 @@ class _IVModelBase:
         )
         weps = self.wresids(params)
         cov = cov_estimator.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            columns, getattr(cov_estimator, "_psd_check", None), stacklevel=3
+        )
         debiased = cov_estimator.debiased
 
         residual_ss = squeeze(weps.T @ weps)

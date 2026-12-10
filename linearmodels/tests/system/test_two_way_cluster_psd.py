@@ -1,8 +1,9 @@
 """
 The two-way clustered covariance of SUR and IV3SLS is not always positive semi-definite.
 
-Fitting warns if it is not, and fix_psd=True sets its negative eigenvalues to zero,
-as in Cameron, Gelbach and Miller (2011).
+Fitting warns once if it is not, naming the parameters whose variances are
+negative. fix_psd=True sets its negative eigenvalues to zero, as in Cameron,
+Gelbach and Miller (2011), and the warning then says so.
 """
 
 import warnings
@@ -17,6 +18,8 @@ from linearmodels.shared.exceptions import NegativeVarianceWarning
 from linearmodels.system import IV3SLS, SUR
 
 NOT_PSD = "not positive semi-definite"
+# The warning of fix_psd=True
+CLIPPED = "was not positive semi-definite"
 
 
 def system_data(seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -79,6 +82,7 @@ def test_not_psd_warns():
         res = mod.fit(cov_type="clustered", clusters=clusters, method="ols")
     assert len(record) == 1
     assert "fix_psd=True" in str(record[0].message)
+    assert "linear combination" in str(record[0].message)
     # Reported to the caller of fit
     assert record[0].filename == __file__
     expected = two_way_by_hand(data, clusters)
@@ -94,21 +98,25 @@ def test_not_psd_warns():
 def test_negative_variance_warns():
     data, clusters = system_data(1)
     mod = SUR(sur_equations(data))
-    with pytest.warns(NegativeVarianceWarning, match=NOT_PSD):
+    with pytest.warns(NegativeVarianceWarning, match=NOT_PSD) as record:
         res = mod.fit(cov_type="clustered", clusters=clusters, method="gls")
     negative = res.cov.index[np.diag(res.cov) < 0]
     assert len(negative) > 0
-    with pytest.warns(NegativeVarianceWarning, match="is negative|are negative") as rec:
+    # One warning names the parameters, reported to the caller of fit
+    assert len(record) == 1
+    assert record[0].filename == __file__
+    assert "is negative" in str(record[0].message) or "are negative" in str(
+        record[0].message
+    )
+    assert all(str(name) in str(record[0].message) for name in negative)
+    # No other warning, and not NumPy's from np.sqrt
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         std_errors = res.std_errors
-    assert len(rec) == 1
-    assert rec[0].filename == __file__
-    assert all(str(name) in str(rec[0].message) for name in negative)
+        eq = res.equations[str(negative[0]).split("_")[0]]
+        assert eq.std_errors.isna().any()
     assert std_errors[negative].isna().all()
     assert np.all(np.isfinite(std_errors.drop(negative)))
-    # Each equation reports its own negative variances
-    eq = res.equations[str(negative[0]).split("_")[0]]
-    with pytest.warns(NegativeVarianceWarning, match="negative"):
-        assert eq.std_errors.isna().any()
 
 
 @pytest.mark.parametrize(
@@ -125,9 +133,12 @@ def test_fix_psd(model, equations, seed, method):
     config = {"cov_type": "clustered", "clusters": clusters, "method": method}
     with pytest.warns(NegativeVarianceWarning, match=NOT_PSD):
         expected = mod.fit(**config)
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED) as record:
+        res = mod.fit(fix_psd=True, **config)
+    assert len(record) == 1
+    assert record[0].filename == __file__
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        res = mod.fit(fix_psd=True, **config)
         std_errors = res.std_errors
         pvalues = res.pvalues
     assert_allclose(res.cov, clip_negative_eigenvalues(np.asarray(expected.cov)))
@@ -139,7 +150,8 @@ def test_fix_psd(model, equations, seed, method):
     assert res.cov_config["fix_psd"] is True
     assert expected.cov_config["fix_psd"] is False
     # The cov_config of the results can be passed to fit again
-    again = mod.fit(cov_type="clustered", method=method, **res.cov_config)
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED):
+        again = mod.fit(cov_type="clustered", method=method, **res.cov_config)
     assert_allclose(again.cov, res.cov, rtol=1e-12)
 
 

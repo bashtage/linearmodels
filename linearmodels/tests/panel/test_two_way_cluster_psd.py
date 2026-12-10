@@ -2,10 +2,10 @@
 The two-way clustered covariance is not always positive semi-definite.
 
 In small panels the two-way clustered covariance can have a negative eigenvalue,
-and a variance can be negative. A NegativeVarianceWarning then says so and names
-fix_psd, and another names the parameters whose variances are negative.
-fix_psd=True sets the negative eigenvalues of the covariance to zero, as in
-Cameron, Gelbach and Miller (2011).
+and a variance can be negative. One NegativeVarianceWarning then says so and names
+fix_psd and the parameters whose variances are negative. fix_psd=True sets the
+negative eigenvalues of the covariance to zero, as in Cameron, Gelbach and Miller
+(2011), and the warning then says so.
 """
 
 import warnings
@@ -20,6 +20,8 @@ from linearmodels.shared.covariance import clip_negative_eigenvalues
 from linearmodels.shared.exceptions import NegativeVarianceWarning
 
 TWO_WAY = {"cov_type": "clustered", "cluster_entity": True, "cluster_time": True}
+# The warning of fix_psd=True
+CLIPPED = "was not positive semi-definite"
 
 
 def small_panel(seed: int) -> pd.DataFrame:
@@ -88,12 +90,13 @@ def test_negative_variance_warns(indefinite):
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         std_errors = res.std_errors
-    # The covariance is not positive semi-definite, and the variance of const is
-    # negative. NumPy does not warn from np.sqrt.
-    assert [w.category for w in record] == [NegativeVarianceWarning] * 2
-    assert "not positive semi-definite" in str(record[0].message)
-    assert "fix_psd=True" in str(record[0].message)
-    assert "variance of const is negative" in str(record[1].message)
+    # One warning: the covariance is not positive semi-definite, and the variance
+    # of const is negative. NumPy does not warn from np.sqrt.
+    assert [w.category for w in record] == [NegativeVarianceWarning]
+    message = str(record[0].message)
+    assert "is not positive semi-definite" in message
+    assert "variance of const is negative" in message
+    assert "fix_psd=True" in message
     # The covariance is not changed by default
     data = small_panel(4)
     expected = two_way_by_hand(data.y, data[["const", "x"]])
@@ -114,6 +117,7 @@ def test_not_psd_warns(scale):
     assert len(record) == 1
     # Reported to the caller of cov
     assert record[0].filename == __file__
+    assert "linear combination" in str(record[0].message)
     assert np.all(np.diag(cov) > 0)
     assert np.linalg.eigvalsh(cov)[0] < 0
     with warnings.catch_warnings():
@@ -157,14 +161,19 @@ def test_negative_variances_warn(scale):
     )
     data[["x1", "x2"]] *= scale
     data["const"] = 1.0
-    res = PooledOLS(data.y, data[["const", "x1", "x2"]]).fit(**TWO_WAY)
+    mod = PooledOLS(data.y, data[["const", "x1", "x2"]])
+    res = mod.fit(**TWO_WAY)
     with pytest.warns(NegativeVarianceWarning) as record:
         std_errors = res.std_errors
-    assert len(record) == 2
-    assert "not positive semi-definite" in str(record[0].message)
-    assert "variances of x1, x2 are negative" in str(record[1].message)
+    assert len(record) == 1
+    assert "variances of x1, x2 are negative" in str(record[0].message)
     assert np.isfinite(std_errors["const"])
     assert std_errors[["x1", "x2"]].isna().all()
+    fixed = mod.fit(**TWO_WAY, fix_psd=True)
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED) as record:
+        assert np.all(np.isfinite(fixed.std_errors))
+    assert len(record) == 1
+    assert "variances of x1, x2 were negative" in str(record[0].message)
 
 
 def test_negative_variance_warning_is_runtime_warning(indefinite):
@@ -181,9 +190,13 @@ def test_fix_psd(indefinite):
         warnings.simplefilter("ignore", NegativeVarianceWarning)
         expected_cov = expected.cov
     res = indefinite.fit(**TWO_WAY, fix_psd=True)
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED) as record:
+        cov = res.cov
+    assert len(record) == 1
+    assert record[0].filename == __file__
+    assert "variance of const was negative" in str(record[0].message)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        cov = res.cov
         std_errors = res.std_errors
         pvalues = res.pvalues
     assert_allclose(cov, clip_negative_eigenvalues(np.asarray(expected_cov)))
@@ -191,6 +204,19 @@ def test_fix_psd(indefinite):
     assert np.all(np.isfinite(std_errors))
     assert np.all(np.isfinite(pvalues))
     assert_allclose(res.params, expected.params)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e6])
+def test_fix_psd_warns_without_negative_variance(scale):
+    # Not positive semi-definite, but every variance is positive
+    data = small_panel(3)
+    data["x"] *= scale
+    res = PooledOLS(data.y, data[["const", "x"]]).fit(**TWO_WAY, fix_psd=True)
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED) as record:
+        cov = np.asarray(res.cov)
+    assert len(record) == 1
+    assert "estimated variance" not in str(record[0].message)
+    assert np.linalg.eigvalsh(cov)[0] >= -1e-12 * np.linalg.eigvalsh(cov)[-1]
 
 
 def test_fix_psd_definite_unchanged(definite):
@@ -214,7 +240,11 @@ def test_fix_psd_models(model):
         warnings.simplefilter("ignore", NegativeVarianceWarning)
         expected = np.asarray(mod.fit(**TWO_WAY).cov)
     res = mod.fit(**TWO_WAY, fix_psd=True)
-    assert_allclose(res.cov, clip_negative_eigenvalues(expected))
+    with warnings.catch_warnings():
+        # Whether the eigenvalues were set to zero depends on the model
+        warnings.simplefilter("ignore", NegativeVarianceWarning)
+        cov = res.cov
+    assert_allclose(cov, clip_negative_eigenvalues(expected))
 
 
 def test_fix_psd_clusters(indefinite):
@@ -231,7 +261,9 @@ def test_fix_psd_clusters(indefinite):
         )
     assert_allclose(expected, flags)
     res = indefinite.fit(cov_type="clustered", clusters=clusters, fix_psd=True)
-    assert_allclose(res.cov, clip_negative_eigenvalues(expected))
+    with pytest.warns(NegativeVarianceWarning, match=CLIPPED):
+        cov = res.cov
+    assert_allclose(cov, clip_negative_eigenvalues(expected))
 
 
 def test_fix_psd_not_accepted(indefinite):

@@ -40,12 +40,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   which sets its negative eigenvalues to zero so that it is positive semi-definite
   (Cameron, Gelbach and Miller, 2011). The two-way clustered covariance is not
   guaranteed to be positive semi-definite, and in small samples a variance can be
-  negative. If it is not positive semi-definite, a ``NegativeVarianceWarning`` that
-  suggests ``fix_psd=True`` is issued when it is estimated. If a variance is negative,
-  the results also issue a ``NegativeVarianceWarning`` that names the parameters,
-  instead of the ``RuntimeWarning`` of NumPy's ``sqrt``, and their standard errors are
-  NaN, as in 7.1. ``fix_psd`` is False by default, so results do not change
-  (:issue:`831`, :issue:`863`).
+  negative. If it is not positive semi-definite, one ``NegativeVarianceWarning`` is
+  issued when it is estimated. It suggests ``fix_psd=True`` and names the parameters
+  whose variances are negative, instead of the ``RuntimeWarning`` of NumPy's ``sqrt``,
+  and their standard errors are NaN, as in 7.1. With ``fix_psd=True`` the warning says
+  that the negative eigenvalues were set to zero. ``fix_psd`` is False by default, so
+  results do not change (:issue:`831`, :issue:`863`, :issue:`901`).
 
 .. rubric:: Changes that alter results
 
@@ -168,7 +168,8 @@ be added to 7.1. 7.2 also contains the fixes below.
 - Thanks to inchang-ing (:issue:`849`, :issue:`850`), jackiectl2 (:issue:`858`),
   CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq (:issue:`863`,
   :issue:`864`), AryanRG (:issue:`871`), soodoku (:issue:`878`, :issue:`885`), WeiLiuu
-  (:issue:`884`) and leninworld (:issue:`887`, :issue:`889`, :issue:`890`).
+  (:issue:`884`), leninworld (:issue:`887`, :issue:`889`, :issue:`890`) and
+  CustomBooch (:issue:`901`).
 
 Version 7.1
 -----------

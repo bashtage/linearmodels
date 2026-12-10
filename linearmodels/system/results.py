@@ -17,7 +17,6 @@ from statsmodels.iolib.summary import SimpleTable, fmt_2cols
 
 import linearmodels
 from linearmodels.shared.base import _SummaryStr
-from linearmodels.shared.exceptions import negative_variance_warning
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 from linearmodels.shared.io import _str, format_wide, param_table, pval_format
 from linearmodels.shared.utility import AttrDict
@@ -90,14 +89,12 @@ class _CommonResults(_SummaryStr):
         """Estimated parameters."""
         return Series(self._params.squeeze(), index=self._param_names, name="params")
 
-    @cached_property
+    @property
     def std_errors(self) -> Series:
         """Estimated parameter standard errors."""
-        variances = np.diag(self._cov)
-        # Reported to the caller of std_errors, past cached_property
-        negative_variance_warning(variances, self._param_names, stacklevel=3)
+        # A negative variance has already been reported by fit
         with np.errstate(invalid="ignore"):
-            std_errors = np.sqrt(variances)
+            std_errors = np.sqrt(np.diag(self.cov))
         return Series(std_errors, index=self._param_names, name="stderr")
 
     @property

@@ -4,12 +4,15 @@ Warnings and errors that linearmodels raises.
 
 from collections.abc import Iterable, Mapping, Sequence
 import difflib
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 import warnings
 
 import numpy as np
 
 from linearmodels.typing import BoolArray
+
+if TYPE_CHECKING:
+    from linearmodels.shared.covariance import _PSDCheck
 
 _T = TypeVar("_T")
 
@@ -74,18 +77,19 @@ class NegativeVarianceWarning(RuntimeWarning):
     """
     Warning that an estimated variance is, or can be, negative.
 
-    It is issued in two cases:
+    It is issued when a two-way clustered covariance of the parameters is not
+    positive semi-definite, so the variance of a parameter, or of a linear
+    combination of the parameters, can be negative. The panel models
+    (when the covariance is computed), and ``IV2SLS``, ``IVLIML``, ``OLS``,
+    ``AbsorbingLS``, ``SUR`` and ``IV3SLS`` (in ``fit``) issue it once.
 
-    * A two-way clustered covariance of the parameters is not positive
-      semi-definite, so the variance of a parameter, or of a linear combination
-      of the parameters, can be negative. The panel models, ``IV2SLS``,
-      ``IVLIML``, ``OLS``, ``AbsorbingLS``, ``SUR`` and ``IV3SLS`` issue it when
-      the covariance is estimated. Fitting with ``fix_psd=True`` sets the
-      negative eigenvalues of the covariance to zero, and then it is not issued.
-    * The estimated variance of a parameter, on the diagonal of the covariance,
-      is negative. The results issue it when the standard errors are computed,
-      and the standard errors, t-statistics and p-values of those parameters
-      are NaN.
+    * With ``fix_psd=False``, the default, it names the parameters whose
+      variances are negative, if any. Their standard errors, t-statistics and
+      p-values are NaN. Fitting with ``fix_psd=True`` sets the negative
+      eigenvalues of the covariance to zero.
+    * With ``fix_psd=True``, it says that the negative eigenvalues were set to
+      zero, and names the parameters whose variances were negative, if any.
+      Their standard errors can be zero.
 
     It is a ``RuntimeWarning``, the class of the warning that NumPy issues when it
     takes the square root of a negative number.
@@ -151,34 +155,66 @@ def missing_warning(missing: BoolArray, stacklevel: int = 4) -> None:
 
 
 def negative_variance_warning(
-    variances: Sequence[float] | np.ndarray, names: Sequence[Any], stacklevel: int = 2
+    names: Sequence[Any], psd_check: "_PSDCheck | None", stacklevel: int = 2
 ) -> None:
     """
-    Warn if the estimated variance of a parameter is negative.
+    Warn if a two-way clustered covariance is not positive semi-definite.
+
+    Only a two-way clustered covariance can have a negative variance, since the
+    other covariance estimators are positive semi-definite.
 
     Parameters
     ----------
-    variances : array_like
-        Estimated variances of the parameters, the diagonal of their covariance.
     names : sequence of str
-        Names of the parameters, in the order of ``variances``.
+        Names of the parameters, in the order of the covariance.
+    psd_check : _PSDCheck or None
+        The check of a two-way clustered covariance that is not positive
+        semi-definite, or None if there is nothing to report.
     stacklevel : int, optional
         Stack level of the warning, counted from the caller of this function. The
         default is 2.
     """
-    negative = np.asarray(variances) < 0
-    if not np.any(negative):
+    if psd_check is None:
         return
-    found = [str(name) for name, neg in zip(names, negative, strict=True) if neg]
-    if len(found) == 1:
+    found = [
+        str(name) for name, neg in zip(names, psd_check.negative, strict=True) if neg
+    ]
+    one = len(found) == 1
+    listed = found[0] if one else ", ".join(found)
+    if psd_check.fixed:
         msg = (
-            f"The estimated variance of {found[0]} is negative, so its standard "
-            "error, t-statistic and p-value are NaN."
+            "The two-way clustered covariance of the parameters was not positive "
+            "semi-definite, and its negative eigenvalues were set to zero "
+            "(fix_psd=True)."
         )
+        if found:
+            msg += (
+                f" The estimated variance{'' if one else 's'} of {listed} "
+                f"{'was' if one else 'were'} negative before, so "
+                f"{'its standard error' if one else 'their standard errors'} can "
+                "be zero."
+            )
     else:
         msg = (
-            f"The estimated variances of {', '.join(found)} are negative, so their "
-            "standard errors, t-statistics and p-values are NaN."
+            "The two-way clustered covariance of the parameters is not positive "
+            "semi-definite, "
+        )
+        if found:
+            msg += (
+                f"and the estimated variance of {listed} is negative, so its standard "
+                "error, t-statistic and p-value are NaN. "
+                if one
+                else f"and the estimated variances of {listed} are negative, so their "
+                "standard errors, t-statistics and p-values are NaN. "
+            )
+        else:
+            msg += (
+                "so the estimated variance of a linear combination of the "
+                "parameters can be negative. "
+            )
+        msg += (
+            "Fit with fix_psd=True to set its negative eigenvalues to zero (Cameron, "
+            "Gelbach and Miller, 2011)."
         )
     warnings.warn(msg, NegativeVarianceWarning, stacklevel=stacklevel + 1)
 
