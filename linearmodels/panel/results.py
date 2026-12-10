@@ -881,6 +881,14 @@ class PanelResults(_SummaryStr):
         distributed as :math:`\chi^2_{k}` where k is the number of non-
         constant parameters.
 
+        If the regressors span a constant without a constant column, for example a
+        dummy for every group, the null is that the fitted values are constant: the
+        group coefficients are equal and all other coefficients are zero.
+
+        .. versionchanged:: 7.2
+           With an implicit constant, the test no longer drops one of the
+           regressors and tests that the others are zero.
+
         If ``debiased`` is True, then the Wald statistic is divided by the
         number of restrictions and inference is made using an :math:`F_{k,df}`
         distribution where df is the residual degree of freedom from the model.
@@ -1693,6 +1701,14 @@ class FamaMacBethResults(PanelResults):
         parameters, also excluding the constant. Let :math:`k` be the number of
         non-constant parameters and :math:`T` the number of periods whose
         cross-sectional regression is estimated, which is ``df_resid`` plus 1.
+
+        If the regressors span a constant without a constant column, for example a
+        dummy for every group, the null is that the fitted values are constant: the
+        group coefficients are equal and all other coefficients are zero.
+
+        .. versionchanged:: 7.2
+           With an implicit constant, the test no longer drops one of the
+           regressors and tests that the others are zero.
 
         If ``debiased`` is True, which is the default, the statistic is
 

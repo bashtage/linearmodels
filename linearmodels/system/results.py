@@ -859,6 +859,14 @@ class SystemEquationResult(_CommonResults):
 
         This version of the F-statistic directly uses the model covariance
         estimator and so is robust against the same specification issues.
+
+        If the regressors span a constant without a constant column, for example a
+        dummy for every group, the null is that the fitted values are constant: the
+        group coefficients are equal and all other coefficients are zero.
+
+        .. versionchanged:: 7.2
+           With an implicit constant, the test no longer drops one of the
+           regressors and tests that the others are zero.
         """
         return self._f_statistic
 
