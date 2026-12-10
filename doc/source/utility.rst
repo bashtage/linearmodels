@@ -65,13 +65,18 @@ Negative Variances
 
 .. currentmodule:: linearmodels.shared.exceptions
 
-The two-way clustered covariance of the panel models, of ``IV2SLS``, ``IVLIML`` and
-``OLS``, and of ``AbsorbingLS`` is not guaranteed to be positive semi-definite, and in
-small samples a variance can be negative. The results then issue a
-:class:`NegativeVarianceWarning` that names the parameters, whose standard errors,
-t-statistics and p-values are NaN. Fitting with ``fix_psd=True`` sets the negative
-eigenvalues of the covariance to zero, see
-:func:`~linearmodels.shared.covariance.clip_negative_eigenvalues`.
+The two-way clustered covariance of the panel models, of ``IV2SLS``, ``IVLIML``,
+``OLS`` and ``AbsorbingLS``, and of ``SUR`` and ``IV3SLS`` is not guaranteed to be
+positive semi-definite, and in small samples a variance can be negative. If it is not
+positive semi-definite, a :class:`NegativeVarianceWarning` that suggests
+``fix_psd=True`` is issued when it is estimated. If a variance is negative, the results
+also issue a :class:`NegativeVarianceWarning` that names the parameters, whose
+standard errors, t-statistics and p-values are NaN. Fitting with ``fix_psd=True`` sets
+the negative eigenvalues of the covariance to zero, see
+:func:`~linearmodels.shared.covariance.clip_negative_eigenvalues`. The eigenvalues
+depend on the units of the regressors, so the standard errors that ``fix_psd=True``
+gives change if a regressor is rescaled, and a variance that was negative can become
+zero.
 
 .. autoclass:: linearmodels.shared.exceptions.NegativeVarianceWarning
    :show-inheritance:

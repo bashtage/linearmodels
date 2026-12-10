@@ -35,15 +35,17 @@ be added to 7.1. 7.2 also contains the fixes below.
 - The clustered covariances of the panel, IV and system models sum the scores of all
   of the clusters at once instead of in a loop over the clusters, which is much faster
   when there are many clusters. The results only change by rounding (:issue:`878`).
-- The two-way clustered covariance of the panel models, of ``IV2SLS``, ``IVLIML`` and
-  ``OLS``, and of ``AbsorbingLS`` accepts ``fix_psd=True``, which sets its negative
-  eigenvalues to zero so that it is positive semi-definite (Cameron, Gelbach and
-  Miller, 2011). The two-way clustered covariance is not guaranteed to be positive
-  semi-definite, and in small samples a variance can be negative. The results then
-  issue a ``NegativeVarianceWarning`` that names the parameters, instead of the
-  ``RuntimeWarning`` of NumPy's ``sqrt``, and their standard errors are NaN, as in 7.1.
-  ``fix_psd`` is False by default, so results do not change (:issue:`831`,
-  :issue:`863`).
+- The two-way clustered covariance of the panel models, of ``IV2SLS``, ``IVLIML``,
+  ``OLS`` and ``AbsorbingLS``, and of ``SUR`` and ``IV3SLS`` accepts ``fix_psd=True``,
+  which sets its negative eigenvalues to zero so that it is positive semi-definite
+  (Cameron, Gelbach and Miller, 2011). The two-way clustered covariance is not
+  guaranteed to be positive semi-definite, and in small samples a variance can be
+  negative. If it is not positive semi-definite, a ``NegativeVarianceWarning`` that
+  suggests ``fix_psd=True`` is issued when it is estimated. If a variance is negative,
+  the results also issue a ``NegativeVarianceWarning`` that names the parameters,
+  instead of the ``RuntimeWarning`` of NumPy's ``sqrt``, and their standard errors are
+  NaN, as in 7.1. ``fix_psd`` is False by default, so results do not change
+  (:issue:`831`, :issue:`863`).
 
 .. rubric:: Changes that alter results
 
