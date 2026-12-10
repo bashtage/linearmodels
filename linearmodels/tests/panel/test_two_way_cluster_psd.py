@@ -147,12 +147,15 @@ def test_singular_psd_does_not_warn(seed, scale):
     assert_allclose(cov, one_way.cov, rtol=1e-8)
 
 
-def test_negative_variances_warn():
+@pytest.mark.parametrize("scale", [1.0, 1e6])
+def test_negative_variances_warn(scale):
+    # With scale 1e6 the negative variances are about -1e-14
     rng = np.random.default_rng(3)
     index = pd.MultiIndex.from_product([range(6), range(5)], names=["entity", "time"])
     data = pd.DataFrame(
         rng.standard_normal((30, 3)), index=index, columns=["x1", "x2", "y"]
     )
+    data[["x1", "x2"]] *= scale
     data["const"] = 1.0
     res = PooledOLS(data.y, data[["const", "x1", "x2"]]).fit(**TWO_WAY)
     with pytest.warns(NegativeVarianceWarning) as record:
