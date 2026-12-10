@@ -102,6 +102,9 @@ FORMS = {
     "grid-frame": lambda v: pd.DataFrame(grid(v), index=PERIODS, columns=ENTITIES),
     "text": text,
     "categorical": lambda v: text(v).astype("category"),
+    # Numbers that are not whole numbers are labels as well. Half of CLUSTERS has the
+    # same groups, which a cast to integers would merge in pairs
+    "fractional": lambda v: pd.DataFrame({"c": v / 2}, index=INDEX),
 }
 # The standard errors of the models with the clusters CLUSTERS, from the version before
 # a missing cluster raised. Those of PooledOLS are also computed from the definition
