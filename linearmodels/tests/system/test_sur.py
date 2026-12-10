@@ -697,6 +697,13 @@ def test_invalid_kernel_options(kernel_options):
         mod.fit(cov_type="kernel", **ko)
 
 
+@pytest.mark.parametrize("bandwidth", [np.nan, np.inf])
+def test_kernel_nonfinite_bandwidth(bandwidth):
+    mod = SUR(generate_data(k=2))
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        mod.fit(cov_type="kernel", bandwidth=bandwidth)
+
+
 def test_fitted(data):
     mod = SUR(data)
     res = mod.fit()

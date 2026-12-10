@@ -30,6 +30,21 @@ def test_kernel_errors(data):
         KernelCovariance(data.moments, jacobian=data.jacobian, bandwidth=-4)
 
 
+@pytest.mark.parametrize(
+    ("cov_class", "bandwidth"),
+    [
+        (KernelWeight, np.nan),
+        (KernelWeight, np.inf),
+        (KernelCovariance, np.nan),
+        (KernelCovariance, np.inf),
+    ],
+)
+def test_kernel_nonfinite_bandwidth(data, cov_class, bandwidth):
+    kwargs = {"jacobian": data.jacobian} if cov_class is KernelCovariance else {}
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        cov_class(data.moments, bandwidth=bandwidth, **kwargs)
+
+
 def test_no_jacobian(data):
     with pytest.raises(ValueError, match=r"One and only one of jacobian"):
         KernelCovariance(data.moments)
