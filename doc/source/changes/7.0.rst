@@ -125,6 +125,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
   gave wrong standard errors without a warning, and string labels raised an error
   (:issue:`864`).
+- The clustered covariance of ``BetweenOLS`` and ``FirstDifferenceOLS`` treats numeric
+  ``clusters`` as labels, as the other panel models do. 7.1 converted them to integers,
+  so that labels that are not whole numbers, such as 0.5 and 1.5, were truncated and
+  distinct clusters were merged, which gave wrong standard errors without a warning.
+  The results with integer, text or categorical clusters do not change (:issue:`910`).
 - ``RandomEffects.fit`` returns the pooled estimates, with ``theta`` and the share of the
   variance due to the effects set to 0, when both estimated variance components are 0,
   which happens when the regressors fit the dependent variable exactly. 7.1 divided 0

@@ -4017,6 +4017,13 @@ class BetweenOLS(_PanelModelBase):
            value of ``dependent``, ``exog`` or ``weights`` is missing are not used,
            and can be missing.
 
+        .. versionchanged:: 7.2
+
+           Numeric ``clusters`` are labels, so that values that are not whole
+           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+           converted them to integers, which merged such clusters and gave wrong
+           standard errors without a warning.
+
         Examples
         --------
         >>> from linearmodels import BetweenOLS
@@ -4564,6 +4571,13 @@ class FirstDifferenceOLS(_PanelModelBase):
            the conversion of NaN to an integer. The clusters of the observations
            that are dropped because a value of ``dependent``, ``exog`` or
            ``weights`` is missing are not used, and can be missing.
+
+        .. versionchanged:: 7.2
+
+           Numeric ``clusters`` are labels, so that values that are not whole
+           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+           converted them to integers, which merged such clusters and gave wrong
+           standard errors without a warning.
 
         Examples
         --------
