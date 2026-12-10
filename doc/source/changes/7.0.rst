@@ -88,6 +88,10 @@ be added to 7.1. 7.2 also contains the fixes below.
   missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
   it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
   weight type other than "unadjusted" (:issue:`885`).
+- ``PanelData.general_demean`` raises a ``ValueError`` if ``groups`` has a missing
+  value. 7.1 converted a missing label to an arbitrary integer, with a
+  ``RuntimeWarning``, and demeaned the observations with a missing label as one group
+  (:issue:`903`).
 
 .. rubric:: Bug fixes
 
@@ -117,6 +121,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
   gave wrong standard errors without a warning, and string labels raised an error
   (:issue:`864`).
+- ``PanelData.general_demean`` uses the group labels as they are. 7.1 converted them to
+  integers, so that labels with the same integer part, such as 1.2 and 1.7, were merged
+  into one group and the data were demeaned within the wrong groups without a warning.
+  The panel models are not affected, since they pass integer codes of the groups
+  (:issue:`902`, :issue:`903`).
 
 .. rubric:: Documentation and maintenance
 

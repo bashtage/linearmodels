@@ -643,8 +643,8 @@ class PanelData:
         ----------
         groups : PanelData or array_like
             Arrays with the same size containing group identifiers. Input that
-            is not a PanelData is converted with ``PanelData``. Group labels are
-            used exactly as given and are not converted to integers.
+            is not a PanelData is converted with ``PanelData``. Numeric group
+            labels are used as they are and are not converted to integers.
 
             .. versionchanged:: 7.2
 
@@ -658,6 +658,11 @@ class PanelData:
         -------
         PanelData
             Weighted, demeaned data according to groups.
+
+        Raises
+        ------
+        ValueError
+            If groups contains a missing value.
 
         Notes
         -----

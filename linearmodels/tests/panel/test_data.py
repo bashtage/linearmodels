@@ -785,7 +785,7 @@ def test_general_demean_fractional_groups_twoway():
 
     actual = PanelData(frame).general_demean(groups)
 
-    assert_allclose(actual.values2d, expected, atol=1e-7)
+    assert_allclose(actual.values2d, expected, rtol=1e-10)
 
 
 def test_general_demean_missing_groups():
