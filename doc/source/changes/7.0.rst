@@ -7,8 +7,6 @@ Version 7.2 adds wheels for Windows on ARM64 (CPython 3.13 to 3.15). PyPI accept
 files of a release only for 14 days after its first upload, so these wheels could not
 be added to 7.1. 7.2 also contains the fixes below.
 
-.. TODO(R2): Add #863 if it is merged for 7.2.
-
 .. rubric:: New features
 
 - ``IVResults.anderson_rubin_wald`` tests hypothesized coefficients on the endogenous
@@ -37,6 +35,17 @@ be added to 7.1. 7.2 also contains the fixes below.
 - The clustered covariances of the panel, IV and system models sum the scores of all
   of the clusters at once instead of in a loop over the clusters, which is much faster
   when there are many clusters. The results only change by rounding (:issue:`878`).
+- The two-way clustered covariance of the panel models, of ``IV2SLS``, ``IVLIML``,
+  ``OLS`` and ``AbsorbingLS``, and of ``SUR`` and ``IV3SLS`` accepts ``fix_psd=True``,
+  which sets its negative eigenvalues to zero so that it is positive semi-definite
+  (Cameron, Gelbach and Miller, 2011). The two-way clustered covariance is not
+  guaranteed to be positive semi-definite, and in small samples a variance can be
+  negative. If it is not positive semi-definite, one ``NegativeVarianceWarning`` is
+  issued when it is estimated. It suggests ``fix_psd=True`` and names the parameters
+  whose variances are negative, instead of the ``RuntimeWarning`` of NumPy's ``sqrt``,
+  and their standard errors are NaN, as in 7.1. With ``fix_psd=True`` the warning says
+  that the negative eigenvalues were set to zero. ``fix_psd`` is False by default, so
+  results do not change (:issue:`831`, :issue:`863`, :issue:`901`).
 
 .. rubric:: Changes that alter results
 
@@ -159,9 +168,10 @@ be added to 7.1. 7.2 also contains the fixes below.
 .. rubric:: Contributors
 
 - Thanks to inchang-ing (:issue:`849`, :issue:`850`), jackiectl2 (:issue:`858`),
-  CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq (:issue:`864`), AryanRG
-  (:issue:`871`), soodoku (:issue:`878`, :issue:`885`), WeiLiuu (:issue:`884`) and
-  leninworld (:issue:`887`, :issue:`889`, :issue:`890`).
+  CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq (:issue:`863`,
+  :issue:`864`), AryanRG (:issue:`871`), soodoku (:issue:`878`, :issue:`885`), WeiLiuu
+  (:issue:`884`), leninworld (:issue:`887`, :issue:`889`, :issue:`890`) and
+  CustomBooch (:issue:`901`).
 
 Version 7.1
 -----------

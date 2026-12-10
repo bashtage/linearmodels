@@ -4,12 +4,15 @@ Warnings and errors that linearmodels raises.
 
 from collections.abc import Iterable, Mapping, Sequence
 import difflib
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 import warnings
 
 import numpy as np
 
 from linearmodels.typing import BoolArray
+
+if TYPE_CHECKING:
+    from linearmodels.shared.covariance import _PSDCheck
 
 _T = TypeVar("_T")
 
@@ -70,6 +73,31 @@ class IndexWarning(Warning):
     """
 
 
+class NegativeVarianceWarning(RuntimeWarning):
+    """
+    Warning that an estimated variance is, or can be, negative.
+
+    It is issued when a two-way clustered covariance of the parameters is not
+    positive semi-definite, so the variance of a parameter, or of a linear
+    combination of the parameters, can be negative. The panel models
+    (when the covariance is computed), and ``IV2SLS``, ``IVLIML``, ``OLS``,
+    ``AbsorbingLS``, ``SUR`` and ``IV3SLS`` (in ``fit``) issue it once.
+
+    * With ``fix_psd=False``, the default, it names the parameters whose
+      variances are negative, if any. Their standard errors, t-statistics and
+      p-values are NaN. Fitting with ``fix_psd=True`` sets the negative
+      eigenvalues of the covariance to zero.
+    * With ``fix_psd=True``, it says that the negative eigenvalues were set to
+      zero, and names the parameters whose variances were negative, if any.
+      Their standard errors can be zero.
+
+    It is a ``RuntimeWarning``, the class of the warning that NumPy issues when it
+    takes the square root of a negative number.
+
+    .. versionadded:: 7.2
+    """
+
+
 class DefaultBandwidthWarning(UserWarning):
     """
     Warning that a kernel estimator uses the bandwidth that it selects by default.
@@ -124,6 +152,71 @@ def missing_warning(missing: BoolArray, stacklevel: int = 4) -> None:
         warnings.warn(
             missing_value_warning_msg, MissingValueWarning, stacklevel=stacklevel
         )
+
+
+def negative_variance_warning(
+    names: Sequence[Any], psd_check: "_PSDCheck | None", stacklevel: int = 2
+) -> None:
+    """
+    Warn if a two-way clustered covariance is not positive semi-definite.
+
+    Only a two-way clustered covariance can have a negative variance, since the
+    other covariance estimators are positive semi-definite.
+
+    Parameters
+    ----------
+    names : sequence of str
+        Names of the parameters, in the order of the covariance.
+    psd_check : _PSDCheck or None
+        The check of a two-way clustered covariance that is not positive
+        semi-definite, or None if there is nothing to report.
+    stacklevel : int, optional
+        Stack level of the warning, counted from the caller of this function. The
+        default is 2.
+    """
+    if psd_check is None:
+        return
+    found = [
+        str(name) for name, neg in zip(names, psd_check.negative, strict=True) if neg
+    ]
+    one = len(found) == 1
+    listed = found[0] if one else ", ".join(found)
+    if psd_check.fixed:
+        msg = (
+            "The two-way clustered covariance of the parameters was not positive "
+            "semi-definite, and its negative eigenvalues were set to zero "
+            "(fix_psd=True)."
+        )
+        if found:
+            msg += (
+                f" The estimated variance{'' if one else 's'} of {listed} "
+                f"{'was' if one else 'were'} negative before, so "
+                f"{'its standard error' if one else 'their standard errors'} can "
+                "be zero."
+            )
+    else:
+        msg = (
+            "The two-way clustered covariance of the parameters is not positive "
+            "semi-definite, "
+        )
+        if found:
+            msg += (
+                f"and the estimated variance of {listed} is negative, so its standard "
+                "error, t-statistic and p-value are NaN. "
+                if one
+                else f"and the estimated variances of {listed} are negative, so their "
+                "standard errors, t-statistics and p-values are NaN. "
+            )
+        else:
+            msg += (
+                "so the estimated variance of a linear combination of the "
+                "parameters can be negative. "
+            )
+        msg += (
+            "Fit with fix_psd=True to set its negative eigenvalues to zero (Cameron, "
+            "Gelbach and Miller, 2011)."
+        )
+    warnings.warn(msg, NegativeVarianceWarning, stacklevel=stacklevel + 1)
 
 
 class UnknownOptionError(ValueError, KeyError):
@@ -314,6 +407,7 @@ __all__ = [
     "InferenceUnavailableWarning",
     "MemoryWarning",
     "MissingValueWarning",
+    "NegativeVarianceWarning",
     "SingletonWarning",
     "UnknownOptionError",
     "check_cov_config",
@@ -321,5 +415,6 @@ __all__ = [
     "lower_option",
     "missing_value_warning_msg",
     "missing_warning",
+    "negative_variance_warning",
     "unknown_option_error",
 ]

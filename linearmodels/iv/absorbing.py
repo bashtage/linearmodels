@@ -77,6 +77,7 @@ from linearmodels.shared.exceptions import (
     check_cov_config,
     lookup_option,
     missing_warning,
+    negative_variance_warning,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 from linearmodels.shared.inputs import as_array_like
@@ -1631,8 +1632,10 @@ class AbsorbingLS:
             if it is not provided, and ``bandwidth`` (int), which is selected from the
             data if it is not provided. The names of the kernels are not case
             sensitive. "clustered" uses ``clusters`` (array_like), the cluster
-            assignment of each observation, with one or two columns. The keys
-            ``center``, ``kappa`` and ``extra_df`` are accepted and ignored: the
+            assignment of each observation, with one or two columns, and
+            ``fix_psd`` (bool), which sets the negative eigenvalues of a two-way
+            clustered covariance to zero. It is False if it is not provided. The
+            keys ``center``, ``kappa`` and ``extra_df`` are accepted and ignored: the
             absorbed effects set the degrees of freedom. See
             :class:`~linearmodels.iv.covariance.HomoskedasticCovariance`,
             :class:`~linearmodels.iv.covariance.HeteroskedasticCovariance`,
@@ -1934,6 +1937,10 @@ class AbsorbingLS:
 
         weps = self.wresids(params)
         cov = cov_estimator.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            columns, getattr(cov_estimator, "_psd_check", None), stacklevel=3
+        )
         debiased = cov_estimator.debiased
 
         residual_ss = (weps.T @ weps)[0, 0]

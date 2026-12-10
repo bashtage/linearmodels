@@ -88,6 +88,7 @@ from linearmodels.shared.exceptions import (
     lookup_option,
     lower_option,
     missing_warning,
+    negative_variance_warning,
     unknown_option_error,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
@@ -121,7 +122,7 @@ _COV_KEYS = {
     HomoskedasticCovariance: _LS_KEYS,
     HeteroskedasticCovariance: _LS_KEYS,
     KernelCovariance: (*_LS_KEYS, "kernel", "bandwidth"),
-    ClusteredCovariance: (*_LS_KEYS, "clusters"),
+    ClusteredCovariance: (*_LS_KEYS, "clusters", "fix_psd"),
 }
 # The keys of the covariance estimators of GMM models, which also select the
 # bandwidth from the data
@@ -818,6 +819,10 @@ class _IVModelBase:
         )
         weps = self.wresids(params)
         cov = cov_estimator.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            columns, getattr(cov_estimator, "_psd_check", None), stacklevel=3
+        )
         debiased = cov_estimator.debiased
 
         residual_ss = squeeze(weps.T @ weps)
@@ -1044,7 +1049,9 @@ class _IVLSModelBase(_IVModelBase):
             if it is not provided, and ``bandwidth`` (int), which is selected from the
             data if it is not provided. The names of the kernels are not case
             sensitive. "clustered" uses ``clusters`` (array_like), the cluster
-            assignment of each observation, with one or two columns. Every
+            assignment of each observation, with one or two columns, and
+            ``fix_psd`` (bool), which sets the negative eigenvalues of a two-way
+            clustered covariance to zero. It is False if it is not provided. Every
             covariance estimator accepts ``extra_df`` (int), the number of degrees of
             freedom that the model uses in addition to its regressors. It is 0 if it is
             not provided, and it is only used if ``debiased`` is True, when the

@@ -11,6 +11,7 @@ from mypy_extensions import VarArg
 from numpy import (
     arange,
     asarray,
+    bool_,
     ceil,
     cos,
     empty,
@@ -34,7 +35,12 @@ from linearmodels.iv._utility import (
     orthonormal_basis,
     resolve_method,
 )
-from linearmodels.shared.covariance import cluster_union, cov_cluster, cov_kernel
+from linearmodels.shared.covariance import (
+    _two_way_psd,
+    cluster_union,
+    cov_cluster,
+    cov_kernel,
+)
 from linearmodels.shared.exceptions import lower_option, unknown_option_error
 from linearmodels.shared.inputs import as_ndarray
 from linearmodels.shared.linalg import has_constant
@@ -1033,6 +1039,12 @@ class ClusteredCovariance(HomoskedasticCovariance):
         8.0.
 
         .. versionadded:: 7.2
+    fix_psd : bool, optional
+        Flag indicating whether to set the negative eigenvalues of a two-way
+        clustered covariance to zero, so that it is positive semi-definite. It
+        has no effect with one-way clustering. The default is False.
+
+        .. versionadded:: 7.2
 
     Raises
     ------
@@ -1041,6 +1053,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
         incompatible dimensions, if clusters does not have one row for each
         observation or has more than 2 columns, or if ``debiased`` is True and
         there are no more observations than the columns of x plus ``extra_df``.
+    TypeError
+        If ``fix_psd`` is not a bool.
 
     Notes
     -----
@@ -1069,6 +1083,21 @@ class ClusteredCovariance(HomoskedasticCovariance):
 
     where :math:`X` is the matrix of variables included in the model and
     :math:`Z` is the matrix of instruments, including exogenous regressors.
+
+    With two-way clustering, :math:`\hat{S}` is the sum of the estimates
+    clustered by each of the two variables minus the estimate clustered by
+    their intersection (Cameron, Gelbach and Miller, 2011). The covariance is
+    then not guaranteed to be positive semi-definite, and in small samples a
+    variance can be negative. ``fix_psd=True`` replaces the covariance
+    :math:`C = U \Lambda U'` with :math:`U \Lambda_+ U'`, where
+    :math:`\Lambda_+` sets the negative eigenvalues to zero. The covariance is
+    not changed if it has no negative eigenvalues.
+
+    References
+    ----------
+    .. [*] Cameron, A. C., Gelbach, J. B. and Miller, D. L. (2011). "Robust
+       Inference With Multiway Clustering". Journal of Business & Economic
+       Statistics, 29(2), 238-249.
     """
 
     def __init__(
@@ -1083,8 +1112,12 @@ class ClusteredCovariance(HomoskedasticCovariance):
         extra_df: int = 0,
         *,
         method: Literal["pinv", "qr"] | None = None,
+        fix_psd: bool = False,
     ):
         super().__init__(x, y, z, params, debiased, kappa, extra_df, method=method)
+        if not isinstance(fix_psd, (bool, bool_)):
+            raise TypeError(f"fix_psd must be a bool, not {type(fix_psd).__name__}.")
+        self._fix_psd = bool(fix_psd)
 
         nobs = x.shape[0]
         clusters = arange(nobs) if clusters is None else clusters
@@ -1157,10 +1190,20 @@ class ClusteredCovariance(HomoskedasticCovariance):
         return s
 
     @property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """Return the covariance of the estimated parameters."""
+        cov = super().cov
+        if self._clusters.ndim == 2:
+            # The model reports the check when it reads cov in _post_estimation
+            cov, self._psd_check = _two_way_psd(cov, self._fix_psd)
+        return cov
+
+    @property
     def config(self) -> dict[str, Any]:
         """Return the options of the covariance estimator as a dict."""
         return {
             "debiased": self.debiased,
             "clusters": self._clusters,
             "kappa": self._kappa,
+            "fix_psd": self._fix_psd,
         }
