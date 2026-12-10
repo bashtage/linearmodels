@@ -1167,6 +1167,13 @@ class AbsorbingLS:
         of a set of terms in a formula, which is ``x``. Absorbed effects are specified
         using ``absorb`` and are not part of the formula.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> import numpy as np

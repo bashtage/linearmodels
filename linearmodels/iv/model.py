@@ -1383,6 +1383,13 @@ class IVLIML(_IVLSModelBase):
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> import numpy as np
@@ -1580,6 +1587,13 @@ class IV2SLS(_IVLSModelBase):
         A constant must be explicitly included using "1 +" if required. Use
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -2158,6 +2172,13 @@ class IVGMM(_IVGMMBase):
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> import numpy as np
@@ -2623,6 +2644,13 @@ class IVGMMCUE(_IVGMMBase):
         A constant must be explicitly included using "1 +" if required. Use
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -3460,6 +3488,13 @@ class IVJIVE(_IVModelBase):
         A constant must be explicitly included using "1 +" if required. Use
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------

@@ -9,6 +9,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: New features
 
+- ``IVResults.anderson_rubin_wald`` tests hypothesized coefficients on the endogenous
+  regressors using weak-instrument-robust Anderson-Rubin inference and the covariance
+  estimator used to fit the model (:issue:`372`, :issue:`900`).
 - ``AbsorbingLS.from_formula`` creates a model from a formula for the dependent
   variable and the regressors that are not absorbed. The effects and interactions are
   passed to ``absorb`` and ``interactions``, not written in the formula, so that they
@@ -76,6 +79,13 @@ be added to 7.1. 7.2 also contains the fixes below.
   weighted residuals of GLS and the McElroy R-squared are more accurate when the
   equations have very different scales, and change by rounding error otherwise
   (:issue:`885`).
+- A missing value of a categorical variable in a formula, such as ``C(g)`` or a column
+  of strings, is a missing value of its observation, which is dropped with a
+  ``MissingValueWarning``, as when the same data are given as arrays. ``predict`` with
+  ``data`` treats it as missing too. 7.1 encoded it as zeros in all of the dummy
+  variables, which kept the observation in the base level. The formulas of the IV,
+  panel, system and asset pricing models and of ``AbsorbingLS`` are affected
+  (:issue:`891`, :issue:`895`).
 
 .. rubric:: Backward-incompatible changes
 
@@ -90,6 +100,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   weight type other than "unadjusted" (:issue:`885`).
 
 .. rubric:: Bug fixes
+
+- A string column with missing values (``None`` or ``NaN``) is treated as a categorical
+  column in ``IVData`` and ``PanelData``, so that the observations with a missing value
+  are dropped with a ``MissingValueWarning``. 7.1 raised a ``ValueError`` in the IV models
+  and a ``TypeError`` in the panel models (:issue:`877`).
 
 - ``conf_int`` raises a ``ValueError`` when ``level`` is not strictly between 0
   and 1. 7.1 returned intervals of NaN for a level above 1 (such as 95 for 95%),
@@ -117,6 +132,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
   gave wrong standard errors without a warning, and string labels raised an error
   (:issue:`864`).
+- ``RandomEffects.fit`` returns the pooled estimates, with ``theta`` and the share of the
+  variance due to the effects set to 0, when both estimated variance components are 0,
+  which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
+  by 0 and raised a ``ValueError`` or a ``ZeroDivisionError``, depending on the platform
+  (:issue:`879`).
 
 .. rubric:: Documentation and maintenance
 
