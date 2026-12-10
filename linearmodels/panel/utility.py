@@ -175,6 +175,14 @@ def dummy_matrix(
     drop_all : bool, optional
         Flag indicating whether all sets of dummies should exclude one
         category. The default is False.
+
+        .. versionchanged:: 7.2
+
+           With drop_all=True, the output has one column for each category
+           that is not excluded and a row for each observation. Earlier
+           versions also had an all-zero column for the excluded category of
+           the first set and omitted the last rows if they only contained
+           excluded categories.
     precondition : bool, optional
         Flag indicating whether the columns of the dummy matrix should be
         preconditioned to have unit 2-norm. The default is True.
