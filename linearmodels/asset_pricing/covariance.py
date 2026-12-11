@@ -292,7 +292,7 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
     ------
     ValueError
         If both or neither of ``jacobian`` and ``inv_jacobian`` are provided, or
-        if ``bandwidth`` is negative.
+        if ``bandwidth`` is negative or not finite.
     TypeError
         If ``kernel`` is not a str, or ``bandwidth`` is not a number.
     UnknownOptionError

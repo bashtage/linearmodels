@@ -135,7 +135,7 @@ def test_bandwidth_not_below_the_number_of_periods_raises(panel, kernel, bandwid
         mod.fit(cov_type="kernel", kernel=kernel, bandwidth=bandwidth)
 
 
-@pytest.mark.parametrize("bandwidth", [np.nan, np.inf])
+@pytest.mark.parametrize("bandwidth", [np.nan, np.inf, -np.inf])
 def test_nonfinite_bandwidth_raises(panel, bandwidth):
     y, x = panel
     mod = FamaMacBeth(y, x)
