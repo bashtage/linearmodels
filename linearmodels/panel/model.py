@@ -595,6 +595,16 @@ def _grid_axes(index: Index) -> tuple[Index, Index]:
     return _grid_axis(entities, times), _grid_axis(times, entities)
 
 
+def _cluster_codes(clusters: DataFrame) -> DataFrame:
+    """The codes of the categories of each column of clusters.
+
+    The values of clusters are labels. Casting them to integers would merge labels
+    that are not whole numbers, such as 1.2 and 1.7, into one cluster.
+    """
+    codes = {col: Categorical(clusters[col]).codes.astype(np.int64) for col in clusters}
+    return DataFrame(codes, index=clusters.index)
+
+
 class _PanelModelBase:
     r"""
     Base class for all panel models
@@ -3870,7 +3880,7 @@ class BetweenOLS(_PanelModelBase):
                 cluster_max.T, index=index, columns=clusters_panel.vars
             )
             # TODO: Bug in pandas-stubs prevents using Hashable | None
-            clusters_frame = clusters_frame.loc[reindex].astype(np.int64)
+            clusters_frame = _cluster_codes(clusters_frame.loc[reindex])
             cov_config_upd["clusters"] = clusters_frame
 
         return cov_config_upd
@@ -4006,6 +4016,13 @@ class BetweenOLS(_PanelModelBase):
            an entity. The clusters of the observations that are dropped because a
            value of ``dependent``, ``exog`` or ``weights`` is missing are not used,
            and can be missing.
+
+        .. versionchanged:: 7.2
+
+           Numeric ``clusters`` are labels, so that values that are not whole
+           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+           converted them to integers, which merged such clusters and gave wrong
+           standard errors without a warning.
 
         Examples
         --------
@@ -4391,7 +4408,7 @@ class FirstDifferenceOLS(_PanelModelBase):
         )
         cluster_frame = PanelData(cluster_frame).dataframe
         cluster_frame = cluster_frame.loc[self.dependent.first_difference().index]
-        cluster_frame = cluster_frame.astype(np.int64)
+        cluster_frame = _cluster_codes(cluster_frame)
 
         cov_config_upd["clusters"] = (
             cluster_frame.values if cluster_frame is not None else None
@@ -4554,6 +4571,13 @@ class FirstDifferenceOLS(_PanelModelBase):
            the conversion of NaN to an integer. The clusters of the observations
            that are dropped because a value of ``dependent``, ``exog`` or
            ``weights`` is missing are not used, and can be missing.
+
+        .. versionchanged:: 7.2
+
+           Numeric ``clusters`` are labels, so that values that are not whole
+           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+           converted them to integers, which merged such clusters and gave wrong
+           standard errors without a warning.
 
         Examples
         --------
