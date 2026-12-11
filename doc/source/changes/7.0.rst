@@ -94,6 +94,12 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Bug fixes
 
+- ``dummy_matrix`` with ``drop_all=True`` excludes one category of every set of
+  categories and returns a row for each observation. 7.1 kept an all-zero column for
+  the excluded category of the first set and omitted the last rows when they only
+  contained excluded categories. With ``drop="last"`` and the default
+  ``precondition=True``, it could also divide a column by zero, which gave ``inf``
+  values. The models do not use ``drop_all`` (:issue:`904`, :issue:`905`).
 - A string column with missing values (``None`` or ``NaN``) is treated as a categorical
   column in ``IVData`` and ``PanelData``, so that the observations with a missing value
   are dropped with a ``MissingValueWarning``. 7.1 raised a ``ValueError`` in the IV models

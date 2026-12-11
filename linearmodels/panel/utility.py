@@ -175,6 +175,14 @@ def dummy_matrix(
     drop_all : bool, optional
         Flag indicating whether all sets of dummies should exclude one
         category. The default is False.
+
+        .. versionchanged:: 7.2
+
+           With drop_all=True, the output has one column for each category
+           that is not excluded and a row for each observation. Earlier
+           versions also had an all-zero column for the excluded category of
+           the first set and omitted the last rows if they only contained
+           excluded categories.
     precondition : bool, optional
         Flag indicating whether the columns of the dummy matrix should be
         preconditioned to have unit 2-norm. The default is True.
@@ -224,7 +232,8 @@ def dummy_matrix(
         )
         replacements = np.arange(ncategories, dtype=f"int{bits:d}")
         cols = replacements[inverse]
-        if i == 0 and not drop_all:
+        drop_one = i > 0 or drop_all
+        if not drop_one:
             retain = np.arange(nobs)
         elif drop.lower() == "first":
             # remove first
@@ -235,13 +244,13 @@ def dummy_matrix(
         else:
             raise ValueError(f"Unknown drop option: {drop}")
         rows = rows[retain]
-        col_adj = -1 if (drop.lower() == "first" and i > 0) else 0
+        col_adj = -1 if (drop.lower() == "first" and drop_one) else 0
         cols = cols[retain] + total_dummies + col_adj
         values = np.ones(rows.shape)
         data["values"].append(values)
         data["rows"].append(rows)
         data["cols"].append(cols)
-        total_dummies += ncategories - (i > 0)
+        total_dummies += ncategories - drop_one
 
     if output_format == "csc":
         fmt: Callable[..., Any] = csc_array
@@ -255,7 +264,8 @@ def dummy_matrix(
         (
             np.concatenate(data["values"]),
             (np.concatenate(data["rows"]), np.concatenate(data["cols"])),
-        )
+        ),
+        shape=(nobs, total_dummies),
     )
     if precondition:
         out, cond = preconditioner(out, copy=False)
