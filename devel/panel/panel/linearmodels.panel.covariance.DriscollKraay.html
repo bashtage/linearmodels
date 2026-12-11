@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.covariance.DriscollKraay - linearmodels v7.2 (+134)</title>
+        <title>linearmodels.panel.covariance.DriscollKraay - linearmodels v7.2 (+139)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+134)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+134)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+139)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+139)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+134)
+            linearmodels v7.2 (+139)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+134)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+134)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+139)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+139)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+134)
+    linearmodels v7.2 (+139)
   </label>
   
     <div class="md-nav__source">
@@ -1811,11 +1811,11 @@ provided a rule-of-thumb value is used.</p>
 </dd>
 <dt class="field-even" id="linearmodels.panel.covariance.DriscollKraay-raises">Raises<span class="colon">:</span><a class="headerlink" href="#linearmodels.panel.covariance.DriscollKraay-raises" title="Permalink to this headline">¶</a></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the bandwidth is negative, or if it, or the default bandwidth if none
-    is given, is not below the number of time periods. It is also raised if
-    the model has no residual degrees of freedom: the number of observations
-    less <code class="docutils literal notranslate"><span class="pre">extra_df</span></code>, and less the number of regressors if <code class="docutils literal notranslate"><span class="pre">debiased</span></code> is
-    True, is not positive.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the bandwidth is negative or not finite, or if it, or the default
+    bandwidth if none is given, is not below the number of time periods. It is
+    also raised if the model has no residual degrees of freedom: the number of
+    observations less <code class="docutils literal notranslate"><span class="pre">extra_df</span></code>, and less the number of regressors if
+    <code class="docutils literal notranslate"><span class="pre">debiased</span></code> is True, is not positive.</p></li>
 <li><p><a class="reference internal" href="../../utility.html#linearmodels.shared.exceptions.UnknownOptionError" title="linearmodels.shared.exceptions.UnknownOptionError (Python class) — Bases: ValueError, KeyError"><strong>UnknownOptionError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">kernel</span></code> is not one of the supported names. It is both a
     <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and a <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>.</p></li>
 </ul>

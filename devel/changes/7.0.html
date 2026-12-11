@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+134)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+139)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+134)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+134)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+139)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+139)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+134)
+            linearmodels v7.2 (+139)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+134)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+134)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+139)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+139)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+134)
+    linearmodels v7.2 (+139)
   </label>
   
     <div class="md-nav__source">
@@ -629,8 +629,16 @@ estimators, as it already did for the system and asset pricing models. 7.1 accep
 it: with the Bartlett and Parzen kernels the result was that of a bandwidth of 0,
 and with the quadratic spectral kernel the standard errors could differ
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/886">GH886</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>).</p></li>
-<li><p>A NaN or infinite <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in the IV, panel, system
-and asset-pricing kernel estimators (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/908">GH908</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>).</p></li>
+<li><p>A NaN or infinite <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in the kernel covariance
+estimators and kernel weight matrices of the IV, panel, system and asset pricing
+models, as a negative one does. With the Bartlett and Parzen kernels 7.1 raised an
+error later, mostly one that did not name the option, such as an <code class="docutils literal notranslate"><span class="pre">OverflowError</span></code>,
+and with the quadratic spectral kernel it mostly returned NaN standard errors
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/908">GH908</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SUR</span></code>, <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> and <code class="docutils literal notranslate"><span class="pre">IVSystemGMM</span></code> raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that says that the
+model needs at least one equation when <code class="docutils literal notranslate"><span class="pre">equations</span></code> is empty, for example when
+<code class="docutils literal notranslate"><span class="pre">from_formula</span></code> is given an empty dictionary or <code class="docutils literal notranslate"><span class="pre">SUR.multivariate_ls</span></code> a
+<code class="docutils literal notranslate"><span class="pre">dependent</span></code> without columns. 7.1 raised an <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>).</p></li>
 <li><p>The IV estimators do not store weighted copies of the data when all of the weights
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,
@@ -678,10 +686,12 @@ if <code class="docutils literal notranslate"><span class="pre">method</span></c
 </ul>
 <p class="rubric">Contributors</p>
 <ul class="simple">
-<li><p>Thanks to inchang-ing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/849">GH849</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/850">GH850</a>), jackiectl2 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/858">GH858</a>),
-CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>), DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>), echuq (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>) and
-leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>).</p></li>
+<li><p>Thanks to inchang-ing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/849">GH849</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/850">GH850</a>), jackiectl2 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/858">GH858</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/877">GH877</a>), CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>), DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>), echuq
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>), leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/899">GH899</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/900">GH900</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>) and MohamedO6
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>).</p></li>
 </ul>
 <h1 id="version-7-1">Version 7.1<a class="headerlink" href="#version-7-1" title="Link to this heading">¶</a></h1>
 <p>Released on 2026-10-16.</p>
