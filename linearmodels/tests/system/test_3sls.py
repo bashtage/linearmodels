@@ -264,6 +264,13 @@ def test_weighted_covariance_is_covariance_of_scaled_data(method, cov_type):
     assert_allclose(res.cov, expected.cov)
 
 
+@pytest.mark.parametrize("bandwidth", [np.nan, np.inf])
+def test_kernel_nonfinite_bandwidth(bandwidth):
+    mod = IV3SLS(generate_3sls_data_v2(k=2))
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        mod.fit(cov_type="kernel", bandwidth=bandwidth)
+
+
 def test_weighted_just_identified_against_iv2sls():
     # With the same instruments in every equation and each equation exactly
     # identified, 3SLS reduces to equation-by-equation 2SLS, also with weights

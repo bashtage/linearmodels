@@ -58,6 +58,15 @@ CLUSTER_COLUMNS_ERR = """\
 clusters must be a 1-d array or a 2-d array with {0}, but its shape is {1}."""
 
 
+def _check_bandwidth(bandwidth: linearmodels.typing.OptionalNumeric) -> None:
+    if bandwidth is not None:
+        bandwidth = float(bandwidth)
+        if not isfinite(bandwidth):
+            raise ValueError("bandwidth must be finite.")
+        if bandwidth < 0:
+            raise ValueError("bandwidth must be non-negative.")
+
+
 def check_cluster_columns(
     clusters: linearmodels.typing.data.AnyArray, max_columns: int
 ) -> None:
@@ -845,7 +854,8 @@ class KernelCovariance(HomoskedasticCovariance):
     ValueError
         If the number of rows of x, y and z differ, if x and params have
         incompatible dimensions or if ``debiased`` is True and there are no more
-        observations than the columns of x plus ``extra_df``.
+        observations than the columns of x plus ``extra_df``, or if ``bandwidth``
+        is negative or not finite.
     UnknownOptionError
         If ``kernel`` is not one of the supported kernels. It is both a
         ``KeyError`` and a ``ValueError``.
@@ -922,6 +932,7 @@ class KernelCovariance(HomoskedasticCovariance):
         kernel = lower_option(kernel)
         self._kernel = kernel
         self._bandwidth = bandwidth
+        _check_bandwidth(bandwidth)
         self._auto_bandwidth = False
         self._name = "Kernel Covariance (HAC)"
 

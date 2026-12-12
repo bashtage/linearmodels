@@ -5,7 +5,7 @@ Covariance and weight estimation for GMM IV estimators.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 import warnings
 
 from numpy import asarray, errstate, ndarray, unique
@@ -14,6 +14,7 @@ from numpy.linalg import inv
 from linearmodels.iv.covariance import (
     KERNEL_LOOKUP,
     HomoskedasticCovariance,
+    _check_bandwidth,
     as_cluster_array,
     kernel_optimal_bandwidth,
 )
@@ -260,6 +261,11 @@ class KernelWeightMatrix(HomoskedasticWeightMatrix):
         also estimates the bandwidth, but it issues a
         ``DefaultBandwidthWarning`` since it changed in 7.1.
 
+    Raises
+    ------
+    ValueError
+        If ``bandwidth`` is negative or not finite.
+
     See Also
     --------
     linearmodels.iv.covariance.kernel_weight_bartlett : Kernel weights from a
@@ -315,6 +321,7 @@ class KernelWeightMatrix(HomoskedasticWeightMatrix):
         optimal_bw: bool | None = None,
     ) -> None:
         super().__init__(center, debiased)
+        _check_bandwidth(bandwidth)
         self._bandwidth = bandwidth
         self._orig_bandwidth = bandwidth
         kernel = lower_option(kernel)
@@ -581,7 +588,8 @@ class IVGMMCovariance(HomoskedasticCovariance):
     ------
     ValueError
         If the number of rows of x, y and z differ, or if x and params have
-        incompatible dimensions.
+        incompatible dimensions, or if ``cov_type`` is "kernel" and
+        ``bandwidth`` is negative or not finite.
     UnknownOptionError
         If ``cov_type`` is not supported. It is both a ``KeyError`` and a
         ``ValueError``.
@@ -642,6 +650,9 @@ class IVGMMCovariance(HomoskedasticCovariance):
     ) -> None:
         super().__init__(x, y, z, params, debiased, method="pinv")
         cov_type = lower_option(cov_type)
+        if cov_type == "kernel":
+            bandwidth = cast("int | float | None", cov_config.get("bandwidth", None))
+            _check_bandwidth(bandwidth)
         self._cov_type = cov_type
         self._cov_config = cov_config
         self.w = w

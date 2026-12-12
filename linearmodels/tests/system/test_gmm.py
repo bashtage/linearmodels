@@ -1,3 +1,4 @@
+from functools import partial
 from itertools import product
 
 import numpy as np
@@ -138,17 +139,20 @@ def test_formula_equivalence(data):
 
 
 def test_formula_equivalence_weights(data):
+    # Seeded, so that the weights, and the conditioning of the GMM problem, are the
+    # same in every run
+    rng = np.random.default_rng(892)
     weights = {}
     eqn_copy = AttrDict()
     for key in data.eqns:
         eqn = dict(data.eqns[key].items())
         nobs = eqn["dependent"].shape[0]
-        w = np.random.chisquare(2, (nobs, 1)) / 2
+        w = rng.chisquare(2, (nobs, 1)) / 2
         weights[key] = w
         eqn["weights"] = w
         eqn_copy[key] = eqn
 
-    mod = IVSystemGMM(eqn_copy, weight_type="unadjusted")
+    mod = IVSystemGMM(eqn_copy, weight_type=data.weight_type)
     df = []
     formulas = {}
     for i, key in enumerate(data.eqns):
@@ -175,11 +179,12 @@ def test_formula_equivalence_weights(data):
         df.extend([dep, ex, en, instr])
     df = concat(df, axis=1, sort=False)
     formula_mod = IVSystemGMM.from_formula(
-        formulas, df, weights=weights, weight_type="unadjusted"
+        formulas, df, weights=weights, weight_type=data.weight_type
     )
-    res = mod.fit(cov_type="unadjusted")
-    formula_res = formula_mod.fit(cov_type="unadjusted")
-    assert_allclose(res.params, formula_res.params)
+    res = mod.fit(cov_type=data.weight_type, iter_limit=data.steps)
+    formula_res = formula_mod.fit(cov_type=data.weight_type, iter_limit=data.steps)
+    assert_allclose(res.params, formula_res.params, rtol=1e-6)
+    assert_allclose(res.cov, formula_res.cov, rtol=1e-6)
 
 
 def test_weight_options(data):
@@ -307,6 +312,26 @@ def test_kernel_equiv(data):
     rob_mod = IVSystemGMM(data.eqns, weight_type="robust")
     rob_res = rob_mod.fit(cov_type="robust", debiased=True)
     assert_allclose(res.tstats, rob_res.tstats)
+
+
+@pytest.mark.parametrize(
+    ("path", "bandwidth"),
+    [
+        ("weight", np.nan),
+        ("weight", np.inf),
+        ("covariance", np.nan),
+        ("covariance", np.inf),
+    ],
+)
+def test_kernel_nonfinite_bandwidth(path, bandwidth):
+    eqns = generate_3sls_data_v2(k=2)
+    if path == "weight":
+        fit = partial(IVSystemGMM, eqns, weight_type="kernel", bandwidth=bandwidth)
+    else:
+        mod = IVSystemGMM(eqns, weight_type="robust")
+        fit = partial(mod.fit, cov_type="kernel", bandwidth=bandwidth)
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        fit()
 
 
 def test_kernel_optimal_bandwidth(data):
@@ -464,3 +489,19 @@ def test_weighted_residuals_and_r2(weight_type):
         rss += direct.rss
         tss += direct.tss
     assert_allclose(res.rsquared, 1 - rss / tss)
+
+
+def test_singular_sigma_with_independent_moment_conditions():
+    rng = np.random.default_rng(42)
+    x = np.tile([0.0, 1.0], 12)
+    eqs = {
+        "a": {"dependent": rng.normal(size=x.size), "exog": x},
+        "b": {"dependent": rng.normal(size=x.size), "exog": 1 - x},
+    }
+    fit = IVSystemGMM(eqs, sigma=np.ones((2, 2)), weight_type="unadjusted").fit()
+    reference = IVSystemGMM(eqs, sigma=np.eye(2), weight_type="unadjusted").fit()
+    assert_allclose(fit.params, reference.params)
+    with pytest.raises(ValueError, match="positive semidefinite"):
+        IVSystemGMM(
+            eqs, sigma=np.array([[1.0, 2.0], [2.0, 1.0]]), weight_type="unadjusted"
+        )

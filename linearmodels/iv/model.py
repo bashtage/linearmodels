@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Literal, TypeVar, Union, cast
 import warnings
 
+from formulaic.model_spec import ModelSpec
 from numpy import (
     all as npall,
     any as npany,
@@ -402,6 +403,7 @@ class _IVModelBase:
         if endog is None and instruments is None:
             self._method = "OLS"
         self._formula = ""
+        self._model_specs: dict[str, ModelSpec] = {}
 
     def predict(
         self,
@@ -441,8 +443,9 @@ class _IVModelBase:
         ValueError
             If ``data`` is used and the model was not created using a formula,
             if ``data`` is used with ``exog`` or ``endog``, if none of ``exog``,
-            ``endog`` and ``data`` is provided, or if ``exog`` and ``endog`` have
-            different numbers of rows.
+            ``endog`` and ``data`` is provided, if ``exog`` and ``endog`` have
+            different numbers of rows, or if a categorical variable has a level in
+            ``data`` that is not in the estimation data.
 
         Warns
         -----
@@ -464,6 +467,12 @@ class _IVModelBase:
         arrays of values corresponding to the formula-processed data, or using
         `data` which will be processed using the formula used to construct the
         values corresponding to the original model specification.
+
+        .. versionchanged:: 7.2
+
+           With ``data``, the regressors are built with the categories and the state of
+           the stateful transforms, such as ``center``, of the estimation data. They
+           were built from ``data`` alone.
         """
         if data is not None and not self.formula:
             raise ValueError(
@@ -479,7 +488,9 @@ class _IVModelBase:
         if endog is not None:
             endog = IVData(endog, var_name="endog").pandas
         if data is not None:
-            parser = IVFormulaParser(self.formula, data, eval_env=eval_env)
+            parser = IVFormulaParser(
+                self.formula, data, eval_env=eval_env, model_specs=self._model_specs
+            )
             exog = parser.exog
             endog = parser.endog
         if all(a is None for a in (exog, endog, data)):
@@ -528,6 +539,7 @@ class _IVModelBase:
             The formula.
         """
         self._formula = value
+        self._model_specs = {}
 
     def _validate_inputs(self) -> None:
         x = self._x
@@ -1417,6 +1429,13 @@ class IVLIML(_IVLSModelBase):
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> import numpy as np
@@ -1438,6 +1457,7 @@ class IVLIML(_IVLSModelBase):
             kappa=kappa,
         )
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -1614,6 +1634,13 @@ class IV2SLS(_IVLSModelBase):
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> import numpy as np
@@ -1627,6 +1654,7 @@ class IV2SLS(_IVLSModelBase):
         dep, exog, endog, instr = parser.data
         mod = IV2SLS(dep, exog, endog, instr, weights=weights)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
 
@@ -2190,6 +2218,13 @@ class IVGMM(_IVGMMBase):
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> import numpy as np
@@ -2655,6 +2690,13 @@ class IVGMMCUE(_IVGMMBase):
         A constant must be explicitly included using "1 +" if required. Use
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -3163,6 +3205,7 @@ def _gmm_model_from_formula(
         **weight_config,
     )
     mod.formula = formula
+    mod._model_specs = parser.model_specs
     return mod
 
 
@@ -3492,6 +3535,13 @@ class IVJIVE(_IVModelBase):
         `I(exper ** 2)` for the square of a variable, since `exper ** 2` is
         the power of a set of terms in a formula, which is `exper`.
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels.datasets import wage
@@ -3504,6 +3554,7 @@ class IVJIVE(_IVModelBase):
         dep, exog, endog, instr = parser.data
         mod = IVJIVE(dep, exog, endog, instr, weights=weights)
         mod.formula = formula
+        mod._model_specs = parser.model_specs
         return mod
 
     def fit(

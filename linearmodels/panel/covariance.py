@@ -13,6 +13,7 @@ from pandas import DataFrame, MultiIndex
 from linearmodels.iv.covariance import (
     CLUSTER_ERR,
     KERNEL_LOOKUP,
+    _check_bandwidth,
     _min_nobs_automatic_bandwidth,
     cov_cluster,
     cov_kernel,
@@ -431,11 +432,11 @@ class DriscollKraay(HomoskedasticCovariance):
     Raises
     ------
     ValueError
-        If the bandwidth, or the default bandwidth if none is given, is not
-        below the number of time periods. It is also raised if the model has
-        no residual degrees of freedom: the number of observations less
-        ``extra_df``, and less the number of regressors if ``debiased`` is
-        True, is not positive.
+        If the bandwidth is negative or not finite, or if it, or the default
+        bandwidth if none is given, is not below the number of time periods. It is
+        also raised if the model has no residual degrees of freedom: the number of
+        observations less ``extra_df``, and less the number of regressors if
+        ``debiased`` is True, is not positive.
     UnknownOptionError
         If ``kernel`` is not one of the supported names. It is both a
         ``ValueError`` and a ``KeyError``.
@@ -516,6 +517,7 @@ class DriscollKraay(HomoskedasticCovariance):
         self._name = "Driscoll-Kraay"
         self._kernel = kernel if kernel is not None else self.DEFAULT_KERNEL
         self._bandwidth = bandwidth
+        _check_bandwidth(bandwidth)
         # Checked here so that fit raises, instead of the first use of the covariance
         self._kernel_weights = lookup_option(KERNEL_LOOKUP, self._kernel, "kernel")
         self._bw = self._select_bandwidth(np.unique(time_ids).shape[0])
@@ -613,9 +615,10 @@ class ACCovariance(HomoskedasticCovariance):
     Raises
     ------
     ValueError
-        If the model has no residual degrees of freedom: the number of
-        observations less ``extra_df``, and less the number of regressors if
-        ``debiased`` is True, is not positive.
+        If the bandwidth is negative or not finite, or if the model has no
+        residual degrees of freedom: the number of observations less ``extra_df``,
+        and less the number of regressors if ``debiased`` is True, is not
+        positive.
     UnknownOptionError
         If ``kernel`` is not one of the supported names. It is both a
         ``ValueError`` and a ``KeyError``.
@@ -728,6 +731,7 @@ class ACCovariance(HomoskedasticCovariance):
         self._name = "Autocorrelation Rob. Cov."
         self._kernel = kernel if kernel is not None else self.DEFAULT_KERNEL
         self._bandwidth = bandwidth
+        _check_bandwidth(bandwidth)
         # Checked here so that fit raises, instead of the first use of the covariance
         self._kernel_weights = lookup_option(KERNEL_LOOKUP, self._kernel, "kernel")
 
@@ -888,10 +892,10 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
     Raises
     ------
     ValueError
-        If the bandwidth is not below the number of time periods that are used.
-        It is also raised if the bandwidth is not provided and there are fewer
-        time periods than the kernel needs to compute it, or if the bandwidth
-        that is computed is not finite.
+        If the bandwidth is negative or is not below the number of time periods
+        that are used. It is also raised if the bandwidth is not provided and
+        there are fewer time periods than the kernel needs to compute it, or if
+        the bandwidth that is computed is not finite.
     UnknownOptionError
         If ``kernel`` is not one of the supported names, whether or not the
         covariance is a kernel covariance. It is both a ``ValueError`` and a
@@ -957,6 +961,7 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
         cov_type = "Standard " if bandwidth == 0 else "Kernel "
         self._name = f"Fama-MacBeth {cov_type}Cov"
         self._bandwidth = bandwidth
+        _check_bandwidth(bandwidth)
         self._kernel = kernel if kernel is not None else self.DEFAULT_KERNEL
         # Checked here, also if the bandwidth is selected from the data, so that fit
         # raises and not the first use of the covariance

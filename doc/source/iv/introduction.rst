@@ -388,6 +388,13 @@ definitions are in :ref:`iv-mathematical-notation`.
 The tests differ in what they assume about the errors, and in whether they use
 the covariance estimator that was used to fit the model.
 
+Tests of hypothesized coefficients on the endogenous regressors:
+
+* :meth:`~linearmodels.iv.results.IVResults.anderson_rubin_wald` is the
+  weak-instrument-robust Anderson-Rubin Wald test. It uses the covariance estimator
+  that was used to fit the model and is available for IV2SLS, IVLIML and IVJIVE
+  results, not for GMM results.
+
 Tests of whether the endogenous regressors are exogenous:
 
 * :meth:`~linearmodels.iv.results.IVResults.durbin` and
@@ -483,6 +490,15 @@ A rule of thumb is to use :class:`~linearmodels.panel.model.PanelOLS` for up to
 two effects when you want panel-style output and inference that matches Stata's
 ``xtreg``, and to use ``AbsorbingLS`` for more than two effects, for effects
 interacted with continuous variables, and for models with very many groups.
+
+The non-absorbed regressors can also be specified with a formula, while the
+effects are passed separately to ``absorb``.
+Columns in ``absorb`` must be categorical to be absorbed as effects.
+
+.. code-block:: python
+
+   mod = AbsorbingLS.from_formula("y ~ 1 + x", data, absorb=data[["firm"]])
+   res = mod.fit()
 
 .. _iv-many-dummies:
 
