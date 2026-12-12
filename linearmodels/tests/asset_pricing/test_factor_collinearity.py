@@ -17,6 +17,7 @@ from linearmodels.asset_pricing.model import (
     LinearFactorModel,
     LinearFactorModelGMM,
     TradedFactorModel,
+    _full_rank_lstsq,
 )
 
 MODELS = [TradedFactorModel, LinearFactorModel, LinearFactorModelGMM]
@@ -145,6 +146,17 @@ def test_single_factor_with_no_identifying_variation(risk_free):
     mod = LinearFactorModel(p, f, risk_free=risk_free)
     with pytest.raises(ValueError, match=r"risk premia.*full column rank"):
         mod.fit(cov_type="kernel", bandwidth=1, debiased=False)
+
+
+@pytest.mark.parametrize("multiple", [0.0, 2.0])
+def test_rank_deficient_loadings_in_least_squares(multiple):
+    # A zero column cannot be scaled. Proportional columns remain
+    # collinear after scaling, even when the mean returns fit exactly.
+    b = np.arange(1.0, 5.0)
+    betas = np.c_[b, multiple * b]
+    mean_returns = betas @ np.array([[0.25], [0.5]])
+    with pytest.raises(ValueError, match="full column rank to working precision"):
+        _full_rank_lstsq(betas, mean_returns)
 
 
 @pytest.mark.parametrize("risk_free", [False, True])
