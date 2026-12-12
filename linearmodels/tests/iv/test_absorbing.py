@@ -649,6 +649,61 @@ def assert_results_equal(
     assert a_res.absorbed_rsquared <= (a_res.rsquared + tol)
 
 
+@pytest.mark.parametrize("weighted", [False, True])
+@pytest.mark.parametrize("constant", [False, True])
+def test_categorical_interaction_rsquared(weighted, constant):
+    rng = np.random.default_rng(220)
+    a, b, c = np.indices((3, 4, 5)).reshape(3, -1)
+    x = rng.standard_normal(a.size) + b
+    y = 10 + 2 * x + 3 * b - 2 * c + rng.standard_normal(a.size)
+    cells = pd.DataFrame({"a": a, "c": c}).astype("category")
+    exog = np.column_stack([np.ones_like(x), x]) if constant else x[:, None]
+    weights = np.linspace(1, 3, a.size) if weighted else None
+    res = AbsorbingLS(y, exog, interactions=cells, weights=weights).fit(use_cache=False)
+
+    # All cell dummies together include the intercept, even without one in exog.
+    z = np.column_stack([x, np.eye(15)[5 * a + c]])
+    w = weights / weights.mean() if weighted else np.ones_like(x)
+    root_w = np.sqrt(w)
+    params = np.linalg.lstsq(root_w[:, None] * z, root_w * y, rcond=None)[0]
+    rss = w @ (y - z @ params) ** 2
+    tss = w @ (y - np.average(y, weights=w)) ** 2
+    assert res.has_constant
+    assert res.df_model == z.shape[1]
+    assert_allclose(res.params.iloc[-1], params[0], rtol=1e-12)
+    assert_allclose(res.resid_ss, rss, rtol=1e-12)
+    assert_allclose(res.total_ss, tss, rtol=1e-12)
+    assert_allclose(res.rsquared, 1 - rss / tss, rtol=1e-12)
+    adj = 1 - (rss / (y.size - z.shape[1])) / (tss / (y.size - 1))
+    assert_allclose(res.rsquared_adj, adj, rtol=1e-12)
+
+
+@pytest.mark.parametrize("add_effect", [False, True])
+def test_interaction_slopes_and_intercept(add_effect):
+    rng = np.random.default_rng(1)
+    x, slope, error = rng.standard_normal((3, 60))
+    y = 5 + x + slope + error
+    groups = pd.DataFrame({"g": pd.Categorical(np.arange(y.size) % 3)})
+    interactions = [Interaction(cat=groups, cont=slope)]
+    if add_effect:
+        interactions.append(Interaction(cat=groups))
+    res = AbsorbingLS(y, x[:, None], interactions=interactions).fit(use_cache=False)
+    # Group-specific slopes alone do not imply an intercept.
+    assert res.has_constant == add_effect
+    centered = y - y.mean() if add_effect else y
+    assert_allclose(res.total_ss, centered @ centered, rtol=1e-12)
+
+
+def test_categorical_interaction_constant_dependent():
+    x = np.arange(20.0)
+    groups = pd.DataFrame({"g": pd.Categorical(x % 4)})
+    res = AbsorbingLS(np.ones_like(x), x[:, None], interactions=groups).fit(
+        use_cache=False
+    )
+    assert np.isnan(res.rsquared)
+    assert np.isnan(res.rsquared_adj)
+
+
 def test_center_cov_arg():
     gen = generate_data(
         2, True, 2, factor_format="pandas", ncont=0, cont_interactions=1

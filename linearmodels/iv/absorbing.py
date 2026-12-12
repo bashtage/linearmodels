@@ -846,7 +846,14 @@ class AbsorbingRegressor:
     @property
     def has_constant(self) -> bool:
         """Flag indicating whether the regressors have a constant equivalent."""
-        return self._cat is not None and self._cat.shape[1] > 0
+        if self._cat is not None and self._cat.shape[1] > 0:
+            return True
+        # With no continuous variables, the dummies for the observed cells
+        # of an interaction sum to one.
+        return any(
+            inter.cat.shape[1] > 0 and inter.cont.shape[1] == 0
+            for inter in self._interactions or []
+        )
 
     @property
     def approx_rank(self) -> int:
@@ -935,11 +942,11 @@ class AbsorbingLS:
         variables in the `cat` argument are treated as effects and variables in
         the `cont` argument are treated as continuous.
     interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional
-        Interactions containing both categorical and continuous variables.  Each
-        interaction is constructed using the Cartesian product of the categorical
-        variables to produce the dummy, which are then separately interacted with
-        each continuous variable. The columns of a DataFrame follow the rules of
-        ``absorb``.
+        A categorical interaction absorbs one dummy for each observed combination
+        of categories. These dummies span a constant, so the total sum of squares
+        is centered. If continuous variables are also given, each is multiplied
+        by the dummies to form group-specific slopes instead. The columns of a
+        DataFrame follow the rules of ``absorb``.
     weights : array_like, optional
         Observation weights used in estimation. The weights must be strictly positive
         and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and
@@ -1136,11 +1143,11 @@ class AbsorbingLS:
             variables in the `cat` argument are treated as effects and variables in
             the `cont` argument are treated as continuous.
         interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional
-            Interactions containing both categorical and continuous variables.  Each
-            interaction is constructed using the Cartesian product of the categorical
-            variables to produce the dummy, which are then separately interacted with
-            each continuous variable. The columns of a DataFrame follow the rules of
-            ``absorb``.
+            A categorical interaction absorbs one dummy for each observed combination
+            of categories. These dummies span a constant, so the total sum of squares
+            is centered. If continuous variables are also given, each is multiplied
+            by the dummies to form group-specific slopes instead. The columns of a
+            DataFrame follow the rules of ``absorb``.
         weights : array_like, optional
             Observation weights used in estimation. The weights must be strictly positive
             and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and
