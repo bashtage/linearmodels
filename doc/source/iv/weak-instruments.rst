@@ -4,7 +4,8 @@ Confidence intervals with a weak instrument
 :meth:`~linearmodels.iv.results.IVResults.tf_conf_int` constructs a tF interval
 for one endogenous regressor and one excluded instrument. It is
 an explicit alternative to the conventional :meth:`~linearmodels.iv.results.IVResults.conf_int`.
-It supports IV2SLS with unadjusted or heteroskedasticity-robust covariance,
+It supports IV2SLS with unadjusted, heteroskedasticity-robust, clustered or
+kernel (HAC) covariance,
 ``debiased=False``, and constant observation weights. Other configurations raise
 ``ValueError``. Included exogenous controls are allowed.
 
@@ -18,7 +19,7 @@ For example, use proximity to a four-year college as an instrument for education
     >>> columns = ["lwage", "educ", "exper", "expersq", "black", "south", "smsa", "nearc4"]
     >>> data = data[columns].dropna()
     >>> formula = "lwage ~ 1 + exper + expersq + black + south + smsa + [educ ~ nearc4]"
-    >>> result = IV2SLS.from_formula(formula, data).fit(cov_type="robust")
+    >>> result = IV2SLS.from_formula(formula, data).fit(cov_type="robust", method="qr")
     >>> interval = result.tf_conf_int()
     >>> list(interval.index), list(interval.columns)
     (['educ'], ['lower', 'upper'])
@@ -58,11 +59,15 @@ a level-specific F the critical value stops falling: at 95% this is F of about
 104.67, with the normal critical value 1.96, and at 99% the plateau value is
 about 2.72549, above the normal 99% critical value of 2.57583.
 
-The F at which the critical value stops falling was chosen for each level by a
-numerical search of the rejection probability over a finite grid of nuisance
-parameters; this is not a proof of a uniform size bound, and this
-implementation does not claim the conservative rounding of the paper's printed
-tables. It is not a p-value calculation or a guarantee of finite-sample
+The critical value stops falling at the F where it reaches the normal
+critical value (levels through 0.95) or the largest F that Property (C)
+of the paper allows (levels from 0.97). At 0.96 a numerical search determined
+the cutoff. Numerical integration checked the rejection probability
+over a grid of nuisance parameters. This does not prove a uniform size
+bound.
+
+This implementation does not round up as in the printed tables.
+It does not compute p-values or guarantee finite-sample
 coverage. Instrument validity and the model's other identifying and sampling
 assumptions still matter. The newer VtF procedure uses additional information
 and can yield shorter intervals; this method implements tF, not VtF. The

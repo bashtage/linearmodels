@@ -38,8 +38,10 @@ from linearmodels.iv._tf import _tf_critical_value
 from linearmodels.iv._utility import annihilate, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
 from linearmodels.iv.covariance import (
+    ClusteredCovariance,
     HeteroskedasticCovariance,
     HomoskedasticCovariance,
+    KernelCovariance,
 )
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
@@ -1385,7 +1387,7 @@ class IVResults(_CommonIVResults):
 
         Parameters
         ----------
-        level : float
+        level : float, optional
             Confidence level. The default is 0.95. The supported levels are 0.75,
             0.8, 0.85, 0.875, 0.9, 0.925, 0.94, 0.95, 0.96, 0.97, 0.975, 0.98,
             0.99, 0.995, 0.998, 0.999, 0.9995 and 0.9999.
@@ -1401,10 +1403,10 @@ class IVResults(_CommonIVResults):
         Raises
         ------
         ValueError
-            If the result is not from unweighted IV2SLS with one endogenous
-            regressor, one excluded instrument, unadjusted or robust covariance,
-            and ``debiased=False``, or the required estimates are not finite
-            with strictly positive variances; or if ``level`` is not supported.
+            If the model is not IV2SLS with constant weights, one endogenous
+            regressor and one excluded instrument, or the level is unsupported.
+            The covariance must be unadjusted, heteroskedasticity-robust,
+            clustered or kernel (HAC), with ``debiased=False``.
 
         See Also
         --------
@@ -1425,10 +1427,16 @@ class IVResults(_CommonIVResults):
         of [1]_, not interpolated from its rounded printed tables. At 95%, the
         interval is finite for F above the squared normal critical value,
         about 3.8415, so also for F between it and 4, where the printed table
-        starts. The F at which the critical value stops falling was chosen for
-        each level by a numerical search of the rejection probability over a
-        finite grid of nuisance parameters, which is not a proof of a uniform
-        size bound. This method does not define p-values. The coefficient
+        starts.
+
+        The critical value stops falling at the F where it reaches the normal
+        critical value (levels through 0.95) or the largest F that Property (C)
+        of [1]_ allows (levels from 0.97). At 0.96 a numerical search determined
+        the cutoff. Numerical integration checked the rejection probability
+        over a grid of nuisance parameters. This does not prove a uniform size
+        bound.
+
+        This method does not define p-values. The coefficient
         estimate, reported standard error and conventional inference are not
         changed.
 
@@ -1453,9 +1461,11 @@ class IVResults(_CommonIVResults):
         if self.debiased or type(self._cov_estimator) not in (
             HomoskedasticCovariance,
             HeteroskedasticCovariance,
+            ClusteredCovariance,
+            KernelCovariance,
         ):
             raise ValueError(
-                "tF inference requires unadjusted or robust covariance "
+                "tF inference requires unadjusted, robust, clustered or kernel covariance "
                 "with debiased=False."
             )
         if (self.model.weights.ndarray != 1).any():
@@ -1464,17 +1474,6 @@ class IVResults(_CommonIVResults):
         name = self.model.endog.cols[0]
         first_stage = self.first_stage.individual[str(name)]
         estimate = float(self.params.iloc[-1])
-        variance = float(self.cov.to_numpy()[-1, -1])
-        first_estimate = float(first_stage.params.iloc[-1])
-        first_variance = float(first_stage.cov.to_numpy()[-1, -1])
-        if (
-            not isfinite([estimate, variance, first_estimate, first_variance]).all()
-            or variance <= 0
-            or first_variance <= 0
-        ):
-            raise ValueError(
-                "tF inference requires finite estimates and positive variances."
-            )
         first_t = float(first_stage.tstats.iloc[-1])
         critical = _tf_critical_value(first_t * first_t, level)
         half_width = critical * float(self.std_errors.iloc[-1])

@@ -9,10 +9,10 @@ from scipy.special import ndtr, ndtri
 
 # Confidence level -> (significance level, F at which the critical value stops
 # falling and stays constant). The curve below is computed from Appendix B.3 of
-# the paper; only these plateau points come from an offline numerical size
-# search (tf-inference 0.1.0, ``calibrate``), which needs too much quadrature
-# to run here. At every level except 0.96 the search kept the plateau that
-# Property (C) of the paper gives; at 0.96 it moved it earlier, from 140.75.
+# the paper. Through 0.95 the curve stops at the normal critical value.
+# From 0.97 the cutoff is the largest F allowed by Property (C).
+# Neither rule controls size at 0.96. A numerical search gave the cutoff
+# below, with about 1e-6 excess rejection probability on the grid checked.
 _LEVELS: dict[float, tuple[float, float]] = {
     0.75: (0.25, 3.265871233471566),
     0.8: (0.2, 6.154597216985797),
@@ -71,8 +71,6 @@ def _tf_curve(level: float) -> tuple[float, float, PchipInterpolator]:
     f, c = np.concatenate(f_parts), np.concatenate(c_parts)
     order = np.argsort(f)
     f, c = f[order], c[order]
-    keep = np.r_[True, np.diff(f) > 0]
-    f, c = f[keep], c[keep]
     spline = PchipInterpolator(np.r_[q, f], np.r_[q**3, (f - q) * c**2])
     return q, plateau, spline
 

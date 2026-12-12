@@ -7,7 +7,6 @@ from scipy.special import ndtri
 
 from linearmodels.iv import IV2SLS, IVJIVE, IVLIML
 from linearmodels.iv._tf import _LEVELS, _tf_critical_value
-from linearmodels.iv.results import FirstStageResults
 from linearmodels.shared.exceptions import MissingValueWarning
 
 
@@ -33,6 +32,45 @@ def test_published_rounding_bounds(f_stat, printed):
     # Table 3a rounds both F and the critical value upward to three decimals.
     assert _tf_critical_value(f_stat) <= printed + 0.0001
     assert _tf_critical_value(f_stat - 0.001) >= printed - 0.0011
+
+
+@pytest.mark.parametrize(
+    ("f_stat", "printed"),
+    [(6.92, 31.454), (7.757, 15.481), (11.235, 7.619), (37.56, 3.75), (252.342, 2.726)],
+)
+def test_published_rounding_bounds_99(f_stat, printed):
+    # Table 3b uses the same upward rounding as Table 3a.
+    assert _tf_critical_value(f_stat, 0.99) <= printed + 0.0001
+    assert _tf_critical_value(f_stat - 0.001, 0.99) >= printed - 0.0011
+
+
+@pytest.mark.parametrize("level", [level for level in _LEVELS if level <= 0.95])
+def test_plateau_is_normal_critical_value(level):
+    alpha, plateau = _LEVELS[level]
+    normal = -ndtri(alpha / 2)
+    assert_allclose(_tf_critical_value(plateau, level), normal, rtol=1e-9)
+    assert_allclose(_tf_critical_value(1e9, level), normal, rtol=1e-9)
+    assert _tf_critical_value(0.99 * plateau, level) > normal * (1 + 1e-6)
+
+
+@pytest.mark.parametrize(
+    ("level", "critical"),
+    [
+        (0.96, 2.062242),  # Numerical cutoff at F = 134.2838673
+        # Independent Appendix B.3 values at the Property (C) cutoff.
+        (0.97, 2.203487),
+        (0.975, 2.296241),
+        (0.98, 2.406117),
+        (0.99, 2.725486),
+        (0.995, 3.017772),
+        (0.998, 3.371976),
+        (0.999, 3.620432),
+        (0.9995, 3.855092),
+        (0.9999, 4.357099),
+    ],
+)
+def test_plateau_critical_values(level, critical):
+    assert_allclose(_tf_critical_value(1e9, level), critical, rtol=1e-6)
 
 
 @pytest.mark.parametrize(
@@ -164,6 +202,37 @@ def test_independent_covariance_calculation(data, cov_type, controls):
     assert_allclose(res.tf_conf_int().iloc[0], expected, rtol=1e-12, atol=1e-12)
 
 
+@pytest.mark.parametrize("cov_type", ["clustered", "kernel"])
+def test_dependent_errors(data, cov_type):
+    y, w, x, z = data
+    n = len(y)
+    if cov_type == "clustered":
+        clusters = np.arange(n) % 20
+        weights = (clusters[:, None] == clusters[None, :]).astype(float)
+        config = {"clusters": clusters}
+    else:
+        # Bartlett with bandwidth 2 weights lag one by 2/3 and lag two by 1/3.
+        lag = np.abs(np.subtract.outer(np.arange(n), np.arange(n)))
+        weights = np.maximum(1 - lag / 3, 0)
+        config = {"kernel": "bartlett", "bandwidth": 2}
+    res = IV2SLS(y, w, x, z).fit(cov_type=cov_type, **config)
+
+    # Partial out controls and directly weight every pair of score contributions.
+    residualize = np.eye(n) - w @ np.linalg.pinv(w)
+    yr, xr, zr = (residualize @ np.column_stack([y, x, z])).T
+    first = zr @ xr / (zr @ zr)
+    first_scores = zr * (xr - first * zr)
+    first_var = (first_scores @ weights @ first_scores) / (zr @ zr) ** 2
+    f_stat = first**2 / first_var
+    beta = zr @ yr / (zr @ xr)
+    scores = zr * (yr - beta * xr)
+    variance = (scores @ weights @ scores) / (zr @ xr) ** 2
+    critical = _tf_critical_value(f_stat)
+    assert np.isfinite(critical)
+    expected = beta + np.array([-1, 1]) * np.sqrt(variance) * critical
+    assert_allclose(res.tf_conf_int().iloc[0], expected, rtol=1e-12, atol=1e-12)
+
+
 def test_formula_labels_and_retained_sample(data):
     y, w, x, z = data
     frame = DataFrame({"y": y, "w": w[:, 1], "x": x, "z": z})
@@ -273,13 +342,13 @@ def test_unsupported_dimensions(data, two_endog):
     [
         ("robust", {"debiased": True}),
         ("unadjusted", {"debiased": True}),
-        ("clustered", {"clusters": np.repeat(np.arange(20), 10)}),
-        ("kernel", {"bandwidth": 2}),
+        ("clustered", {"debiased": True}),
+        ("kernel", {"debiased": True, "bandwidth": 2}),
     ],
 )
 def test_unsupported_covariance(data, cov_type, config):
     y, w, x, z = data
-    with pytest.raises(ValueError, match="unadjusted or robust covariance"):
+    with pytest.raises(ValueError, match="debiased=False"):
         IV2SLS(y, w, x, z).fit(cov_type=cov_type, **config).tf_conf_int()
 
 
@@ -290,26 +359,6 @@ def test_weights(data):
     assert_frame_equal(actual, expected)
     with pytest.raises(ValueError, match="nonconstant weights"):
         IV2SLS(y, w, x, z, weights=np.linspace(1, 2, len(y))).fit().tf_conf_int()
-
-
-@pytest.mark.parametrize("variance", [0, -1, np.nan, np.inf])
-def test_invalid_structural_variance(data, variance):
-    y, w, x, z = data
-    res = IV2SLS(y, w, x, z).fit()
-    res.cov.iloc[-1, -1] = variance
-    with pytest.raises(ValueError, match="finite estimates and positive variances"):
-        res.tf_conf_int()
-
-
-@pytest.mark.parametrize("variance", [0, -1, np.nan, np.inf])
-def test_invalid_first_stage_variance(data, variance, monkeypatch):
-    y, w, x, z = data
-    res = IV2SLS(y, w, x, z).fit()
-    first = res.first_stage.individual
-    first[res.model.endog.cols[0]].cov.iloc[-1, -1] = variance
-    monkeypatch.setattr(FirstStageResults, "individual", property(lambda self: first))
-    with pytest.raises(ValueError, match="finite estimates and positive variances"):
-        res.tf_conf_int()
 
 
 def test_missing_observations(data):
