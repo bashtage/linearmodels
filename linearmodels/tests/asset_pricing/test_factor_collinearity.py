@@ -8,8 +8,10 @@ not have full rank have to be checked as well as portfolios that contain a const
 """
 
 import numpy as np
+from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
+from scipy.linalg import hadamard
 
 from linearmodels.asset_pricing.model import (
     LinearFactorModel,
@@ -110,3 +112,100 @@ def test_fewer_observations_than_factors(data):
     portfolios, factors = data
     with pytest.raises(ValueError, match=RANK):
         TradedFactorModel(portfolios[:2], factors[:2])
+
+
+@pytest.mark.parametrize("risk_free", [False, True])
+@pytest.mark.parametrize("gls", [False, True])
+@pytest.mark.parametrize("units", [1.0, 1e-6, 1e6])
+def test_unidentified_risk_premia(risk_free, gls, units):
+    # Orthogonal errors give the specified loadings exactly
+    # in this sample. Both portfolios and factors have full column rank.
+    h = hadamard(64).astype(float)
+    factors = h[:, 1:3]
+    b = np.arange(1.0, 5.0)
+    # With a free intercept the second loading is an affine combination
+    # of the first and the intercept. Without it the columns are proportional.
+    betas = np.c_[b, 2 * b + int(risk_free)]
+    portfolios = factors @ betas.T + h[:, 4:8] + 0.2 * b
+    sigma = np.eye(4) + np.outer(b, b) if gls else None
+    mod = LinearFactorModel(
+        portfolios, factors * [1, units], risk_free=risk_free, sigma=sigma
+    )
+    with pytest.raises(ValueError, match=r"risk premia.*full column rank"):
+        mod.fit()
+
+
+@pytest.mark.parametrize("risk_free", [False, True])
+def test_single_factor_with_no_identifying_variation(risk_free):
+    # A zero loading can be estimated as a column of rounding errors.
+    # A common nonzero loading is collinear with the risk-free rate.
+    h = hadamard(64).astype(float)
+    f = h[:, 1:2]
+    p = h[:, 4:8] + np.arange(1, 5) * 0.2 + int(risk_free) * f
+    mod = LinearFactorModel(p, f, risk_free=risk_free)
+    with pytest.raises(ValueError, match=r"risk premia.*full column rank"):
+        mod.fit(cov_type="kernel", bandwidth=1, debiased=False)
+
+
+@pytest.mark.parametrize("risk_free", [False, True])
+@pytest.mark.parametrize("units", [1.0, 1e12])
+def test_identified_premia_with_different_units(risk_free, units):
+    h = hadamard(64).astype(float)
+    f = h[:, 1:3]
+    b = np.c_[np.arange(1.0, 5.0), np.array([1, 1, -1, -1]) * 1e-4]
+    p = f @ b.T + h[:, 4:8] + b @ [0.125, 0.25] + 0.5 * risk_free
+    res = LinearFactorModel(p, f * [1, units], risk_free=risk_free).fit()
+    expected = [0.125, 0.25 * units]
+    if risk_free:
+        expected.insert(0, 0.5)
+    assert_allclose(res.risk_premia, expected, rtol=1e-10)
+
+
+def test_nearly_collinear_loadings():
+    h = hadamard(64).astype(float)
+    f = h[:, 1:3]
+    b = np.arange(1.0, 5.0)
+    betas = np.c_[b, 2 * b + 1e-6 * np.array([1, -1, 1, -1])]
+    p = f @ betas.T + h[:, 4:8] + betas @ [0.25, 0.5]
+    res = LinearFactorModel(p, f).fit()
+    assert_allclose(res.risk_premia, [0.25, 0.5], rtol=1e-8)
+
+
+def test_gmm_explicit_start_does_not_require_two_pass_fit(data, monkeypatch):
+    portfolios, factors = data
+    mod = LinearFactorModelGMM(portfolios, factors)
+    two_pass = LinearFactorModel(portfolios, factors).fit()
+    start = np.r_[
+        two_pass.betas.to_numpy().ravel(), two_pass.risk_premia, factors.mean(0)
+    ]
+
+    def unexpected_fit(*args, **kwargs):
+        pytest.fail("The starting values were supplied")
+
+    monkeypatch.setattr(LinearFactorModel, "fit", unexpected_fit)
+    mod.fit(starting=start, disp=0, steps=1)
+
+
+@pytest.mark.parametrize("units", [1e-15, 1e15])
+@pytest.mark.parametrize("risk_free", [False, True])
+def test_factor_units_and_first_stage_intercept(units, risk_free):
+    # The first-stage solver can also drop a column on account of its units.
+    h = hadamard(64).astype(float)
+    b = np.arange(1.0, 5.0)
+    f = (1 + h[:, 1:2]) * units
+    p = h[:, 4:8] + np.outer(h[:, 1], b) + 0.25 * b + 0.5 * risk_free
+    res = LinearFactorModel(p, f, risk_free=risk_free).fit()
+    assert_allclose(res.betas.to_numpy().ravel() * units, b, rtol=1e-12)
+    assert_allclose(res.risk_premia.iloc[-1] / units, 0.25, rtol=1e-12)
+
+
+@pytest.mark.parametrize("risk_free", [False, True])
+def test_identification_with_one_large_portfolio(risk_free):
+    # The first portfolio only contains residual variation. Its units
+    # should not obscure the factor loadings of the other portfolios.
+    h = hadamard(64).astype(float)
+    f = h[:, 1:3]
+    b = np.array([[0, 0], [1, 0], [0, 0.001], [0, -0.001]])
+    p = (h[:, 4:8] + f @ b.T + b @ [0.25, 0.5]) * [1e12, 1, 1, 1]
+    res = LinearFactorModel(p, f, risk_free=risk_free).fit()
+    assert np.isfinite(res.risk_premia).all()
