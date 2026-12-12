@@ -10,6 +10,8 @@ LSMR options could get the residuals of a model that used different options.
 
 from linearmodels.compat.scipy import csc_array
 
+from unittest.mock import Mock
+
 import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
@@ -378,13 +380,16 @@ def test_options_key():
     assert _options_key({}) == ()
 
 
-def _unexpected_lsmr(*args, **kwargs):
-    pytest.fail("The residuals of y and x should have been cached")
+@pytest.fixture
+def lsmr_spy(monkeypatch):
+    spy = Mock(wraps=absorbing.lsmr)
+    monkeypatch.setattr(absorbing, "lsmr", spy)
+    return spy
 
 
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("weighted", [False, True])
-def test_cache_categorical_interactions(reverse, weighted, monkeypatch):
+def test_cache_categorical_interactions(reverse, weighted, lsmr_spy):
     # The two partitions share a category and have no continuous regressors.
     rng = np.random.default_rng(220)
     a, b, c = np.indices((3, 4, 5)).reshape(3, -1)
@@ -400,7 +405,9 @@ def test_cache_categorical_interactions(reverse, weighted, monkeypatch):
     first, second = (c, b) if reverse else (b, c)
     fit(pd.DataFrame({"a": a, "first": first}).astype("category"))
     frame = pd.DataFrame({"a": a, "second": second}).astype("category")
+    lsmr_spy.reset_mock()
     cached = fit(frame)
+    assert lsmr_spy.call_count == 2
     uncached = fit(frame, use_cache=False)
 
     # Weighted least squares with an explicit dummy for every observed cell.
@@ -413,8 +420,9 @@ def test_cache_categorical_interactions(reverse, weighted, monkeypatch):
         assert_allclose(result.resids, y - z @ coef, rtol=1e-12, atol=1e-12)
 
     # Reordering the same categories preserves the projection and both cache hits.
-    monkeypatch.setattr(absorbing, "lsmr", _unexpected_lsmr)
+    lsmr_spy.reset_mock()
     again = fit(frame[["second", "a"]])
+    lsmr_spy.assert_not_called()
     assert_allclose(again.params, cached.params, rtol=1e-12, atol=1e-12)
 
 
@@ -445,7 +453,7 @@ def test_cache_single_category_interaction(data):
     assert_same(fit(True), fit(False))
 
 
-def test_cache_interaction_order_with_initial_values(data, monkeypatch):
+def test_cache_interaction_order_with_initial_values(data, lsmr_spy):
     # The starting coefficients are positional. Changing the order of the
     # categories changes which coefficient goes with each dummy.
     ngroups = data.cat.drop_duplicates().shape[0]
@@ -457,8 +465,11 @@ def test_cache_interaction_order_with_initial_values(data, monkeypatch):
 
     fit(data.cat)
     reordered = data.cat[["h", "g"]]
+    lsmr_spy.reset_mock()
     cached = fit(reordered)
+    assert lsmr_spy.call_count == 1 + data.x.shape[1]
     assert_same(cached, fit(reordered, use_cache=False))
 
-    monkeypatch.setattr(absorbing, "lsmr", _unexpected_lsmr)
+    lsmr_spy.reset_mock()
     assert_same(cached, fit(reordered))
+    lsmr_spy.assert_not_called()
