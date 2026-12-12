@@ -406,7 +406,7 @@ def span_case(kind, seed):
 
 
 @pytest.mark.parametrize("method", ["pinv", "qr"])
-@pytest.mark.parametrize("kind, seed", SPAN_CASES)
+@pytest.mark.parametrize(("kind", "seed"), SPAN_CASES)
 def test_kappa_of_one_regressor_in_the_span_of_the_instruments(kind, seed, method):
     # The minimum of the ratio of LIML is attained by OLS, so that kappa is
     # SSR(y | exog, x) / SSR(y | exog, instruments), and the model is valid
