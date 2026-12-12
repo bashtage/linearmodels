@@ -2,6 +2,7 @@ import linearmodels.compat.statsmodels
 from linearmodels.compat.statsmodels import Summary
 
 import copy
+from functools import partial
 import warnings
 
 import numpy as np
@@ -210,6 +211,44 @@ def test_gmm_iter(data):
     assert res.iterations > 2
     # This is just a quick smoke check of results
     get_all(res)
+
+
+@pytest.mark.parametrize(
+    ("path", "bandwidth"),
+    [
+        ("IV2SLS covariance", np.nan),
+        ("IV2SLS covariance", np.inf),
+        ("IVGMM weight", np.nan),
+        ("IVGMM weight", np.inf),
+        ("IVGMM covariance", np.nan),
+        ("IVGMM covariance", np.inf),
+    ],
+)
+def test_kernel_nonfinite_bandwidth(data, path, bandwidth):
+    if path == "IV2SLS covariance":
+        mod = IV2SLS(data.dep, data.exog, data.endog, data.instr)
+        fit = partial(mod.fit, cov_type="kernel", bandwidth=bandwidth)
+    elif path == "IVGMM weight":
+        fit = partial(
+            IVGMM,
+            data.dep,
+            data.exog,
+            data.endog,
+            data.instr,
+            weight_type="kernel",
+            bandwidth=bandwidth,
+        )
+    else:
+        mod = IVGMM(
+            data.dep,
+            data.exog,
+            data.endog,
+            data.instr,
+            weight_type="robust",
+        )
+        fit = partial(mod.fit, cov_type="kernel", bandwidth=bandwidth)
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        fit()
 
 
 def test_gmm_cue(small_data):

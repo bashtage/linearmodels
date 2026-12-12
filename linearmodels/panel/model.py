@@ -86,6 +86,7 @@ from linearmodels.shared.utility import (
     ensure_unique_column,
     model_matrix_from_spec,
     panel_to_frame,
+    set_missing_rows,
 )
 from linearmodels.shared.weights import check_weights, normalize_weights
 from linearmodels.typing import BoolArray
@@ -424,7 +425,9 @@ class PanelFormulaParser:
         else:
             mm = model_matrix_from_spec(spec, self._data.dataframe, self._context)
         self._model_specs[name] = mm.model_spec
-        return DataFrame(mm)
+        return set_missing_rows(
+            DataFrame(mm), mm.model_spec, self._data.dataframe, self._context
+        )
 
     @property
     def model_specs(self) -> dict[str, ModelSpec]:
@@ -1952,6 +1955,13 @@ class PooledOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import PooledOLS
@@ -2834,6 +2844,15 @@ class PanelOLS(_PanelModelBase):
         -------
         PanelOLS
             Model specified using the formula.
+
+        Notes
+        -----
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------
@@ -4138,6 +4157,13 @@ class BetweenOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import BetweenOLS
@@ -4693,6 +4719,13 @@ class FirstDifferenceOLS(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import FirstDifferenceOLS
@@ -4877,6 +4910,13 @@ class RandomEffects(_PanelModelBase):
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
 
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
+
         Examples
         --------
         >>> from linearmodels import RandomEffects
@@ -5036,7 +5076,15 @@ class RandomEffects(_PanelModelBase):
         with the others in the means of the entities (the year dummies and the
         constant in a balanced panel) is not in the between regression. A
         ``ValueError`` is raised if either regression has no residual degrees of
-        freedom, since the variances cannot be estimated.
+        freedom, since the variances cannot be estimated. If both estimated
+        variances are zero, the fit is pooled least squares, with theta and the
+        reported share of variance due to effects both set to zero.
+
+        .. versionchanged:: 7.2
+
+           If both estimated variances are zero, the fit is pooled least squares.
+           Earlier versions divided 0 by 0 and raised a ``ValueError`` or a
+           ``ZeroDivisionError``, depending on the platform.
 
         .. versionchanged:: 7.1
 
@@ -5177,9 +5225,14 @@ class RandomEffects(_PanelModelBase):
         else:
             t_bar = neffects / ((1.0 / t).sum())
             sigma2_u = max(0, ssr / df_between - sigma2_e / t_bar)
-        rho = sigma2_u / (sigma2_u + sigma2_e)
-
-        theta = 1.0 - np.sqrt(sigma2_e / (t * sigma2_u + sigma2_e))
+        if sigma2_u == 0 and sigma2_e == 0:
+            # With no variation in the errors, use pooled least squares. This also
+            # follows the PanelOLS convention for the share of a zero variance.
+            rho = 0.0
+            theta = np.zeros_like(t, dtype=float)
+        else:
+            rho = sigma2_u / (sigma2_u + sigma2_e)
+            theta = 1.0 - np.sqrt(sigma2_e / (t * sigma2_u + sigma2_e))
         theta_out = DataFrame(theta, columns=["theta"], index=wybar.index)
         wy: linearmodels.typing.data.Float64Array = np.asarray(
             root_w * self.dependent.values2d, dtype=float
@@ -5827,6 +5880,13 @@ class FamaMacBeth(_PanelModelBase):
         -----
         Unlike standard  formula syntax, it is necessary to explicitly include
         a constant using the constant indicator (1)
+
+        .. versionchanged:: 7.2
+
+           A missing value of a categorical variable, such as ``C(g)`` or a column
+           of strings, is a missing value of its observation, which is dropped. It
+           was encoded as zeros in all of the dummy variables, which kept the
+           observation in the base level.
 
         Examples
         --------

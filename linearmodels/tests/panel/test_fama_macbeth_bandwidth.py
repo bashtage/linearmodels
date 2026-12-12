@@ -124,7 +124,7 @@ def panel():
     return make_panel()
 
 
-@pytest.mark.parametrize("bandwidth", [NPERIOD, NPERIOD + 1, 50, np.inf])
+@pytest.mark.parametrize("bandwidth", [NPERIOD, NPERIOD + 1, 50])
 @pytest.mark.parametrize("kernel", KERNELS)
 def test_bandwidth_not_below_the_number_of_periods_raises(panel, kernel, bandwidth):
     y, x = panel
@@ -133,6 +133,14 @@ def test_bandwidth_not_below_the_number_of_periods_raises(panel, kernel, bandwid
     match += rf"number of time periods that are used, {NPERIOD}\."
     with pytest.raises(ValueError, match=match):
         mod.fit(cov_type="kernel", kernel=kernel, bandwidth=bandwidth)
+
+
+@pytest.mark.parametrize("bandwidth", [np.nan, np.inf, -np.inf])
+def test_nonfinite_bandwidth_raises(panel, bandwidth):
+    y, x = panel
+    mod = FamaMacBeth(y, x)
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        mod.fit(cov_type="kernel", bandwidth=bandwidth)
 
 
 @pytest.mark.parametrize("debiased", [True, False])

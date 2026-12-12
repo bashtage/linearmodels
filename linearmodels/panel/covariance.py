@@ -432,11 +432,11 @@ class DriscollKraay(HomoskedasticCovariance):
     Raises
     ------
     ValueError
-        If the bandwidth is negative, or if it, or the default bandwidth if none
-        is given, is not below the number of time periods. It is also raised if
-        the model has no residual degrees of freedom: the number of observations
-        less ``extra_df``, and less the number of regressors if ``debiased`` is
-        True, is not positive.
+        If the bandwidth is negative or not finite, or if it, or the default
+        bandwidth if none is given, is not below the number of time periods. It is
+        also raised if the model has no residual degrees of freedom: the number of
+        observations less ``extra_df``, and less the number of regressors if
+        ``debiased`` is True, is not positive.
     UnknownOptionError
         If ``kernel`` is not one of the supported names. It is both a
         ``ValueError`` and a ``KeyError``.
@@ -615,9 +615,10 @@ class ACCovariance(HomoskedasticCovariance):
     Raises
     ------
     ValueError
-        If the bandwidth is negative, or if the model has no residual degrees
-        of freedom: the number of observations less ``extra_df``, and less the
-        number of regressors if ``debiased`` is True, is not positive.
+        If the bandwidth is negative or not finite, or if the model has no
+        residual degrees of freedom: the number of observations less ``extra_df``,
+        and less the number of regressors if ``debiased`` is True, is not
+        positive.
     UnknownOptionError
         If ``kernel`` is not one of the supported names. It is both a
         ``ValueError`` and a ``KeyError``.

@@ -1,3 +1,4 @@
+from functools import partial
 from itertools import product
 
 import numpy as np
@@ -311,6 +312,26 @@ def test_kernel_equiv(data):
     rob_mod = IVSystemGMM(data.eqns, weight_type="robust")
     rob_res = rob_mod.fit(cov_type="robust", debiased=True)
     assert_allclose(res.tstats, rob_res.tstats)
+
+
+@pytest.mark.parametrize(
+    ("path", "bandwidth"),
+    [
+        ("weight", np.nan),
+        ("weight", np.inf),
+        ("covariance", np.nan),
+        ("covariance", np.inf),
+    ],
+)
+def test_kernel_nonfinite_bandwidth(path, bandwidth):
+    eqns = generate_3sls_data_v2(k=2)
+    if path == "weight":
+        fit = partial(IVSystemGMM, eqns, weight_type="kernel", bandwidth=bandwidth)
+    else:
+        mod = IVSystemGMM(eqns, weight_type="robust")
+        fit = partial(mod.fit, cov_type="kernel", bandwidth=bandwidth)
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        fit()
 
 
 def test_kernel_optimal_bandwidth(data):
