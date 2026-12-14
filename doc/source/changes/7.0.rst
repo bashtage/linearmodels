@@ -91,6 +91,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
   it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
   weight type other than "unadjusted" (:issue:`885`).
+- ``IVGMM.fit`` raises a ``ValueError`` if ``iter_limit`` is less than 1 or ``tol`` is
+  negative, NaN or infinite. 7.1 returned the one-step estimates, as with
+  ``iter_limit=1``, for an ``iter_limit`` less than 1, and also for a NaN, infinite or
+  large negative ``tol``, even when more steps were requested. A small negative ``tol``
+  turned off the convergence test (:issue:`907`).
 
 .. rubric:: Bug fixes
 
