@@ -58,6 +58,44 @@ def test_dummy_last():
     assert_array_equal(np.squeeze(np.asarray(out.sum(0), dtype=np.int32)), expected)
 
 
+@pytest.mark.parametrize(
+    ("drop", "expected"),
+    [
+        (
+            "first",
+            [
+                [0, 0, 0],
+                [1, 0, 1],
+                [0, 1, 0],
+                [0, 0, 1],
+                [1, 0, 0],
+                [0, 1, 1],
+            ],
+        ),
+        (
+            "last",
+            [
+                [1, 0, 1],
+                [0, 1, 0],
+                [0, 0, 1],
+                [1, 0, 0],
+                [0, 1, 1],
+                [0, 0, 0],
+            ],
+        ),
+    ],
+)
+def test_dummy_drop_all(dummy_format, drop, expected):
+    code, expected_type = dummy_format
+    cats = np.array([[0, 0], [1, 1], [2, 0], [0, 1], [1, 0], [2, 1]])
+    out, cond = dummy_matrix(
+        cats, output_format=code, drop=drop, drop_all=True, precondition=False
+    )
+    assert isinstance(out, expected_type)
+    assert_array_equal(out.toarray(), expected)
+    assert_array_equal(cond, np.ones(3))
+
+
 def test_invalid_format():
     cats = np.zeros([10, 1], dtype=np.int8)
     cats[5:, 0] = 1
