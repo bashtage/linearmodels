@@ -717,6 +717,25 @@ class _LinearFactorModelBase(_FactorModelBase):
         return nobs, nf, nport, nrf, s1, s2, s3
 
 
+def _full_rank_lstsq(
+    x: linearmodels.typing.data.Float64Array,
+    y: linearmodels.typing.data.Float64Array,
+) -> linearmodels.typing.data.Float64Array:
+    """Solve a full-rank regression, retrying in scaled units if necessary."""
+    coef, _, rank, _ = lstsq(x, y, rcond=None)
+    if rank < x.shape[1]:
+        # A change in units alone can make the solver drop a column.
+        scale = np.max(np.abs(x), axis=0)
+        if np.all(scale > 0):
+            coef, _, rank, _ = lstsq(x / scale, y, rcond=None)
+            coef = coef / scale[:, None]
+        if rank < x.shape[1]:
+            raise ValueError(
+                "The regressors do not have full column rank to working precision."
+            )
+    return coef.astype(float, copy=False)
+
+
 class LinearFactorModel(_LinearFactorModelBase):
     r"""
     Linear factor model estimator.
@@ -767,6 +786,11 @@ class LinearFactorModel(_LinearFactorModelBase):
     where :math:`\bar{r}_i` is the average excess return to portfolio i and
     :math:`\lambda_0` is only included if estimating the risk-free rate. GLS
     is used in the second stage if ``sigma`` is provided.
+
+    The risk premia are identified only if the second-stage regressors have
+    full column rank, including the constant when estimating the risk-free
+    rate. A positive definite GLS weight does not change this condition.
+    See Kan, Robotti and Shanken (2013).
 
     The model is tested using the estimated values
     :math:`\hat{\alpha}_i=\hat{\eta}_i`, the pricing errors. With :math:`N`
@@ -858,6 +882,12 @@ class LinearFactorModel(_LinearFactorModelBase):
     Dates and time deltas are compared by value, so that the same dates at
     different resolutions, e.g., ``datetime64[us]`` and ``datetime64[ns]``, are
     the same labels.
+
+    References
+    ----------
+    Kan, R., C. Robotti and J. Shanken (2013). Pricing Model Performance and
+    the Two-Pass Cross-Sectional Regression Methodology. Journal of Finance,
+    68, 2617-2649.
     """
 
     def __init__(
@@ -987,6 +1017,8 @@ class LinearFactorModel(_LinearFactorModelBase):
             If ``cov_type`` or ``kernel`` is not supported. It is both a
             ``KeyError`` and a ``ValueError``.
         ValueError
+            If the estimated loadings, including a constant if ``risk_free`` is
+            True, do not have full column rank in the second stage.
             If ``debiased`` is True and the number of observations is not larger
             than the number of factors plus one, or if the bandwidth is selected
             from the data and there are too few observations. See Notes.
@@ -1020,7 +1052,7 @@ class LinearFactorModel(_LinearFactorModelBase):
 
         # Step 1, n regressions to get B
         fc = np.c_[np.ones((nobs, 1)), f]
-        b = lstsq(fc, p, rcond=None)[0].astype(float)  # nf+1 by np
+        b = _full_rank_lstsq(fc, p)
         eps = p - fc @ b
         if excess_returns:
             betas = b[1:].T
@@ -1028,8 +1060,25 @@ class LinearFactorModel(_LinearFactorModelBase):
             betas = b.T.copy()
             betas[:, 0] = 1.0
 
+        # In the QR decomposition of [1, f], the projections on the last
+        # nf columns of Q are the loadings in a basis independent of factor
+        # units. Measure rounding error relative to each portfolio, since
+        # a zero loading can be estimated as a column of rounding errors.
+        scale = np.linalg.norm(p, axis=0)
+        scale[scale == 0] = 1
+        loadings = (np.linalg.qr(fc)[0][:, 1:].T @ p) / scale
+        if self._risk_free:
+            # Apply the same portfolio scaling to the column of ones.
+            loadings = np.vstack((scale.min() / scale, loadings))
+        tol = max(p.shape) * np.finfo(float).eps
+        if np.linalg.matrix_rank(loadings, tol=tol) < betas.shape[1]:
+            raise ValueError(
+                "The risk premia are not identified. The second-stage regressors "
+                "do not have full column rank."
+            )
+
         sigma_m12 = self._sigma_m12
-        lam = lstsq(sigma_m12 @ betas, sigma_m12 @ p.mean(0)[:, None], rcond=None)[0]
+        lam = _full_rank_lstsq(sigma_m12 @ betas, sigma_m12 @ p.mean(0)[:, None])
         expected = betas @ lam
         pricing_errors = p - expected.T
         # Moments
@@ -1424,7 +1473,7 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
             Flag indicating whether to debias the covariance estimator using
             a degree of freedom adjustment. The default is True.
         starting : array_like, optional
-            Starting values to use in optimization.  If not provided, 2SLS
+            Starting values to use in optimization. If not provided, two-pass
             estimates are used.
         opt_options : dict, optional
             Additional options to pass to scipy.optimize.minimize when
@@ -1447,7 +1496,8 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
             If ``cov_type`` or ``kernel`` is not supported. It is both a
             ``KeyError`` and a ``ValueError``.
         ValueError
-            If ``starting`` does not have one element for each parameter, or if
+            If ``starting`` is omitted and the two-pass estimates used as starting
+            values are not identified, if ``starting`` has the wrong shape, or if
             the bandwidth is selected from the data and there are too few
             observations. See Notes.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
@@ -1477,24 +1527,23 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
         k = self.factors.shape[1]
         excess_returns = not self._risk_free
         nrf = int(not bool(excess_returns))
-        # 1. Starting Values - use 2 pass
-        mod = LinearFactorModel(
-            self.portfolios, self.factors, risk_free=self._risk_free
-        )
-        # The starting values do not use the covariance, which cannot be debiased
-        # if there are no residual degrees of freedom in the first stage
-        res = mod.fit(debiased=False)
-        betas_1d = np.asarray(res.betas).ravel()
-        lam = np.asarray(res.risk_premia)
-        mu = self.factors.ndarray.mean(0)
-        sv = np.r_[betas_1d, lam, mu][:, None]
-        if starting is not None:
-            starting = np.asarray(starting)
-            if starting.ndim == 1:
-                starting = starting[:, None]
-            if starting.shape != sv.shape:
-                raise ValueError(f"Starting values must have {sv.shape} elements.")
-            sv = starting
+        # Only the default starting values require an identified two-pass fit.
+        if starting is None:
+            mod = LinearFactorModel(
+                self.portfolios, self.factors, risk_free=self._risk_free
+            )
+            res = mod.fit(debiased=False)
+            betas_1d = np.asarray(res.betas).ravel()
+            lam = np.asarray(res.risk_premia)
+            mu = self.factors.ndarray.mean(0)
+            sv = np.r_[betas_1d, lam, mu][:, None]
+        else:
+            sv = np.asarray(starting)
+            if sv.ndim == 1:
+                sv = sv[:, None]
+            shape = (n * k + 2 * k + nrf, 1)
+            if sv.shape != shape:
+                raise ValueError(f"Starting values must have {shape} elements.")
 
         g = self._moments(sv, excess_returns)
         g -= g.mean(0)[None, :] if center else 0
