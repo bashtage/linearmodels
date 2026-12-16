@@ -67,6 +67,11 @@ def test_kernel_parzen():
     assert_allclose(w(10), kernel_weight_parzen(10), rtol=1e-12)
 
 
+def test_kernel_qs_zero_bandwidth():
+    assert_equal(kernel_weight_quadratic_spectral(0, 0), [1.0])
+    assert_equal(kernel_weight_quadratic_spectral(0, 3), [1.0, 0.0, 0.0, 0.0])
+
+
 def test_kernel_qs():
     def w(k, n):
         w = np.empty(n + 1)
