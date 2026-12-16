@@ -34,8 +34,15 @@ from statsmodels.iolib.summary import SimpleTable, fmt_2cols, fmt_params
 from statsmodels.iolib.table import default_txt_fmt
 
 import linearmodels
+from linearmodels.iv._tf import _tf_critical_value
 from linearmodels.iv._utility import annihilate, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
+from linearmodels.iv.covariance import (
+    ClusteredCovariance,
+    HeteroskedasticCovariance,
+    HomoskedasticCovariance,
+    KernelCovariance,
+)
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
 from linearmodels.shared.hypotheses import (
@@ -1373,6 +1380,108 @@ class IVResults(_CommonIVResults):
     ) -> None:
         super().__init__(results, model)
         self._kappa = results.get("kappa", 1)
+
+    def tf_conf_int(self, level: float = 0.95) -> DataFrame:
+        """
+        Construct a tF confidence interval for the endogenous coefficient.
+
+        Parameters
+        ----------
+        level : float, optional
+            Confidence level. The default is 0.95. The supported levels are 0.75,
+            0.8, 0.85, 0.875, 0.9, 0.925, 0.94, 0.95, 0.96, 0.97, 0.975, 0.98,
+            0.99, 0.995, 0.998, 0.999, 0.9995 and 0.9999.
+
+        Returns
+        -------
+        DataFrame
+            Lower and upper bounds for the endogenous regressor's coefficient.
+            The columns are ``lower`` and ``upper``. When the first-stage
+            statistic is at or below the squared normal critical value for
+            the requested level, the bounds are negative and positive infinity.
+
+        Raises
+        ------
+        ValueError
+            If the model is not IV2SLS with constant weights, one endogenous
+            regressor and one excluded instrument, or the level is unsupported.
+            The covariance must be unadjusted, heteroskedasticity-robust,
+            clustered or kernel (HAC), with ``debiased=False``.
+
+        See Also
+        --------
+        conf_int
+            Construct conventional confidence intervals for all coefficients.
+        first_stage
+            Access first-stage regressions and diagnostics.
+
+        Notes
+        -----
+        The tF procedure of Lee et al. [1]_ adjusts the critical value using
+        the squared first-stage t statistic. It provides asymptotic inference
+        robust to weak identification under the single-instrument IV model's
+        assumptions. It does not address invalid instruments or guarantee
+        finite-sample coverage.
+
+        The critical values are computed from the construction in Appendix B.3
+        of [1]_, not interpolated from its rounded printed tables. At 95%, the
+        interval is finite for F above the squared normal critical value,
+        about 3.8415, so also for F between it and 4, where the printed table
+        starts.
+
+        The critical value stops falling at the F where it reaches the normal
+        critical value (levels through 0.95) or the largest F that Property (C)
+        of [1]_ allows (levels from 0.97). At 0.96 a numerical search determined
+        the cutoff. Numerical integration checked the rejection probability
+        over a grid of nuisance parameters. This does not prove a uniform size
+        bound.
+
+        This method does not define p-values. The coefficient
+        estimate, reported standard error and conventional inference are not
+        changed.
+
+        .. versionadded:: 7.2
+
+        References
+        ----------
+        .. [1] Lee, D. S., J. McCrary, M. J. Moreira, and J. Porter (2022).
+           "Valid t-Ratio Inference for IV." American Economic Review,
+           112(10), 3260-3290. https://doi.org/10.1257/aer.20211063.
+           Author version: https://eml.berkeley.edu/~jmccrary/LMMP_2_15_22.pdf.
+        """
+        if (
+            self.method != "IV-2SLS"
+            or self.model.endog.shape[1] != 1
+            or self.model.instruments.shape[1] != 1
+        ):
+            raise ValueError(
+                "tF inference requires IV2SLS with one endogenous regressor "
+                "and one excluded instrument."
+            )
+        if self.debiased or type(self._cov_estimator) not in (
+            HomoskedasticCovariance,
+            HeteroskedasticCovariance,
+            ClusteredCovariance,
+            KernelCovariance,
+        ):
+            raise ValueError(
+                "tF inference requires unadjusted, robust, clustered or kernel covariance "
+                "with debiased=False."
+            )
+        if (self.model.weights.ndarray != 1).any():
+            raise ValueError("tF inference does not support nonconstant weights.")
+
+        name = self.model.endog.cols[0]
+        first_stage = self.first_stage.individual[str(name)]
+        estimate = float(self.params.iloc[-1])
+        first_t = float(first_stage.tstats.iloc[-1])
+        critical = _tf_critical_value(first_t * first_t, level)
+        half_width = critical * float(self.std_errors.iloc[-1])
+        return DataFrame(
+            [[estimate - half_width, estimate + half_width]],
+            index=self.params.index[-1:],
+            columns=["lower", "upper"],
+        )
 
     def anderson_rubin_wald(
         self, value: float | linearmodels.typing.data.ArrayLike | None = None
