@@ -3202,8 +3202,10 @@ class PanelOLS(_PanelModelBase):
                     return False
         return True
 
-    def _determine_df_adjustment(
+    def _determine_extra_df(
         self,
+        neffects: int,
+        effect_groups: list[int],
         cov_type: str,
         **cov_config: (
             bool
@@ -3213,24 +3215,49 @@ class PanelOLS(_PanelModelBase):
             | DataFrame
             | PanelData
         ),
-    ) -> bool:
-        if cov_type != "clustered" or not self._has_effect:
-            return True
-        num_effects = self.entity_effects + self.time_effects
-        if self.other_effects:
-            assert self._other_effect_cats is not None
-            num_effects += self._other_effect_cats.shape[1]
+    ) -> int:
+        """
+        The degrees of freedom of the effects that the covariance counts
 
+        Parameters
+        ----------
+        neffects : int
+            The degrees of freedom of all of the effects.
+        effect_groups : list[int]
+            The number of groups of each effect, in the order of _collect_effects.
+        cov_type : str
+            The covariance estimator.
+        **cov_config
+            The options of the covariance estimator, with the clusters set up.
+
+        Returns
+        -------
+        int
+            neffects, unless the covariance is clustered and some of the effects
+            are nested in the clusters. The nested effects are not counted, since
+            they are purged from the scores of the clusters, and nor is the constant,
+            which is in their span. Each of the other effects counts its number of
+            groups less one, so that the result does not depend on the order of
+            the effects. A single nested effect counts nothing.
+        """
+        if cov_type != "clustered" or not self._has_effect:
+            return neffects
         clusters = cov_config.get("clusters", None)
         if clusters is None:  # No clusters
-            return True
-
+            return neffects
+        clusters = cast("linearmodels.typing.data.IntArray", clusters)
         effects = self._collect_effects()
-        if num_effects == 1:
-            return not self._is_effect_nested(
-                effects, cast("linearmodels.typing.data.IntArray", clusters)
-            )
-        return True  # Default case for 2-way -- not completely clear
+        nested = [
+            self._is_effect_nested(effects[:, [i]], clusters)
+            for i in range(effects.shape[1])
+        ]
+        if not any(nested):
+            return neffects
+        return sum(
+            groups - 1
+            for groups, is_nested in zip(effect_groups, nested, strict=True)
+            if not is_nested
+        )
 
     def fit(
         self,
@@ -3405,10 +3432,11 @@ class PanelOLS(_PanelModelBase):
         freedom, which is ``extra_df`` of the covariance estimator. If d is
         the number of effects, the covariance is scaled by n / (n - d - k)
         if ``debiased`` is True and by n / (n - d) if it is False. If
-        ``auto_df`` is True, the effects are not counted when the model has
-        a single effect that is nested in the clusters. Use ``auto_df=False``
-        and ``count_effects`` to choose. Since ``extra_df`` is set from the
-        effects, it is not a keyword argument of ``fit``.
+        ``auto_df`` is True, the effects that are nested in the clusters are
+        not counted, and if some are, each of the other effects counts its
+        number of groups less one. Use ``auto_df=False`` and ``count_effects``
+        to choose. Since ``extra_df`` is set from the effects, it is not a
+        keyword argument of ``fit``.
 
         .. versionchanged:: 7.1
 
@@ -3424,9 +3452,18 @@ class PanelOLS(_PanelModelBase):
         two-way clusters (entity, industry) if every entity is in one industry,
         and they are not nested in the clusters (entity, time), as an entity has
         observations in several periods. They are counted in the degrees of
-        freedom then. The effects are always counted if the model has more than
-        one effect or the covariance is not clustered. See
-        :ref:`panel-small-sample`.
+        freedom then. With entity and time effects and ``cluster_entity=True``,
+        the entity effects are not counted and the time effects count the number
+        of periods less one. The effects are always counted if the covariance is
+        not clustered. See :ref:`panel-small-sample`.
+
+        .. versionchanged:: 7.2
+
+           The effects that are nested in the clusters are not counted when the
+           model has more than one effect. Earlier versions counted every effect
+           of such a model, for example the entity effects of a model with entity
+           and time effects and ``cluster_entity=True``, which gave larger standard
+           errors. ``auto_df=False`` and ``count_effects=True`` count every effect.
 
         .. versionchanged:: 7.1
 
@@ -3504,18 +3541,23 @@ class PanelOLS(_PanelModelBase):
                 )
 
         neffects = 0
+        # The number of groups of each effect, in the order of _collect_effects
+        effect_groups: list[int] = []
         drop_first = self.has_constant
         if self.entity_effects:
             neffects += self.dependent.nentity - drop_first
+            effect_groups.append(self.dependent.nentity)
             drop_first = True
         if self.time_effects:
             neffects += self.dependent.nobs - drop_first
+            effect_groups.append(self.dependent.nobs)
             drop_first = True
         if self.other_effects:
             assert self._other_effect_cats is not None
             oe = self._other_effect_cats.dataframe
             for c in oe:
                 neffects += oe[c].nunique() - drop_first
+                effect_groups.append(oe[c].nunique())
                 drop_first = True
 
         has_effects = self.entity_effects or self.time_effects or self.other_effects
@@ -3562,8 +3604,11 @@ class PanelOLS(_PanelModelBase):
         df_model = x.shape[1] + neffects
         df_resid = nobs - df_model
         if auto_df:
-            count_effects = self._determine_df_adjustment(cov_type, **cov_config)
-        extra_df = neffects if count_effects else 0
+            extra_df = self._determine_extra_df(
+                neffects, effect_groups, cov_type, **cov_config
+            )
+        else:
+            extra_df = neffects if count_effects else 0
         cov = setup_covariance_estimator(
             self._cov_estimators,
             cov_type,

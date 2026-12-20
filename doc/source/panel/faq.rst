@@ -86,8 +86,10 @@ Clustered Covariance with Fixed Effects
 =======================================
 When using clustered standard errors and entity effects, it is not necessary
 to adjust for estimated effects. ``PanelOLS`` attempts to detect when this is
-the case and automatically adjust the degree of freedom. This is done when
-the model has a single effect and the effect is nested in the clusters. The
+the case and automatically adjust the degree of freedom. The effects that are
+nested in the clusters are not counted, since they are purged from the scores of
+the clusters, and nor is the constant, which is in their span. If some effects
+are nested, each of the other effects counts its number of groups less one. The
 effects are counted in all other cases. This can be overridden by setting the
 fit option ``auto_df=False`` and then changing the value of ``count_effects``.
 
@@ -106,8 +108,10 @@ enough that the effect is nested in one of them. For example:
   ``cluster_entity=True, cluster_time=True``, are not nested, since an entity
   has observations in several periods. The effects are counted. Time effects with
   these clusters are not nested for the same reason.
-* A model with more than one effect, for example entity and time effects, counts
-  its effects with every clustered covariance.
+* Entity and time effects with ``cluster_entity=True``: the entity effects are
+  nested and are not counted, and the time effects count the number of periods
+  less one. With the clusters (entity, time), neither effect is nested, and both
+  are counted.
 
 .. versionchanged:: 7.1
 
@@ -116,6 +120,13 @@ enough that the effect is nested in one of them. For example:
    same model depended on the order of the variables, for example entity effects with
    the clusters (time, entity) were treated as nested and with (entity, time)
    as not nested.
+
+.. versionchanged:: 7.2
+
+   The effects that are nested in the clusters are not counted when the model has
+   more than one effect. Earlier versions counted every effect of such a model, for
+   example the entity effects of a model with entity and time effects and
+   ``cluster_entity=True``.
 
 .. _panel-ac-lags:
 
