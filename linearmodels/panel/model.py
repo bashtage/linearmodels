@@ -5593,8 +5593,10 @@ class FamaMacBeth(_PanelModelBase):
             not one of the supported names, whether or not ``bandwidth`` is
             given. It is both a ``ValueError`` and a ``KeyError``.
         ValueError
-            If ``cov_type`` is "kernel" and ``bandwidth`` is not below T, the
-            number of periods that are used. It is also raised if it is "kernel",
+            If ``debiased`` is True and only one cross-sectional regression can be
+            estimated, so that the model has no residual degrees of freedom. It is
+            also raised if ``cov_type`` is "kernel" and ``bandwidth`` is not below
+            T, the number of periods that are used, or if it is "kernel",
             ``bandwidth`` is not provided and T is below the number that the
             automatic bandwidth needs, or the automatic bandwidth is not finite.
 
@@ -5637,6 +5639,14 @@ class FamaMacBeth(_PanelModelBase):
         is False, the statistic is compared with a chi-squared distribution with
         k degrees of freedom. See
         :attr:`~linearmodels.panel.results.FamaMacBethResults.f_statistic_robust`.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if ``debiased`` is True and only one
+           cross-sectional regression can be estimated, since the covariance then
+           has no residual degrees of freedom. Earlier versions returned NaN
+           standard errors with a ``RuntimeWarning``. With ``debiased=False`` the
+           estimates are returned, and their standard errors are zero.
 
         .. versionchanged:: 7.1
 
