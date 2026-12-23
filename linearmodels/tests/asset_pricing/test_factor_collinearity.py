@@ -17,7 +17,6 @@ from linearmodels.asset_pricing.model import (
     LinearFactorModel,
     LinearFactorModelGMM,
     TradedFactorModel,
-    _full_rank_lstsq,
 )
 
 MODELS = [TradedFactorModel, LinearFactorModel, LinearFactorModelGMM]
@@ -148,15 +147,28 @@ def test_single_factor_with_no_identifying_variation(risk_free):
         mod.fit(cov_type="kernel", bandwidth=1, debiased=False)
 
 
-@pytest.mark.parametrize("multiple", [0.0, 2.0])
-def test_rank_deficient_loadings_in_least_squares(multiple):
-    # A zero column cannot be scaled. Proportional columns remain
-    # collinear after scaling, even when the mean returns fit exactly.
-    b = np.arange(1.0, 5.0)
-    betas = np.c_[b, multiple * b]
-    mean_returns = betas @ np.array([[0.25], [0.5]])
-    with pytest.raises(ValueError, match="full column rank to working precision"):
-        _full_rank_lstsq(betas, mean_returns)
+@pytest.mark.parametrize("risk_free", [False, True])
+def test_hedged_portfolios(data, risk_free):
+    # Returns hedged to a factor in the sample have loadings of 0 on that factor
+    portfolios, factors = data
+    x = np.c_[np.ones(100), factors]
+    b = np.linalg.lstsq(x, portfolios, rcond=None)[0]
+    hedged = portfolios - factors[:, :1] @ b[1:2]
+    mod = LinearFactorModel(hedged, factors, risk_free=risk_free)
+    with pytest.raises(ValueError, match=r"risk premia.*full column rank"):
+        mod.fit()
+
+
+@pytest.mark.parametrize("risk_free", [False, True])
+def test_portfolio_of_zeros(risk_free):
+    # Accepted if there are more portfolios than observations
+    rng = np.random.default_rng(0)
+    f = rng.standard_normal((20, 1))
+    p = f @ np.linspace(0.5, 1.5, 30)[None] + rng.standard_normal((20, 30))
+    p[:, -1] = 0
+    res = LinearFactorModel(p, f, risk_free=risk_free).fit()
+    assert_allclose(res.betas.iloc[-1], 0, atol=1e-12)  # a loading of 0
+    assert np.isfinite(res.risk_premia_se).all()
 
 
 @pytest.mark.parametrize("risk_free", [False, True])
@@ -183,10 +195,11 @@ def test_nearly_collinear_loadings():
     assert_allclose(res.risk_premia, [0.25, 0.5], rtol=1e-8)
 
 
-def test_gmm_explicit_start_does_not_require_two_pass_fit(data, monkeypatch):
+@pytest.mark.parametrize("risk_free", [False, True])
+def test_gmm_explicit_start_does_not_require_two_pass_fit(data, monkeypatch, risk_free):
     portfolios, factors = data
-    mod = LinearFactorModelGMM(portfolios, factors)
-    two_pass = LinearFactorModel(portfolios, factors).fit()
+    mod = LinearFactorModelGMM(portfolios, factors, risk_free=risk_free)
+    two_pass = LinearFactorModel(portfolios, factors, risk_free=risk_free).fit()
     start = np.r_[
         two_pass.betas.to_numpy().ravel(), two_pass.risk_premia, factors.mean(0)
     ]

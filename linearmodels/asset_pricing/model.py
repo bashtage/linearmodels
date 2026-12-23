@@ -717,23 +717,13 @@ class _LinearFactorModelBase(_FactorModelBase):
         return nobs, nf, nport, nrf, s1, s2, s3
 
 
-def _full_rank_lstsq(
+def _scaled_lstsq(
     x: linearmodels.typing.data.Float64Array,
     y: linearmodels.typing.data.Float64Array,
 ) -> linearmodels.typing.data.Float64Array:
-    """Solve a full-rank regression, retrying in scaled units if necessary."""
-    coef, _, rank, _ = lstsq(x, y, rcond=None)
-    if rank < x.shape[1]:
-        # A change in units alone can make the solver drop a column.
-        scale = np.max(np.abs(x), axis=0)
-        if np.all(scale > 0):
-            coef, _, rank, _ = lstsq(x / scale, y, rcond=None)
-            coef = coef / scale[:, None]
-        if rank < x.shape[1]:
-            raise ValueError(
-                "The regressors do not have full column rank to working precision."
-            )
-    return coef.astype(float, copy=False)
+    """Least squares with scaled columns, so that units do not affect the rank."""
+    scale = np.max(np.abs(x), axis=0)
+    return lstsq(x / scale, y, rcond=None)[0] / scale[:, None]
 
 
 class LinearFactorModel(_LinearFactorModelBase):
@@ -791,6 +781,12 @@ class LinearFactorModel(_LinearFactorModelBase):
     full column rank, including the constant when estimating the risk-free
     rate. A positive definite GLS weight does not change this condition.
     See Kan, Robotti and Shanken (2013).
+
+    .. versionchanged:: 7.2
+
+       ``fit`` raises a ``ValueError`` if the risk premia are not identified. It
+       returned one of the many solutions, usually with standard errors that were
+       NaN or very large.
 
     The model is tested using the estimated values
     :math:`\hat{\alpha}_i=\hat{\eta}_i`, the pricing errors. With :math:`N`
@@ -1052,7 +1048,7 @@ class LinearFactorModel(_LinearFactorModelBase):
 
         # Step 1, n regressions to get B
         fc = np.c_[np.ones((nobs, 1)), f]
-        b = _full_rank_lstsq(fc, p)
+        b = _scaled_lstsq(fc, p)
         eps = p - fc @ b
         if excess_returns:
             betas = b[1:].T
@@ -1078,7 +1074,7 @@ class LinearFactorModel(_LinearFactorModelBase):
             )
 
         sigma_m12 = self._sigma_m12
-        lam = _full_rank_lstsq(sigma_m12 @ betas, sigma_m12 @ p.mean(0)[:, None])
+        lam = _scaled_lstsq(sigma_m12 @ betas, sigma_m12 @ p.mean(0)[:, None])
         expected = betas @ lam
         pricing_errors = p - expected.T
         # Moments
@@ -1532,6 +1528,8 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
             mod = LinearFactorModel(
                 self.portfolios, self.factors, risk_free=self._risk_free
             )
+            # The starting values do not use the covariance, which cannot be debiased
+            # if there are no residual degrees of freedom in the first stage
             res = mod.fit(debiased=False)
             betas_1d = np.asarray(res.betas).ravel()
             lam = np.asarray(res.risk_premia)
