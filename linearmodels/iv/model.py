@@ -725,12 +725,14 @@ class _IVModelBase:
         Whether the residuals are linearly dependent does not depend on the units of
         the variables: the count of observations does not, and the rank is tested on
         residuals that are scaled to have columns of unit length. Kappa is computed
-        from the residuals as they are. Two cases are not covered, see issue 823. With
-        method="pinv", the accuracy of kappa depends on the units of the variables if
-        there are 2 or more endogenous regressors. With either method, a regressor
-        that is exactly a linear combination of the exogenous regressors and
-        instruments, which has residuals that are only rounding error, is not
-        detected.
+        from the residuals as they are. With method="pinv", the accuracy of kappa
+        depends on the units of the variables if there are 2 or more endogenous
+        regressors, see issue 823; method="qr" does not depend on them. An endogenous
+        regressor that is (numerically) a linear combination of the exogenous
+        regressors and instruments, which has residuals on them that are only
+        rounding error, is its own instrument. It is treated as an exogenous
+        regressor when kappa is computed, which does not change kappa, so that the
+        rounding error is not used, see issue 823.
         """
         y, x, z = self._wy, self._wx, self._wz
         is_exog = self._regressor_is_exog
@@ -774,6 +776,30 @@ class _IVModelBase:
             ez = e - z @ (z_dec @ e)
         if same:
             ex1 = ez
+
+        # An endogenous regressor whose residuals on the exogenous regressors and
+        # instruments are only rounding error, relative to its residuals on the
+        # exogenous regressors, is (numerically) a linear combination of the exogenous
+        # regressors and instruments, see issue 823. It is its own instrument, so it is
+        # moved to the exogenous side, which does not change kappa: its residuals on the
+        # exogenous regressors are partialled out of the residuals of the other columns,
+        # and its residuals on the exogenous regressors and instruments, which are only
+        # rounding error, are dropped. With one endogenous regressor, kappa is then
+        # SSR(y | exog, x) / SSR(y | exog, instruments). With 2 or more, the rounding
+        # error is not inverted. The dependent variable is not moved
+        ez_norm = norm(ez, axis=0)
+        ex1_norm = norm(ex1, axis=0)
+        spanned = (ex1_norm > 0) & (ez_norm <= _KAPPA_TOLERANCE * ex1_norm)
+        spanned[0] = False
+        if npany(spanned):
+            keep = ~spanned
+            ex1_spanned = ex1[:, spanned]
+            if qr_method:
+                ex1 = _residuals(ex1[:, keep], qr(ex1_spanned)[0])
+            else:
+                ex1 = ex1[:, keep] - ex1_spanned @ (pinv(ex1_spanned) @ ex1[:, keep])
+            ez = ez[:, keep]
+            ncol = ez.shape[1]
 
         # The rank is tested on a copy of the residuals with columns of unit length, so
         # that it does not depend on the units of the variables. A column that is exactly
@@ -1262,11 +1288,13 @@ class IVLIML(_IVLSModelBase):
     results are an ``InvalidTestStatistic``, since they use the estimate of
     :math:`\kappa`.
 
-    Two cases are not covered, see :issue:`823`. An endogenous regressor that is
-    exactly a linear combination of the exogenous regressors and instruments has
-    residuals that are only rounding error, and so does :math:`\kappa`. With 2 or
-    more endogenous regressors, :math:`\kappa` loses accuracy, and the estimate can
-    fail, if the variables are on very different scales.
+    An endogenous regressor that is (numerically) a linear combination of the
+    exogenous regressors and instruments is its own instrument, and it is treated as
+    an exogenous regressor when :math:`\kappa` is computed, which does not change
+    :math:`\kappa`. With ``method="pinv"`` and 2 or more endogenous regressors,
+    :math:`\kappa` loses accuracy, and the estimate can fail, if the variables are
+    on very different scales; ``method="qr"`` does not depend on the units of the
+    variables (:issue:`823`).
 
     .. versionchanged:: 7.1
 
@@ -1275,6 +1303,13 @@ class IVLIML(_IVLSModelBase):
        instead of 1 in a just-identified model with 3 observations, a constant, one
        endogenous regressor and one instrument. It was NaN on some platforms, with
        the estimates and their covariance, and a ``RuntimeWarning`` was emitted.
+
+    .. versionchanged:: 7.2
+
+       An endogenous regressor that is (numerically) a linear combination of the
+       exogenous regressors and instruments is treated as exogenous when
+       :math:`\kappa` is computed. With 2 or more endogenous regressors, 7.1 used the
+       rounding error of its residuals, and :math:`\kappa` was not that of the data.
 
     The ``method`` of ``fit`` is described in the Notes of :class:`IV2SLS`.
 
