@@ -591,6 +591,48 @@ class PanelData:
         self._check_index(1)
         return np.asarray(self.index.codes[1])[:, None]
 
+    def _demean_by_sample(
+        self,
+        weights: PanelData | None,
+        groups: linearmodels.typing.data.AnyArray | None = None,
+    ) -> PanelData:
+        """Use the same rows for a variable, its group indicators and its weights."""
+        # With no regressors pandas otherwise returns a float array.
+        missing = self._frame.isna().to_numpy(dtype=bool)
+        if weights is not None:
+            missing = missing | weights.dataframe.isna().to_numpy()
+        if not missing.any():
+            if groups is None:
+                return self._demean_both(weights)
+            return self._general_demean(groups, weights)
+
+        # Only variables observed on the same rows share a projection. In
+        # particular, a missing value must not stop the iterations for other
+        # variables or enter the least squares problem with explicit dummies.
+        samples: dict[bytes, list[int]] = {}
+        for i, mask in enumerate(np.packbits(missing, axis=0).T):
+            samples.setdefault(mask.tobytes(), []).append(i)
+        out = np.full(self._frame.shape, np.nan)
+        for cols in samples.values():
+            rows = ~missing[:, cols[0]]
+            if not rows.any():
+                continue
+            data = PanelData(
+                self._frame.iloc[rows, cols], convert_dummies=False, copy=False
+            )
+            w = None
+            if weights is not None:
+                wcols = [0] if weights.nvar == 1 else cols
+                w = PanelData(
+                    weights.dataframe.iloc[rows, wcols], convert_dummies=False
+                )
+            if groups is None:
+                result = data._demean_both(w)
+            else:
+                result = data._general_demean(groups[rows], w)
+            out[np.ix_(rows, cols)] = result.values2d
+        return PanelData(DataFrame(out, index=self.index, columns=self._frame.columns))
+
     def _demean_both_low_mem(self, weights: PanelData | None) -> PanelData:
         groups = PanelData(
             DataFrame(np.c_[self.entity_ids, self.time_ids], index=self._frame.index),
@@ -659,7 +701,9 @@ class PanelData:
 
         Notes
         -----
-        Iterates until convergence.
+        Iterates until convergence. Each variable is demeaned over the rows
+        where both the variable and the weight are observed. Missing values
+        remain missing.
         """
         if not isinstance(groups, PanelData):
             groups = PanelData(groups)
@@ -676,6 +720,13 @@ class PanelData:
             )
         groups = groups.values2d.astype(np.int64, copy=False)
 
+        return self._demean_by_sample(weights, groups)
+
+    def _general_demean(
+        self, groups: linearmodels.typing.data.AnyArray, weights: PanelData | None
+    ) -> PanelData:
+        # general_demean supplies unit weights for unweighted data.
+        assert weights is not None
         weight_sum: dict[int, Series | DataFrame] = {}
 
         def weighted_group_mean(
@@ -812,6 +863,10 @@ class PanelData:
         If weights are provided, the values returned will be scaled by
         the square root of the weights so that they can be used in WLS
         estimation.
+
+        With ``group="both"``, each variable is demeaned over the rows where
+        both the variable and the weight are observed. Missing values remain
+        missing.
         """
         group = lower_option(group)
         if group not in ("entity", "time", "both"):
@@ -819,7 +874,7 @@ class PanelData:
         self._check_index(*{"entity": (0,), "time": (1,), "both": (0, 1)}[group])
         if group == "both":
             if not low_memory:
-                return self._demean_both(weights)
+                return self._demean_by_sample(weights)
             else:
                 return self._demean_both_low_mem(weights)
 

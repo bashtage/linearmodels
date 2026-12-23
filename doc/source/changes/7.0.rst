@@ -115,6 +115,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   error later, mostly one that did not name the option, such as an ``OverflowError``,
   and with the quadratic spectral kernel it mostly returned NaN standard errors
   (:issue:`908`, :issue:`909`).
+- ``PanelData.general_demean`` and ``PanelData.demean("both")`` use the observations
+  available for each variable. A missing value could stop the iterations after one
+  pass, even for variables with no missing values, or make the entire variable
+  missing when using explicit dummies. The panel models already drop observations
+  with missing values before demeaning.
 - ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` that says that the
   model needs at least one equation when ``equations`` is empty, for example when
   ``from_formula`` is given an empty dictionary or ``SUR.multivariate_ls`` a

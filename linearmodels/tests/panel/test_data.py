@@ -732,6 +732,54 @@ def test_repr_html(mi_df):
     assert "<br/>" in html
 
 
+@pytest.mark.parametrize("weighting", ["none", "weighted", "missing-weight"])
+@pytest.mark.parametrize("method", ["one-way", "two-way", "both", "low-memory"])
+def test_demean_observed_values(method, weighting):
+    # An unbalanced panel needs more than one pass to remove both effects.
+    index = MultiIndex.from_tuples(
+        [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (2, 1), (2, 2)]
+    )
+    frame = DataFrame(
+        {
+            "complete": [1, 2, 0, 1, -1, 2, 3],
+            "partial": [1, np.nan, 3, 4, 2, 1, 0],
+            "singleton": [np.nan] * 6 + [1],
+            "empty": np.nan,
+        },
+        index=index,
+    )
+    frame["same_sample"] = 2 * frame["partial"] - 1
+    data = PanelData(frame)
+    weights = None
+    w = np.ones(7)
+    if weighting != "none":
+        w = np.arange(1.0, 8.0)
+        if weighting == "missing-weight":
+            w[3] = np.nan
+        weights = PanelData(DataFrame({"w": w}, index=index))
+    groups = DataFrame({"entity": data.entity_ids.ravel()}, index=index)
+    if method != "one-way":
+        groups["time"] = data.time_ids.ravel()
+    if method in ("both", "low-memory"):
+        result = data.demean("both", weights, low_memory=method == "low-memory")
+    else:
+        result = data.general_demean(groups, weights)
+
+    # Regress each column on the group dummies over its own observed rows.
+    dummies = get_dummies(groups, columns=list(groups), dtype=float).to_numpy()
+    expected = DataFrame(np.nan, index=data.index, columns=frame.columns)
+    for col in frame:
+        valid = frame[col].notna().to_numpy() & ~np.isnan(w)
+        if not valid.any():
+            continue
+        root_w = np.sqrt(w[valid])
+        x = root_w[:, None] * dummies[valid]
+        y = root_w * frame.loc[valid, col].to_numpy()
+        expected.loc[valid, col] = y - x @ lstsq(x, y, rcond=None)[0]
+    # The iterative methods stop at a change of 1e-8 standard deviations.
+    assert_frame_equal(result.dataframe, expected, rtol=0, atol=1e-7)
+
+
 def test_general_demean_oneway(mi_df):
     y = PanelData(mi_df)
     dm1 = y.demean("entity")
