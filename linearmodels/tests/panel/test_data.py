@@ -780,6 +780,27 @@ def test_demean_observed_values(method, weighting):
     assert_frame_equal(result.dataframe, expected, rtol=0, atol=1e-7)
 
 
+def test_demean_both_different_weights():
+    # The same observed rows do not imply the same weighted dummy regression.
+    rng = np.random.default_rng(220)
+    index = MultiIndex.from_product([range(3), range(3)])
+    frame = DataFrame(rng.standard_normal((9, 2)), index=index)
+    frame.iloc[0] = np.nan
+    weights = DataFrame(rng.uniform(0.5, 2, frame.shape), index=index)
+    result = PanelData(frame).demean("both", PanelData(weights))
+    for col in frame:
+        expected = PanelData(frame[[col]]).demean("both", PanelData(weights[[col]]))
+        assert_frame_equal(result.dataframe[[col]], expected.dataframe)
+
+    with pytest.raises(ValueError, match="one column per variable"):
+        PanelData(frame[[0]]).demean("both", PanelData(weights))
+
+
+def test_general_demean_empty_groups(mi_df):
+    with pytest.raises(ValueError, match="at least one variable"):
+        PanelData(mi_df).general_demean(DataFrame(index=mi_df.index))
+
+
 def test_general_demean_oneway(mi_df):
     y = PanelData(mi_df)
     dm1 = y.demean("entity")
