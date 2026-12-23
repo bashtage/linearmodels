@@ -10,6 +10,8 @@ LSMR options could get the residuals of a model that used different options.
 
 from linearmodels.compat.scipy import csc_array
 
+from unittest.mock import Mock
+
 import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
@@ -19,6 +21,7 @@ from linearmodels.iv import absorbing
 from linearmodels.iv.absorbing import (
     _VARIABLE_CACHE,
     AbsorbingLS,
+    Interaction,
     clear_cache,
     lsmr_annihilate,
 )
@@ -376,3 +379,85 @@ def test_options_key():
     assert key != _options_key({"atol": 1e-8, "options": {"a": [1, 2], "b": [0, 1, 3]}})
     assert key != _options_key({"atol": 1e-9, "options": {"a": [1, 2], "b": [0, 1, 2]}})
     assert _options_key({}) == ()
+
+
+@pytest.fixture
+def lsmr_spy(monkeypatch):
+    spy = Mock(wraps=absorbing.lsmr)
+    monkeypatch.setattr(absorbing, "lsmr", spy)
+    return spy
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_cache_categorical_interactions(reverse, weighted, lsmr_spy):
+    # The two partitions share a category and have no continuous regressors.
+    rng = np.random.default_rng(220)
+    a, b, c = np.indices((3, 4, 5)).reshape(3, -1)
+    x = rng.normal(size=a.size) + b
+    y = 10 + 2 * x + 3 * b - 2 * c + rng.normal(size=a.size)
+    weights = np.linspace(0.5, 1.5, a.size) if weighted else None
+    root = np.sqrt(weights) if weighted else np.ones(a.size)
+
+    def fit(frame, use_cache=True):
+        mod = AbsorbingLS(y, x[:, None], interactions=frame, weights=weights)
+        return mod.fit(use_cache=use_cache)
+
+    first, second = (c, b) if reverse else (b, c)
+    fit(pd.DataFrame({"a": a, "first": first}).astype("category"))
+    frame = pd.DataFrame({"a": a, "second": second}).astype("category")
+    lsmr_spy.reset_mock()
+    cached = fit(frame)
+    assert lsmr_spy.call_count == 2
+    uncached = fit(frame, use_cache=False)
+
+    # Weighted least squares with an explicit dummy for every observed cell.
+    levels = second.max() + 1
+    cells = np.eye(3 * levels)[levels * a + second]
+    z = np.column_stack([x, cells])
+    coef = np.linalg.lstsq(root[:, None] * z, root * y, rcond=None)[0]
+    for result in (uncached, cached):
+        assert_allclose(result.params.iloc[0], coef[0], rtol=1e-12, atol=1e-12)
+        assert_allclose(result.resids, y - z @ coef, rtol=1e-12, atol=1e-12)
+
+    # Reordering the same categories preserves the projection and both cache hits.
+    lsmr_spy.reset_mock()
+    again = fit(frame[["second", "a"]])
+    lsmr_spy.assert_not_called()
+    assert_allclose(again.params, cached.params, rtol=1e-12, atol=1e-12)
+
+
+def test_cache_category_codes_as_continuous():
+    rng = np.random.default_rng(220)
+    codes = np.arange(60, dtype=np.int8) % 4
+    x = rng.normal(size=codes.size) + codes
+    y = 2 * x + codes**2 + rng.normal(size=codes.size)
+    frame = pd.DataFrame({"b": codes})
+    # The category codes and the continuous values have identical bytes.
+    AbsorbingLS(y, x[:, None], absorb=frame.astype("category")).fit(method="lsmr")
+    result = AbsorbingLS(y, x[:, None], absorb=frame).fit(method="lsmr")
+    coef = np.linalg.lstsq(np.column_stack([x, codes]), y, rcond=None)[0]
+    assert_allclose(result.params.iloc[0], coef[0], rtol=1e-12, atol=1e-12)
+
+
+def test_cache_single_category_interaction(data):
+    # absorb drops one dummy for h after g. The interaction keeps all of h,
+    # so that a single iteration of LSMR gives different residuals.
+    make_model(data, "hdfe").fit(**LIMITED)
+
+    def fit(use_cache):
+        model = AbsorbingLS(
+            data.y, data.x, absorb=data.cat[["g"]], interactions=data.cat[["h"]]
+        )
+        return model.fit(use_cache=use_cache, **LIMITED)
+
+    assert_same(fit(True), fit(False))
+
+
+def test_cache_identifies_interactions(data):
+    # Models of the same variables that only differ in how they are interacted
+    g, h = data.cat[["g"]], data.cat[["h"]]
+    models = [data.cat, [g, h], Interaction(g, data.cont), Interaction(h, data.cont)]
+    for interactions in models:
+        mod = AbsorbingLS(data.y, data.x, interactions=interactions)
+        assert_same(mod.fit(), mod.fit(use_cache=False))

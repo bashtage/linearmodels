@@ -123,6 +123,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- ``AbsorbingLS`` no longer reuses the absorbed variables of a model with other
+  interactions. The key of its cache in 7.1 left out the interactions that have no
+  continuous variables, so that a model could silently use the residuals of an earlier
+  model of the same data in the same process, for example those of the model without the
+  interaction, and report its estimates. The first model that was fit and models fit
+  with ``use_cache=False`` were not affected (:issue:`912`).
 - GLS estimation of ``SUR`` and ``IV3SLS`` raises a ``LinAlgError`` when the residual
   covariance that it inverts is singular, as it is when there are more equations than
   observations or when the residuals of some equations are linearly dependent, for

@@ -716,9 +716,9 @@ class Interaction:
         Returns
         -------
         list of tuple of str
-            The sorted hashes of the interactions of the categorical variables
-            with each continuous variable. Inputs that produce the same fit when
-            they are used as regressors have the same hash.
+            One key per continuous variable interacted with the categorical
+            variables, or one key for their joint categories when there are
+            no continuous variables.
         """
         # Sorted hashes of any categoricals
         hasher = Hasher()
@@ -734,9 +734,16 @@ class Interaction:
 
         hashes = []
         cont = self.cont
+        if sorted_hashes and not cont.shape[1]:
+            # Unlike an additional effect in absorb, even a single category
+            # here keeps all of its dummies.
+            return [("interaction", *sorted_hashes)]
         for col in cont:
-            hasher.update(memoryview(ascontiguousarray(cont[col].to_numpy()).data))
-            hashes.append((*sorted_hashes, hasher.hexdigest()))
+            values = ascontiguousarray(cont[col].to_numpy())
+            hasher.update(memoryview(values.data))
+            hashes.append(
+                ("cont", values.dtype.str, hasher.hexdigest(), *sorted_hashes)
+            )
             hasher.reset()
 
         return sorted(hashes)
@@ -859,6 +866,7 @@ class AbsorbingRegressor:
     @property
     def hash(self) -> tuple[tuple[str, ...], ...]:
         """Return a hash of the regressors, which does not depend on their order."""
+        # The same bytes can represent category codes, continuous values or weights.
         hashes: list[tuple[str, ...]] = []
         hasher = Hasher()
         if self._cat is not None:
@@ -868,14 +876,13 @@ class AbsorbingRegressor:
                         ascontiguousarray(self._cat[col].cat.codes.to_numpy()).data
                     )
                 )
-                hashes.append((hasher.hexdigest(),))
+                hashes.append(("cat", hasher.hexdigest()))
                 hasher.reset()
         if self._cont is not None:
             for col in self._cont:
-                hasher.update(
-                    memoryview(ascontiguousarray(self._cont[col].to_numpy()).data)
-                )
-                hashes.append((hasher.hexdigest(),))
+                values = ascontiguousarray(self._cont[col].to_numpy())
+                hasher.update(memoryview(values.data))
+                hashes.append(("cont", values.dtype.str, hasher.hexdigest()))
                 hasher.reset()
         if self._interactions is not None:
             for interact in self._interactions:
@@ -884,7 +891,7 @@ class AbsorbingRegressor:
         if self._weights is not None:
             hasher = Hasher()
             hasher.update(memoryview(ascontiguousarray(self._weights.data)))
-            hashes.append((hasher.hexdigest(),))
+            hashes.append(("weights", hasher.hexdigest()))
         return tuple(sorted(hashes))
 
     @property
