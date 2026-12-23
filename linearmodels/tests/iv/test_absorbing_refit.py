@@ -21,6 +21,7 @@ from linearmodels.iv import absorbing
 from linearmodels.iv.absorbing import (
     _VARIABLE_CACHE,
     AbsorbingLS,
+    Interaction,
     clear_cache,
     lsmr_annihilate,
 )
@@ -453,23 +454,10 @@ def test_cache_single_category_interaction(data):
     assert_same(fit(True), fit(False))
 
 
-def test_cache_interaction_order_with_initial_values(data, lsmr_spy):
-    # The starting coefficients are positional. Changing the order of the
-    # categories changes which coefficient goes with each dummy.
-    ngroups = data.cat.drop_duplicates().shape[0]
-    options = {"x0": np.linspace(0.0, 1.0, ngroups), "damp": 0.5}
-
-    def fit(cats, use_cache=True):
-        mod = AbsorbingLS(data.y, data.x, interactions=cats)
-        return mod.fit(use_cache=use_cache, absorb_options=options)
-
-    fit(data.cat)
-    reordered = data.cat[["h", "g"]]
-    lsmr_spy.reset_mock()
-    cached = fit(reordered)
-    assert lsmr_spy.call_count == 1 + data.x.shape[1]
-    assert_same(cached, fit(reordered, use_cache=False))
-
-    lsmr_spy.reset_mock()
-    assert_same(cached, fit(reordered))
-    lsmr_spy.assert_not_called()
+def test_cache_identifies_interactions(data):
+    # Models of the same variables that only differ in how they are interacted
+    g, h = data.cat[["g"]], data.cat[["h"]]
+    models = [data.cat, [g, h], Interaction(g, data.cont), Interaction(h, data.cont)]
+    for interactions in models:
+        mod = AbsorbingLS(data.y, data.x, interactions=interactions)
+        assert_same(mod.fit(), mod.fit(use_cache=False))

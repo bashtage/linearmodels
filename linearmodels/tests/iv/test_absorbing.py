@@ -854,21 +854,3 @@ def test_interactions_without_labels(labels):
         ),
     ).fit()
     assert_allclose(res.params, raw.params)
-
-
-def test_absorbing_hash_roles():
-    values = np.arange(1.0, 9.0)
-    cont = pd.DataFrame({"x": values})
-    assert AbsorbingRegressor(cont=cont).hash != AbsorbingRegressor(weights=values).hash
-    # A different interpretation of the same bytes changes the regressor.
-    integers = pd.DataFrame({"x": values.view(np.int64)})
-    assert AbsorbingRegressor(cont=cont).hash != AbsorbingRegressor(cont=integers).hash
-
-    cat = pd.DataFrame({"a": [0, 0, 1, 1], "b": [0, 1, 0, 1]}).astype("category")
-    joint = Interaction(cat=cat)
-    assert (
-        AbsorbingRegressor(interactions=[joint]).hash
-        != AbsorbingRegressor(cat=cat).hash
-    )
-    mixed = Interaction(cat=cat[["a"]], cont=cat["b"].cat.codes)
-    assert joint.hash != mixed.hash

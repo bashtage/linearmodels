@@ -368,16 +368,6 @@ def lsmr_annihilate(
     # The options are keyword arguments of lsmr. AbsorbingLS.fit rejects the options
     # of pyhdfe with _check_absorb_options before they reach this function
     default_opts.update(cast("_LSMROptions", lsmr_options))
-    if use_cache and default_opts.get("x0") is not None:
-        # x_hash ignores column order, but x0 assigns a starting value to
-        # each column by position. Only then hash the ordered CSC matrix too.
-        parts = []
-        hasher = Hasher()
-        for values in (x.indptr, x.indices, x.data):
-            hasher.update(memoryview(ascontiguousarray(values).data))
-            parts.append((values.dtype.str, hasher.hexdigest()))
-            hasher.reset()
-        x_hash = (x_hash, x.shape, tuple(parts))
     cache_key = (x_hash, _options_key(default_opts))
     resids = []
     for i in range(y.shape[1]):
