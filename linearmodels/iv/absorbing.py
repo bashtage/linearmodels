@@ -947,6 +947,12 @@ class AbsorbingLS:
         is centered. If continuous variables are also given, each is multiplied
         by the dummies to form group-specific slopes instead. The columns of a
         DataFrame follow the rules of ``absorb``.
+
+        .. versionchanged:: 7.2
+
+           The constant that a categorical interaction spans is recognized. The total
+           sum of squares was not centered, and a constant in ``exog`` raised an
+           ``AbsorbingEffectError``.
     weights : array_like, optional
         Observation weights used in estimation. The weights must be strictly positive
         and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and

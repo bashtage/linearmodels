@@ -91,6 +91,14 @@ be added to 7.1. 7.2 also contains the fixes below.
   missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
   it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
   weight type other than "unadjusted" (:issue:`885`).
+- ``AbsorbingLS`` recognizes the constant that an interaction without continuous
+  variables spans, as it does for the effects in ``absorb``. This changes models that
+  have no categorical variables in ``absorb``. If ``exog`` has no constant, the total
+  sum of squares is centered, which changes ``rsquared`` and ``rsquared_adj`` but not
+  the estimates or their standard errors. 7.1 did not center it, which overstated the
+  R-squared. If ``exog`` has a constant, the model is estimated, where 7.1 raised an
+  ``AbsorbingEffectError``, or dropped the constant if ``drop_absorbed`` is True
+  (:issue:`914`).
 
 .. rubric:: Bug fixes
 
