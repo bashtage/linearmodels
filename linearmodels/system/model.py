@@ -2531,10 +2531,22 @@ class IVSystemGMM(_SystemModelBase):
         Parameters
         ----------
         iter_limit : int, optional
-            Maximum number of iterations for iterative GLS. The default is 2.
+            Maximum number of iterations for iterative GLS. The default is 2. 1
+            produces the one-step estimates.
+
+            .. versionchanged:: 7.2
+
+               A value less than 1 raises a ``ValueError``. Earlier versions
+               returned the one-step estimates.
         tol : float, optional
             Tolerance to use when checking for convergence in iterative GLS. The
-            default is 1e-6.
+            default is 1e-6. 0 iterates until the estimates do not change or
+            ``iter_limit`` is reached.
+
+            .. versionchanged:: 7.2
+
+               A negative, NaN or infinite value raises a ``ValueError``.
+               Earlier versions could return the one-step estimates.
         initial_weight : ndarray, optional
             Initial weighting matrix to use in the first step. If not
             specified, uses the average outer-product of the set containing
@@ -2574,6 +2586,8 @@ class IVSystemGMM(_SystemModelBase):
             for the Parzen kernel and 6 for the quadratic spectral kernel. It
             is also raised if the estimated bandwidth is not finite. Pass
             ``bandwidth`` to use the kernel with fewer observations.
+            ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``
+            also raise it.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
@@ -2591,6 +2605,12 @@ class IVSystemGMM(_SystemModelBase):
         :class:`~linearmodels.system.model.IVSystemGMM` for how to restore the
         previous bandwidth.
         """
+        if iter_limit < 1:
+            raise ValueError(
+                f"iter_limit must be a positive integer. Got {iter_limit}."
+            )
+        if not (np.isfinite(tol) and tol >= 0):
+            raise ValueError(f"tol must be non-negative and finite. Got {tol}.")
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
         if cov_type not in GMM_TYPES:
