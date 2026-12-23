@@ -91,6 +91,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
   it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
   weight type other than "unadjusted" (:issue:`885`).
+- ``FamaMacBeth.fit`` raises a ``ValueError`` when only one cross-sectional regression
+  can be estimated and ``debiased`` is True, since the covariance then has no residual
+  degrees of freedom. 7.1 returned NaN standard errors with a ``RuntimeWarning``. Pass
+  ``debiased=False`` to get the coefficient estimates. Inference is unavailable with one
+  estimable period, and standard errors are zero (:issue:`882`, :issue:`883`).
 
 .. rubric:: Bug fixes
 
