@@ -650,6 +650,68 @@ def test_mean_weighted(data):
     assert_allclose(time_mean, mu)
 
 
+@pytest.mark.parametrize("unit_weights", [True, False])
+def test_mean_weighted_missing(mi_df, unit_weights):
+    # A missing value has no weight in the mean of its group
+    values = np.require(mi_df, requirements="W")
+    values.flat[::13] = np.nan
+    mi_df.loc[:, :] = values
+    data = PanelData(mi_df)
+    rs = np.random.RandomState(0)
+    nobs = values.shape[0]
+    w = np.ones(nobs) if unit_weights else rs.uniform(0.5, 2.0, nobs)
+    weights = PanelData(DataFrame(w, index=mi_df.index, columns=["w"]))
+    for level, group in enumerate(("entity", "time")):
+        mean = data.mean(group, weights=weights)
+        codes = np.asarray(mi_df.index.codes[level])
+        labels = mi_df.index.levels[level][np.unique(codes)]
+        expected = np.empty((len(labels), values.shape[1]))
+        for i, code in enumerate(np.unique(codes)):
+            for j in range(values.shape[1]):
+                col = values[codes == code, j]
+                keep = np.isfinite(col)
+                expected[i, j] = np.average(col[keep], weights=w[codes == code][keep])
+        assert_allclose(mean.loc[labels], expected)
+        if unit_weights:
+            assert_allclose(mean, data.mean(group))
+
+
+@pytest.mark.parametrize("unit_weights", [True, False])
+def test_demean_weighted_missing(mi_df, unit_weights):
+    # A missing value has no weight in the mean that is removed from its group
+    values = np.require(mi_df, requirements="W")
+    values.flat[::13] = np.nan
+    mi_df.loc[:, :] = values
+    data = PanelData(mi_df)
+    rs = np.random.RandomState(0)
+    nobs = values.shape[0]
+    w = np.ones(nobs) if unit_weights else rs.uniform(0.5, 2.0, nobs)
+    weights = PanelData(DataFrame(w, index=mi_df.index, columns=["w"]))
+    for level, group in enumerate(("entity", "time")):
+        demeaned = data.demean(group, weights=weights)
+        codes = np.asarray(mi_df.index.codes[level])
+        expected = values.copy()
+        for code in np.unique(codes):
+            for j in range(values.shape[1]):
+                col = values[codes == code, j]
+                keep = np.isfinite(col)
+                mu = np.average(col[keep], weights=w[codes == code][keep])
+                expected[codes == code, j] = np.sqrt(w[codes == code]) * (col - mu)
+        assert_allclose(demeaned.values2d, expected)
+        if unit_weights:
+            assert_allclose(demeaned.values2d, data.demean(group).values2d)
+
+
+def test_mean_weighted_all_missing_group():
+    # The weighted mean of a group without observations of a variable is missing
+    index = MultiIndex.from_product([["a", "b"], [0, 1, 2]])
+    x = DataFrame({"x": [1.0, 2.0, 6.0, np.nan, np.nan, np.nan]}, index=index)
+    w = DataFrame({"w": [1.0, 1.0, 2.0, 1.0, 1.0, 1.0]}, index=index)
+    mean = PanelData(x).mean("entity", weights=PanelData(w))
+    assert_allclose(mean.loc["a", "x"], 3.75)
+    assert np.isnan(mean.loc["b", "x"])
+
+
 def test_categorical_conversion():
     t, n = 3, 1000
     string = np.random.choice(["a", "b", "c"], (t, n))

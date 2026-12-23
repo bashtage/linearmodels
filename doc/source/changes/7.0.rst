@@ -140,6 +140,13 @@ be added to 7.1. 7.2 also contains the fixes below.
   which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
   by 0 and raised a ``ValueError`` or a ``ZeroDivisionError``, depending on the platform
   (:issue:`879`).
+- ``PanelData.mean`` and ``PanelData.demean`` exclude the weight of a missing value
+  from the sum of the weights when ``weights`` is used, so that the weighted mean of a
+  group is the mean of its observed values, as it is without weights. 7.1 divided by the
+  sum of the weights of every observation of the group, which pulled the mean of a
+  variable with missing values towards 0, and returned 0 instead of NaN for a group
+  without observed values. The models are not affected, since they drop the observations
+  with missing values before estimation (:issue:`921`).
 
 .. rubric:: Documentation and maintenance
 
