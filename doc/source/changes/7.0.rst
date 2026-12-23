@@ -54,6 +54,14 @@ be added to 7.1. 7.2 also contains the fixes below.
   variables imply, such as dummies that sum to one in a model without a constant. 7.1
   also tested the implied intercept, with one more degree of freedom (:issue:`780`,
   :issue:`859`, :issue:`866`).
+- The robust model F statistic of the panel models (``f_statistic_robust``) and the
+  equation F statistics of ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` leave out an
+  intercept that the regressors imply, such as dummies that sum to one in a model
+  without a constant. They test that the group effects are equal and the other
+  coefficients are zero. 7.1 dropped one regressor from the test instead, which could
+  be one of the dummies or another variable. The classical F statistic of ``PanelOLS``
+  is also correct when ``drop_absorbed=True`` drops dummies that imply the intercept,
+  for example a dummy for every period with time effects (:issue:`780`, :issue:`876`).
 - With ``weights``, the IV models test the rank of the weighted regressors and
   instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
   number can differ greatly, so that a model whose weighted instruments are nearly
