@@ -45,3 +45,9 @@ def system_model():
 def test_system_gmm_tol_must_be_non_negative_and_finite(system_model, tol):
     with pytest.raises(ValueError, match="tol must be non-negative and finite"):
         system_model.fit(tol=tol)
+
+
+@pytest.mark.parametrize("iter_limit", [0, -1])
+def test_system_gmm_iter_limit_must_be_positive(system_model, iter_limit):
+    with pytest.raises(ValueError, match="iter_limit must be a positive integer"):
+        system_model.fit(iter_limit=iter_limit)
