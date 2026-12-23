@@ -1716,19 +1716,28 @@ class AbsorbingLS:
         dependent variable on ``exog`` and the dummy variables of the effects. It
         is also that of ``PanelOLS(debiased=True)`` with the same effects, using
         ``group_debias=True`` for the clustered covariance. The exception is a
-        clustered covariance when there is a single categorical effect and each of
-        its categories is in one cluster of every cluster variable: its degrees of
-        freedom are not counted, since the effect is nested in the clusters, as in
-        ``PanelOLS`` and Stata. Unlike ``PanelOLS``, nothing is adjusted if
-        ``debiased`` is False. The t and F distributions of the results use
-        ``df_resid`` whatever the covariance estimator. A ``ValueError`` is raised if
-        ``debiased`` is True and the model has no degrees of freedom left.
+        clustered covariance when some of the categorical effects are nested in the
+        clusters, that is each of their categories is in one cluster of every
+        cluster variable. Their degrees of freedom are not counted, nor is the
+        constant, which is in their span, and each of the other categorical effects
+        counts its number of categories less one, as in ``PanelOLS``. A single
+        nested effect is not counted, as in Stata. Unlike ``PanelOLS``, nothing is
+        adjusted if ``debiased`` is False. The t and F distributions of the results
+        use ``df_resid`` whatever the covariance estimator. A ``ValueError`` is
+        raised if ``debiased`` is True and the model has no degrees of freedom left.
 
         The variables are absorbed when fit is called for the first time. A
         later call uses the same absorbed variables if ``method``,
         ``absorb_options`` and ``use_cache`` have the same values, so that
         changing only the covariance estimator is fast. If any of them differs,
         the variables are absorbed again using the new values.
+
+        .. versionchanged:: 7.2
+
+           The categorical effects that are nested in the clusters are not counted
+           when there is more than one categorical effect. Earlier versions counted
+           every effect then, for example the entity effects when entity and time
+           effects are absorbed and the clusters are the entities.
         """
         check_cov_config(cov_config, cov_type, _LS_COV_KEYS, KERNEL_LOOKUP)
         method = _check_method(method)
@@ -1816,9 +1825,9 @@ class AbsorbingLS:
             The degrees of freedom of the absorbed terms: the dummy variables of the
             effects, the absorbed continuous variables and the interactions, less the
             overlap with a constant in exog. They are the same as df_absorbed, except
-            that a clustered covariance does not count the degrees of freedom of a
-            single categorical effect that is nested in all of the clusters, as
-            PanelOLS does.
+            that a clustered covariance does not count the categorical effects that
+            are nested in all of the clusters, nor the constant, which is in their
+            span, as PanelOLS does.
         """
         assert isinstance(self._absorbed_exog, DataFrame)
         absorbed = self._num_params - self._absorbed_exog.shape[1]
@@ -1826,19 +1835,27 @@ class AbsorbingLS:
         if (
             cov_estimator is not ClusteredCovariance
             or clusters is None
-            or cat.shape[1] != 1
+            or cat.shape[1] == 0
         ):
             return absorbed
         cluster_array = asarray(clusters).squeeze()
         if cluster_array.shape[0] != self._nobs:
             return absorbed  # The covariance estimator raises an error
         columns = [cluster_array] if cluster_array.ndim == 1 else list(cluster_array.T)
-        codes = asarray(cat.iloc[:, 0].cat.codes).astype(int64)
-        if not all(_is_nested(codes, column) for column in columns):
+        nested_df = 0
+        any_nested = False
+        for name in cat:
+            codes = asarray(cat[name].cat.codes).astype(int64)
+            if all(_is_nested(codes, column) for column in columns):
+                any_nested = True
+                nested_df += unique(codes).shape[0] - 1
+        if not any_nested:
             return absorbed
-        # The dummy variables of the effect, less one if the constant takes one
-        effect_df = unique(codes).shape[0] - int(self._has_constant_exog)
-        return absorbed - effect_df
+        # The dummy variables of the effects count each effect's categories, less
+        # one for each effect after the first and one if the constant takes one.
+        # Removing the nested effects and the constant in their span leaves each
+        # of the other effects with its number of categories less one
+        return absorbed - nested_df - (1 - int(self._has_constant_exog))
 
     def resids(
         self, params: linearmodels.typing.data.Float64Array
