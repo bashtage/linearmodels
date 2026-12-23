@@ -40,14 +40,14 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Changes that alter results
 
-- With a clustered covariance and ``auto_df=True``, ``PanelOLS`` and ``AbsorbingLS``
-  do not count the effects that are nested in the clusters when the model has more
-  than one effect, and each of the other effects counts its number of groups less one.
-  7.1 counted every effect of such a model, for example the entity effects of a model
-  with entity and time effects and ``cluster_entity=True``. With 200 entities and 5
-  periods, that made the standard errors about 12% larger than those of fixest's
-  default. ``auto_df=False`` and ``count_effects=True`` give the earlier standard
-  errors in ``PanelOLS`` (:issue:`918`).
+- ``PanelOLS``, with ``auto_df=True``, and ``AbsorbingLS``, with ``debiased=True``, do
+  not count the effects that are nested in the clusters of a clustered covariance when
+  the model has more than one effect, and each of the other effects counts its number of
+  groups less one. 7.1 counted every effect of such a model, for example the entity
+  effects of a model with entity and time effects and ``cluster_entity=True``, which
+  gave larger standard errors, by about 12% with 200 entities and 5 periods.
+  ``auto_df=False`` and ``count_effects=True`` give the earlier standard errors in
+  ``PanelOLS`` (:issue:`918`, :issue:`919`).
 - The panel models place an unlabelled grid of ``dependent`` or ``exog`` values, given
   for each time period and entity, on the observations by time period and entity, as
   they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
