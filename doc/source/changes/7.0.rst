@@ -115,6 +115,9 @@ be added to 7.1. 7.2 also contains the fixes below.
   error later, mostly one that did not name the option, such as an ``OverflowError``,
   and with the quadratic spectral kernel it mostly returned NaN standard errors
   (:issue:`908`, :issue:`909`).
+- ``kernel_weight_quadratic_spectral`` returns a weight of 1 at lag 0 when the
+  bandwidth is 0. 7.1 returned 0. The estimators are not affected, since they always
+  give the contemporaneous term a weight of 1 (:issue:`917`).
 - ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` that says that the
   model needs at least one equation when ``equations`` is empty, for example when
   ``from_formula`` is given an empty dictionary or ``SUR.multivariate_ls`` a
