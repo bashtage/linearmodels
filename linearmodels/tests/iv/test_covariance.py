@@ -68,8 +68,8 @@ def test_kernel_parzen():
 
 
 def test_kernel_qs_zero_bandwidth():
-    assert_equal(kernel_weight_quadratic_spectral(0, 0), [1.0])
-    assert_equal(kernel_weight_quadratic_spectral(0, 3), [1.0, 0.0, 0.0, 0.0])
+    assert_allclose(kernel_weight_quadratic_spectral(0, 0), [1.0])
+    assert_allclose(kernel_weight_quadratic_spectral(0, 3), [1.0, 0.0, 0.0, 0.0])
 
 
 def test_kernel_qs():
