@@ -836,7 +836,8 @@ class PanelData:
             frame: DataFrame = self._frame.copy()
             frame = cast("DataFrame", w * frame)
             weighted_sum: DataFrame = frame.groupby(level=level).transform("sum")
-            frame.iloc[:, :] = w
+            # A missing value has no weight, so that it is not part of the mean
+            frame = cast("DataFrame", w * self._frame.notnull())
             sum_weights: DataFrame = frame.groupby(level=level).transform("sum")
             group_mu = weighted_sum / sum_weights
             out_df = np.sqrt(w) * (self._frame - group_mu)
@@ -969,7 +970,8 @@ class PanelData:
             frame = self._frame.copy()
             frame = cast("DataFrame", w * frame)
             weighted_sum = frame.groupby(level=level).sum()
-            frame.iloc[:, :] = w
+            # A missing value has no weight, so that it is not part of the mean
+            frame = cast("DataFrame", w * self._frame.notnull())
             sum_weights = frame.groupby(level=level).sum()
             mu = weighted_sum / sum_weights
 
