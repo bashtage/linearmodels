@@ -505,13 +505,14 @@ class _IVModelBase:
         assert endog is not None
         if exog.shape[0] != endog.shape[0]:
             raise ValueError("exog and endog must have the same number of rows.")
-        if (exog.index != endog.index).any():
+        if not exog.index.equals(endog.index):
             warnings.warn(
                 "The indices of exog and endog do not match.  Predictions created "
                 "using the index of exog.",
                 IndexWarning,
                 stacklevel=2,
             )
+            endog = endog.set_axis(exog.index)
         exog_endog = concat([exog, endog], axis=1)
         x = asarray(exog_endog)
         params = atleast_2d(asarray(params))

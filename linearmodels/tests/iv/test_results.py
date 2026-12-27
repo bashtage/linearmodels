@@ -1,11 +1,12 @@
-from numpy import asarray
+from numpy import arange, asarray
 from numpy.testing import assert_allclose
-from pandas import DataFrame
-from pandas.testing import assert_frame_equal, assert_series_equal
+from pandas import CategoricalIndex, DataFrame, Index, MultiIndex
+from pandas.testing import assert_frame_equal, assert_index_equal, assert_series_equal
 import pytest
 
 from linearmodels.iv.data import IVData
 from linearmodels.iv.model import IV2SLS, IVGMM, IVGMMCUE, IVLIML
+from linearmodels.shared.exceptions import IndexWarning
 from linearmodels.tests.iv._utility import generate_data
 from linearmodels.tests.panel._utility import assert_frame_similar
 
@@ -132,3 +133,41 @@ def test_fitted_predict_combinations(data, model, include_vars):
     nobs = IVData(data.dep).pandas.shape[0]
     assert pred.shape == (nobs, 2)
     assert list(pred.columns) == ["fitted_values", "residual"]
+
+
+@pytest.mark.parametrize(
+    ("exog_index", "endog_index"),
+    [
+        (Index([100, 101, 102, 103, 104]), Index([200, 201, 202, 203, 204])),
+        (Index(["a", "b", "c", "d", "e"]), Index(["e", "d", "c", "b", "a"])),
+        (
+            MultiIndex.from_tuples([("a", 1), ("a", 2), ("b", 1), ("b", 2), ("c", 1)]),
+            Index(arange(5)),
+        ),
+        (
+            CategoricalIndex(["a", "b", "c", "d", "e"]),
+            CategoricalIndex(["x", "y", "z", "u", "v"]),
+        ),
+        (Index([0, 0, 1, 1, 2]), Index([10, 11, 12, 13, 14])),
+    ],
+)
+def test_predict_mismatched_indices_align_to_exog(data, exog_index, endog_index):
+    mod = IV2SLS(data.dep, data.exog, data.endog, data.instr)
+    res = mod.fit()
+    exog_arr = data.exog[:5]
+    endog_arr = data.endog[:5]
+    expected_values = res.predict(exog=exog_arr, endog=endog_arr).to_numpy()
+
+    exog = DataFrame(exog_arr, index=exog_index)
+    endog = DataFrame(endog_arr, index=endog_index)
+    original_endog_index = endog.index.copy()
+
+    with pytest.warns(IndexWarning, match="index of exog"):
+        pred_model = mod.predict(res.params, exog=exog, endog=endog)
+    with pytest.warns(IndexWarning, match="index of exog"):
+        pred_results = res.predict(exog=exog, endog=endog)
+
+    expected = DataFrame(expected_values, index=exog.index, columns=["predictions"])
+    assert_frame_equal(pred_model, expected)
+    assert_frame_equal(pred_results, expected)
+    assert_index_equal(endog.index, original_endog_index)
