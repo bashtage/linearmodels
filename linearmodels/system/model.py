@@ -887,7 +887,7 @@ class _SystemModelBase:
                 f"Parameters must have {nx} elements; found {params.shape[0]}."
             )
         loc = 0
-        out = {}
+        frames = []
         for i, label in enumerate(self._eq_labels):
             kx = self._x[i].shape[1]
             if label in equations_d:
@@ -909,15 +909,19 @@ class _SystemModelBase:
 
                 fitted = np.asarray(exog_endog) @ b
                 fitted_df = DataFrame(fitted, index=exog_endog.index, columns=[label])
-                out[label] = fitted_df
+                frames.append(fitted_df)
             loc += kx
-        out_df = reduce(
+        if len(frames) > 1 and all(
+            frame.index.equals(frames[0].index) for frame in frames[1:]
+        ):
+            # A merge would pair each repeated label with every matching row.
+            return concat(frames, axis=1)
+        return reduce(
             lambda left, right: left.merge(
                 right, how="outer", left_index=True, right_index=True
             ),
-            [out[key] for key in out],
+            frames,
         )
-        return out_df
 
     def _multivariate_ls_fit(
         self,

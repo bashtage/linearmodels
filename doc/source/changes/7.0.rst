@@ -67,6 +67,9 @@ be added to 7.1. 7.2 also contains the fixes below.
   an error, and new data whose levels differ in order or set were silently encoded with
   the wrong columns. New data with a level that is not in the estimation data raises a
   ``ValueError``. The IV, panel and system models are affected (:issue:`884`).
+- Out-of-sample predictions of system models preserve row order when the equations
+  share an index. Previously, repeated index labels produced extra rows that combined
+  predictions from different observations.
 - The McElroy R-squared of the system models is computed when the residual variances of
   the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
   weighted residuals of GLS and the McElroy R-squared are more accurate when the

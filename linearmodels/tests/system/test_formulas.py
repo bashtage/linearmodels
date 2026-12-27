@@ -93,6 +93,28 @@ def test_predict(config):
     assert_frame_equal(pred2, pred3)
 
 
+@pytest.mark.parametrize("model", [SUR, IV3SLS, IVSystemGMM])
+def test_predict_repeated_index(model):
+    res = model.from_formula(fmlas[0], joined).fit()
+    data = joined.iloc[:3].copy()
+    data.index = [2, 1, 2]
+    expected = res.fitted_values.iloc[:3].copy()
+    expected.index = data.index
+    assert_frame_equal(res.predict(data=data, dataframe=True), expected)
+
+
+def test_predict_different_equation_indexes():
+    res = SUR.from_formula(fmlas[0], joined).fit()
+    equations = {
+        "eq1": {"exog": joined[["x11", "x12"]].iloc[:2]},
+        "eq2": {"exog": joined[["x21", "x22"]].iloc[1:3]},
+    }
+    expected = res.fitted_values.iloc[:3].copy()
+    expected.loc[2, "eq1"] = np.nan
+    expected.loc[0, "eq2"] = np.nan
+    assert_frame_equal(res.predict(equations=equations, dataframe=True), expected)
+
+
 def test_predict_partial(config):
     fmla, model, _ = config
     for key in fmla:
