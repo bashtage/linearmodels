@@ -345,11 +345,13 @@ def test_predict_exception(data, model_and_func, formula):
     pred2 = res.predict(data=data)
     pred3 = res.predict(np.asarray(exog), np.asarray(endog))
     with pytest.warns(IndexWarning):
-        res.predict(exog, np.asarray(endog))
+        pred4 = res.predict(exog, np.asarray(endog))
     with pytest.warns(IndexWarning):
-        res.predict(np.asarray(exog), endog)
+        pred5 = res.predict(np.asarray(exog), endog)
     assert_frame_equal(pred, pred2)
     assert_allclose(pred, pred3)
+    assert_frame_equal(pred, pred4)
+    assert_frame_equal(pred3, pred5)
 
 
 def test_predict_no_formula_predict_data(data, model_and_func, formula):
