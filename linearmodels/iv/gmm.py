@@ -10,6 +10,7 @@ import warnings
 
 from numpy import asarray, errstate, ndarray, unique
 from numpy.linalg import inv
+from pandas import isna
 
 from linearmodels.iv.covariance import (
     KERNEL_LOOKUP,
@@ -690,7 +691,10 @@ class IVGMMCovariance(HomoskedasticCovariance):
             out += "\nClustered (One-way)"
             clusters = self._cov_config.get("clusters", None)
             if clusters is not None:
-                nclusters = len(unique(asarray(clusters)))
+                clusters_arr = asarray(clusters)
+                if isna(clusters_arr).any():
+                    raise ValueError("clusters cannot contain missing values.")
+                nclusters = len(unique(clusters_arr))
                 out += f"\nNum Clusters: {nclusters}"
         else:  # kernel
             out += "\nKernel (HAC)"
