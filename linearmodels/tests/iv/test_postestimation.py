@@ -70,6 +70,29 @@ def test_wu_hausman(data):
     assert_allclose(res.wu_hausman("x1").pval, 0.6944, rtol=1e-3)
 
 
+@pytest.mark.parametrize("method", ["durbin", "wu_hausman"])
+def test_durbin_wu_hausman_null_hypothesis(data, method):
+    endog = data.endog.rename(columns={"x1": "educ", "x2": "exper"})
+    res = IV2SLS(data.dep, data.exog, endog, data.instr).fit(cov_type="unadjusted")
+    test = getattr(res, method)
+
+    assert test().null == "All endogenous variables are exogenous"
+    assert test("educ").null == "Variables educ are exogenous"
+    assert test(["educ"]).null == "Variables educ are exogenous"
+    assert test(["educ", "exper"]).null == "Variables educ, exper are exogenous"
+
+
+@pytest.mark.parametrize("method", ["durbin", "wu_hausman"])
+def test_durbin_wu_hausman_exception(data, method):
+    res = IV2SLS(data.dep, data.exog, data.endog, data.instr).fit(cov_type="unadjusted")
+    test = getattr(res, method)
+    match = "variables must be a str or a list of str"
+    with pytest.raises(TypeError, match=match):
+        test(variables=1)
+    with pytest.raises(TypeError, match=match):
+        test(variables=("x1", "x2"))
+
+
 def test_durbin_wu_hausman_invariant_to_instrument_shift(data):
     # A constant shift of the excluded instruments does not change the
     # column space once the exogenous block contains a constant, so the
