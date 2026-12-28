@@ -853,3 +853,101 @@ def test_interactions_without_labels(labels):
         ),
     ).fit()
     assert_allclose(res.params, raw.params)
+
+
+@pytest.mark.parametrize("method", ["hdfe", "lsmr"])
+def test_zero_column_not_treated_as_constant_with_absorb(method):
+    rng = np.random.default_rng(12345)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    x1 = rng.standard_normal(nobs)
+    x = pd.DataFrame({"zero": np.zeros(nobs), "x1": x1})
+    absorb = pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+
+    mod = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match="zero"):
+        res = mod.fit(method=method)
+
+    ref = AbsorbingLS(y, x[["x1"]], absorb=absorb).fit(method=method)
+    assert list(res.params.index) == ["x1"]
+    assert res.df_model == ref.df_model
+    assert res.df_resid == ref.df_resid
+    assert_series_equal(res.params, ref.params)
+    assert_series_equal(res.std_errors, ref.std_errors)
+    assert_allclose(res.rsquared, ref.rsquared)
+    assert_allclose(res.absorbed_rsquared, ref.absorbed_rsquared)
+    assert_allclose(res.f_statistic.stat, ref.f_statistic.stat)
+
+
+@pytest.mark.parametrize("with_absorb", [True, False])
+@pytest.mark.parametrize("const_val", [1.0, 2.5])
+def test_zero_column_before_constant(with_absorb, const_val):
+    rng = np.random.default_rng(12346)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    x = pd.DataFrame(
+        {
+            "zero": np.zeros(nobs),
+            "const": np.full(nobs, const_val),
+            "x1": rng.standard_normal(nobs),
+        }
+    )
+    absorb = (
+        pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+        if with_absorb
+        else None
+    )
+
+    mod = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match="zero"):
+        res = mod.fit()
+
+    ref = AbsorbingLS(y, x[["const", "x1"]], absorb=absorb).fit()
+    assert mod.has_constant
+    assert list(res.params.index) == ["const", "x1"]
+    assert res.df_model == ref.df_model
+    assert res.df_resid == ref.df_resid
+    assert_series_equal(res.params, ref.params)
+    assert_series_equal(res.std_errors, ref.std_errors)
+    assert_allclose(res.rsquared, ref.rsquared)
+    assert_allclose(res.absorbed_rsquared, ref.absorbed_rsquared)
+    assert_allclose(res.f_statistic.stat, ref.f_statistic.stat)
+
+
+def test_zero_column_without_absorb_has_no_constant():
+    rng = np.random.default_rng(12347)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs) + 2.0, name="y")
+    x = pd.DataFrame({"zero": np.zeros(nobs), "x1": rng.standard_normal(nobs)})
+
+    mod = AbsorbingLS(y, x, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match="zero"):
+        res = mod.fit()
+
+    ref = AbsorbingLS(y, x[["x1"]]).fit()
+    assert not mod.has_constant
+    assert list(res.params.index) == ["x1"]
+    assert_series_equal(res.params, ref.params)
+    assert_allclose(res.rsquared, ref.rsquared)
+    assert_allclose(res.f_statistic.stat, ref.f_statistic.stat)
+
+
+@pytest.mark.parametrize("with_absorb", [True, False])
+def test_only_zero_column_exog(with_absorb):
+    rng = np.random.default_rng(12348)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    x = pd.DataFrame({"zero": np.zeros(nobs)})
+    absorb = (
+        pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+        if with_absorb
+        else None
+    )
+
+    mod_drop = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=True)
+    with pytest.raises(ValueError, match=r"All columns in exog"):
+        mod_drop.fit()
+
+    mod_nodrop = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=False)
+    with pytest.raises(AbsorbingEffectError):
+        mod_nodrop.fit()
