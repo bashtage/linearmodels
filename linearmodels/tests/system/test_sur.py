@@ -1215,3 +1215,127 @@ def test_multivariate_ls_without_dependent():
     data = DataFrame({"y": np.arange(5.0), "x": np.arange(5.0) ** 2})
     with pytest.raises(ValueError, match="at least one equation"):
         SUR.multivariate_ls(data[[]], data[["x"]])
+
+
+@pytest.mark.parametrize("case", ["exact_linear", "zero_dependent", "const_dependent"])
+def test_bp_and_lr_exact_fit_zero_residuals(case):
+    rng = np.random.default_rng(12345)
+    nobs = 50
+    x1 = rng.standard_normal(nobs)
+    x2 = rng.standard_normal(nobs)
+    y2 = 1.0 + 0.5 * x2 + rng.standard_normal(nobs)
+    if case == "exact_linear":
+        eq1 = (2.0 * x1, x1)
+    elif case == "zero_dependent":
+        eq1 = (np.zeros(nobs), np.column_stack([np.ones(nobs), x1]))
+    else:
+        eq1 = (np.ones(nobs), np.column_stack([np.ones(nobs), x1]))
+    eq2 = (y2, np.column_stack([np.ones(nobs), x2]))
+    res = SUR({"eq1": eq1, "eq2": eq2}).fit(method="ols")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        bp = res.breusch_pagan()
+        lr = res.likelihood_ratio()
+
+    assert isinstance(bp, InvalidTestStatistic)
+    assert np.isnan(bp.stat)
+    assert np.isnan(bp.pval)
+    assert "Breusch-Pagan" in str(bp)
+
+    assert isinstance(lr, InvalidTestStatistic)
+    assert np.isnan(lr.stat)
+    assert np.isnan(lr.pval)
+    assert "Likelihood Ratio Test" in str(lr)
+
+
+def test_bp_constant_nonzero_residual():
+    rng = np.random.default_rng(2026)
+    nobs = 50
+    x1 = np.tile([1.0, -1.0], nobs // 2)
+    y1 = np.ones(nobs)
+    x2 = rng.standard_normal(nobs)
+    y2 = 1.0 + 0.5 * x2 + rng.standard_normal(nobs)
+    res = SUR({"eq1": (y1, x1), "eq2": (y2, np.column_stack([np.ones(nobs), x2]))}).fit(
+        method="ols"
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        bp = res.breusch_pagan()
+        lr = res.likelihood_ratio()
+
+    assert isinstance(bp, InvalidTestStatistic)
+    assert np.isnan(bp.stat)
+    assert "Breusch-Pagan" in str(bp)
+
+    assert isinstance(lr, WaldTestStatistic)
+    assert not isinstance(lr, InvalidTestStatistic)
+    assert np.isfinite(lr.stat)
+
+
+def test_lr_singular_collinear_residuals():
+    rng = np.random.default_rng(2026)
+    nobs = 50
+    x = np.column_stack([np.ones(nobs), rng.standard_normal(nobs)])
+    y1 = 1.0 + 0.5 * x[:, 1] + rng.standard_normal(nobs)
+    y2 = 2.0 * y1
+    res = SUR({"eq1": (y1, x), "eq2": (y2, x)}).fit(method="ols")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        lr = res.likelihood_ratio()
+        bp = res.breusch_pagan()
+
+    assert isinstance(lr, InvalidTestStatistic)
+    assert np.isnan(lr.stat)
+    assert np.isnan(lr.pval)
+    assert "Likelihood Ratio Test" in str(lr)
+
+    assert isinstance(bp, WaldTestStatistic)
+    assert not isinstance(bp, InvalidTestStatistic)
+    assert_allclose(bp.stat, nobs)
+
+
+def test_lr_fewer_obs_than_equations():
+    rng = np.random.default_rng(2026)
+    nobs = 2
+    eqns = {
+        f"eq{i}": (rng.standard_normal(nobs), rng.standard_normal((nobs, 1)))
+        for i in range(3)
+    }
+    res = SUR(eqns).fit(method="ols")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        lr = res.likelihood_ratio()
+
+    assert isinstance(lr, InvalidTestStatistic)
+    assert np.isnan(lr.stat)
+    assert "Likelihood Ratio Test" in str(lr)
+
+
+def test_bp_and_lr_scale_invariance_extreme_units():
+    rng = np.random.default_rng(7)
+    nobs = 60
+    x1 = np.column_stack([np.ones(nobs), rng.standard_normal(nobs)])
+    x2 = np.column_stack([np.ones(nobs), rng.standard_normal(nobs)])
+    e1 = rng.standard_normal(nobs)
+    e2 = 0.5 * e1 + rng.standard_normal(nobs)
+    y1 = 1.0 + 2.0 * x1[:, 1] + e1
+    y2 = -1.0 + 0.5 * x2[:, 1] + e2
+
+    base = SUR({"eq1": (y1, x1), "eq2": (y2, x2)}).fit(method="ols")
+    scaled = SUR({"eq1": (1e-10 * y1, x1), "eq2": (1e10 * y2, x2)}).fit(method="ols")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        bp_base = base.breusch_pagan()
+        bp_scaled = scaled.breusch_pagan()
+        lr_base = base.likelihood_ratio()
+        lr_scaled = scaled.likelihood_ratio()
+
+    assert not isinstance(bp_scaled, InvalidTestStatistic)
+    assert not isinstance(lr_scaled, InvalidTestStatistic)
+    assert_allclose(bp_scaled.stat, bp_base.stat)
+    assert_allclose(lr_scaled.stat, lr_base.stat)
