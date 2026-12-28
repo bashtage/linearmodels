@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system.results - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.system.results - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -859,12 +859,12 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">equations</span><span class="o">=</span><span class="n">equations</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">eval_env</span><span class="o">=</span><span class="mi">3</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">dataframe</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
-                <span class="n">pred</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">how</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">missing</span><span class="p">:</span>
+                <span class="n">pred</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">how</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">pred</span>
 
         <span class="n">pred_dict</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">col</span><span class="p">):</span> <span class="n">pred</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">pred</span><span class="p">}</span>
-        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">missing</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">pred_dict</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">pred_dict</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">val</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
 
@@ -908,7 +908,9 @@
 <span class="sd">        missing : bool, optional</span>
 <span class="sd">            Flag indicating to adjust for dropped observations.  If True, the</span>
 <span class="sd">            values returned will have the same size as the original input data</span>
-<span class="sd">            before filtering missing values. The default is False.</span>
+<span class="sd">            before filtering missing values. The default is False. If it is False</span>
+<span class="sd">            and ``dataframe`` is True, an out-of-sample row is dropped only if the</span>
+<span class="sd">            predictions of all of the equations are missing.</span>
 <span class="sd">        dataframe : bool, optional</span>
 <span class="sd">            Flag indicating to return output as a dataframe. If False, a</span>
 <span class="sd">            dictionary is returned using the equation labels as keys. The default</span>
@@ -959,6 +961,12 @@
 <span class="sd">           With ``data``, the regressors are built with the categories and the state of</span>
 <span class="sd">           the stateful transforms, such as ``center``, of the estimation data. They</span>
 <span class="sd">           were built from ``data`` alone.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           Missing out-of-sample predictions are dropped if ``missing`` is False,</span>
+<span class="sd">           the default, and kept if it is True. Earlier versions kept them by</span>
+<span class="sd">           default and dropped them if ``missing`` was True.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="n">equations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_out_of_sample</span><span class="p">(</span><span class="n">equations</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">missing</span><span class="p">,</span> <span class="n">dataframe</span><span class="p">)</span>
@@ -1150,7 +1158,7 @@
             <span class="n">pad_bottom</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">instruments</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">last_row</span>
             <span class="n">smry</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param_table</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">pad_bottom</span><span class="o">=</span><span class="n">pad_bottom</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">results</span><span class="o">.</span><span class="n">instruments</span><span class="p">:</span>
-                <span class="n">formatted</span> <span class="o">=</span> <span class="n">format_wide</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">instruments</span><span class="p">,</span> <span class="mi">80</span><span class="p">)</span>
+                <span class="n">formatted</span> <span class="o">=</span> <span class="n">format_wide</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">inst</span><span class="p">)</span> <span class="k">for</span> <span class="n">inst</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">instruments</span><span class="p">],</span> <span class="mi">80</span><span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">last_row</span><span class="p">:</span>
                     <span class="n">formatted</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="s2">" "</span><span class="p">])</span>
                 <span class="n">smry</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">SimpleTable</span><span class="p">(</span><span class="n">formatted</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">[</span><span class="s2">"Instruments"</span><span class="p">]))</span>
@@ -1375,22 +1383,21 @@
         <span class="n">smry</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
         <span class="n">smry</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"Parameter Estimates"</span><span class="p">,</span> <span class="n">pad_bottom</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
 
-        <span class="n">extra_text</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">extra_text</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">endog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endog</span>
+        <span class="k">if</span> <span class="n">endog</span><span class="p">:</span>
+            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Endogenous: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">endog</span><span class="p">))</span>
         <span class="n">instruments</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_instruments</span>
         <span class="k">if</span> <span class="n">instruments</span><span class="p">:</span>
-            <span class="n">endog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endog</span>
-            <span class="n">extra_text</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="s2">"Endogenous: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">endog</span><span class="p">),</span>
-                <span class="s2">"Instruments: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">instruments</span><span class="p">),</span>
-            <span class="p">]</span>
+            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="s2">"Instruments: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">inst</span><span class="p">)</span> <span class="k">for</span> <span class="n">inst</span> <span class="ow">in</span> <span class="n">instruments</span><span class="p">)</span>
+            <span class="p">)</span>
 
         <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Covariance Estimator:"</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_estimator</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
-            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="n">extra_text</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_estimator</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weight_estimator</span><span class="p">:</span>
             <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Weight Estimator:"</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_weight_estimator</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
-                <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+            <span class="n">extra_text</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_weight_estimator</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
         <span class="n">smry</span><span class="o">.</span><span class="n">add_extra_txt</span><span class="p">(</span><span class="n">extra_text</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">smry</span>

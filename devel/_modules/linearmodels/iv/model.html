@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.model - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.iv.model - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -4089,7 +4089,7 @@
 <a class="viewcode-back" href="../../../iv/iv/linearmodels.iv.model.IVJIVE.fit.html#linearmodels.iv.model.IVJIVE.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"robust"</span><span class="p">,</span> <span class="n">debiased</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">cov_config</span><span class="p">:</span> <span class="n">Any</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IVResults</span><span class="p">:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OLSResults</span> <span class="o">|</span> <span class="n">IVResults</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">        Estimate model parameters.</span>
 
@@ -4118,8 +4118,9 @@
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        IVResults</span>
-<span class="sd">            Results container.</span>
+<span class="sd">        IVResults or OLSResults</span>
+<span class="sd">            Results container. It is an OLSResults if the model has no endogenous</span>
+<span class="sd">            regressors and no instruments.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
@@ -4161,6 +4162,12 @@
 <span class="sd">        Anderson-Rubin and Basmann F tests of overidentification, which are an</span>
 <span class="sd">        ``InvalidTestStatistic`` if it is not defined. The model is estimated</span>
 <span class="sd">        then. See the notes of the class.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           The results of a model without endogenous regressors and instruments</span>
+<span class="sd">           are an ``OLSResults``, as in ``IV2SLS`` and ``IVLIML``. They were an</span>
+<span class="sd">           ``IVResults``.</span>
 <span class="sd">        """</span>
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">cov_type</span><span class="p">)</span>
         <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_GMM_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
@@ -4202,6 +4209,8 @@
         <span class="n">results</span><span class="p">[</span><span class="s2">"liml_kappa"</span><span class="p">]</span> <span class="o">=</span> <span class="n">liml_kappa</span>
         <span class="c1"># JIVE is not a k-class estimator</span>
         <span class="n">results</span><span class="p">[</span><span class="s2">"kappa"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">OLSResults</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">IVResults</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span></div>
 </div>
 

@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -1956,7 +1956,7 @@
 <span class="sd">        ----------</span>
 <span class="sd">        center : bool, optional</span>
 <span class="sd">            Flag indicating to center the moment conditions before computing</span>
-<span class="sd">            the weighting matrix. The default is True.</span>
+<span class="sd">            the weighting matrix and the covariance. The default is True.</span>
 <span class="sd">        use_cue : bool, optional</span>
 <span class="sd">            Flag indicating to use continuously updating estimator. The default is</span>
 <span class="sd">            False.</span>
@@ -2023,6 +2023,12 @@
 <span class="sd">        not finite. Pass ``bandwidth`` to use the kernel with fewer</span>
 <span class="sd">        observations. See</span>
 <span class="sd">        :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           With ``cov_type="kernel"``, the covariance estimator uses ``center``.</span>
+<span class="sd">           Earlier versions ignored it there and did not center the moment</span>
+<span class="sd">           conditions, so that the standard errors of the alphas differ.</span>
 <span class="sd">        """</span>
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">cov_type</span><span class="p">)</span>
         <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>

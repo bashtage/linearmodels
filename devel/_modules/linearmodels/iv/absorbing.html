@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.absorbing - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.iv.absorbing - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -1806,10 +1806,11 @@
         <span class="k">return</span> <span class="n">missing</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_constant</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="n">col_delta</span> <span class="o">=</span> <span class="n">ptp</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="n">has_constant</span> <span class="o">=</span> <span class="n">npany</span><span class="p">(</span><span class="n">col_delta</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_const_col</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">where</span><span class="p">(</span><span class="n">col_delta</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">has_constant</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">has_constant</span><span class="p">)</span>
+        <span class="n">exog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span>
+        <span class="n">is_constant</span> <span class="o">=</span> <span class="p">(</span><span class="n">ptp</span><span class="p">(</span><span class="n">exog</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">npany</span><span class="p">(</span><span class="n">exog</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">has_constant</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">npany</span><span class="p">(</span><span class="n">is_constant</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_const_col</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">where</span><span class="p">(</span><span class="n">is_constant</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">has_constant</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">has_constant</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2039,28 +2040,29 @@
 
         <span class="n">ncol</span> <span class="o">=</span> <span class="n">exog_resid</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">retain</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">ncol</span><span class="p">))</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_absorbed</span><span class="p">:</span>
-            <span class="n">check_absorbed</span><span class="p">(</span><span class="n">exog_resid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span> <span class="n">exog</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">retain</span> <span class="o">=</span> <span class="n">not_absorbed</span><span class="p">(</span>
-                <span class="n">exog_resid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constant_absorbed</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_const_col</span><span class="p">,</span> <span class="n">exog</span>
-            <span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">retain</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">"All columns in exog have been fully absorbed by the "</span>
-                    <span class="s2">"included effects. This model cannot be estimated."</span>
+        <span class="k">if</span> <span class="n">ncol</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_absorbed</span><span class="p">:</span>
+                <span class="n">check_absorbed</span><span class="p">(</span><span class="n">exog_resid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span> <span class="n">exog</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">retain</span> <span class="o">=</span> <span class="n">not_absorbed</span><span class="p">(</span>
+                    <span class="n">exog_resid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constant_absorbed</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_const_col</span><span class="p">,</span> <span class="n">exog</span>
                 <span class="p">)</span>
-            <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">retain</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">ncol</span><span class="p">:</span>
-                <span class="n">drop</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">ncol</span><span class="p">))</span><span class="o">.</span><span class="n">difference</span><span class="p">(</span><span class="n">retain</span><span class="p">)</span>
-                <span class="n">dropped</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">])</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-                    <span class="n">absorbing_warn_msg</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">absorbed_variables</span><span class="o">=</span><span class="n">dropped</span><span class="p">),</span>
-                    <span class="n">AbsorbingEffectWarning</span><span class="p">,</span>
-                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">retain</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="s2">"All columns in exog have been fully absorbed by the "</span>
+                        <span class="s2">"included effects. This model cannot be estimated."</span>
+                    <span class="p">)</span>
+                <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">retain</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">ncol</span><span class="p">:</span>
+                    <span class="n">drop</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">ncol</span><span class="p">))</span><span class="o">.</span><span class="n">difference</span><span class="p">(</span><span class="n">retain</span><span class="p">)</span>
+                    <span class="n">dropped</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">])</span>
+                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                        <span class="n">absorbing_warn_msg</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">absorbed_variables</span><span class="o">=</span><span class="n">dropped</span><span class="p">),</span>
+                        <span class="n">AbsorbingEffectWarning</span><span class="p">,</span>
+                        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+                    <span class="p">)</span>
 
-            <span class="n">exog_resid</span> <span class="o">=</span> <span class="n">exog_resid</span><span class="p">[:,</span> <span class="n">retain</span><span class="p">]</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">retain</span><span class="p">]</span>
+                <span class="n">exog_resid</span> <span class="o">=</span> <span class="n">exog_resid</span><span class="p">[:,</span> <span class="n">retain</span><span class="p">]</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">retain</span><span class="p">]</span>
 
         <span class="c1"># The location of the constant among the retained regressors, which is not</span>
         <span class="c1"># the location in exog if a regressor before it was dropped</span>

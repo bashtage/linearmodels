@@ -45,6 +45,21 @@ be added to 7.1. 7.2 also contains the fixes below.
   they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
   grid with the wrong observations. Inputs with one row per observation follow the
   order of the rows and use the panel's groups for estimation (:issue:`871`).
+- ``LinearFactorModelGMM.fit`` with ``cov_type="kernel"`` uses ``center`` in the
+  covariance estimator, as it does with ``cov_type="robust"``. 7.1 ignored it there and
+  never centered the moment conditions, so that the standard errors of the alphas change
+  unless ``center`` is False. The other standard errors barely change, and the estimates
+  and the J-statistic do not (:issue:`926`).
+- ``predict`` of the results of the system models drops the missing out-of-sample
+  predictions by default and keeps them with ``missing=True``, as documented. 7.1 kept
+  them by default and dropped them with ``missing=True`` (:issue:`928`).
+- ``sargan``, ``basmann``, ``wooldridge_score`` and ``wooldridge_overid`` of the IV
+  results are an ``InvalidTestStatistic`` if the model fits the dependent variable
+  exactly. 7.1 computed them from rounding errors, which could reject the null with a
+  p-value near 0 (:issue:`951`).
+- The F statistic of a system equation whose only regressor is a constant is an
+  ``InvalidTestStatistic``. 7.1 reported a statistic of 0 with a p-value of NaN
+  (:issue:`932`).
 - A missing value of a categorical or string column is a missing value of each of its
   dummy variables in ``IVData`` and ``PanelData``, so that the observation is dropped
   with a ``MissingValueWarning``. 7.1 converted it to a row of zeros, which kept the
@@ -87,6 +102,15 @@ be added to 7.1. 7.2 also contains the fixes below.
   ``idiosyncratic=True``, which are only available in sample, or with ``fitted=False``
   and no other output. 7.1 ignored these options and returned the fitted values
   (:issue:`768`, :issue:`849`).
+- ``FirstDifferenceOLS.fit`` raises a ``ValueError`` if the regressors are collinear in
+  the first differences, for example if a regressor does not change over time. 7.1
+  returned a coefficient of 0 for such a regressor, and raised a ``LinAlgError`` when
+  the standard errors were computed. Use ``check_rank=False`` in the model to get the
+  estimates as before (:issue:`935`).
+- ``IVJIVE.fit`` returns an ``OLSResults`` for a model without endogenous regressors and
+  instruments, as ``IV2SLS`` and ``IVLIML`` do. 7.1 returned an ``IVResults``, whose
+  tests of endogeneity and of the instruments are not defined for this model
+  (:issue:`952`).
 - ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` if ``sigma`` contains
   missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
   it, also when it was not used, as with ``method="ols"``, ``full_cov=False`` or a GMM
@@ -115,6 +139,32 @@ be added to 7.1. 7.2 also contains the fixes below.
   error later, mostly one that did not name the option, such as an ``OverflowError``,
   and with the quadratic spectral kernel it mostly returned NaN standard errors
   (:issue:`908`, :issue:`909`).
+- ``AbsorbingLS`` can be estimated when the continuous variable of an interaction is 0
+  for all of the observations of a category, for example a treatment that some groups
+  never receive. 7.1 raised a ``ZeroDivisionError`` (:issue:`930`).
+- ``AbsorbingLS`` with ``drop_absorbed=True`` can be estimated without ``exog``, and
+  drops a column of ``exog`` that contains only zeros. 7.1 raised a ``ValueError`` in
+  the first case and a ``LinAlgError`` in the second (:issue:`936`, :issue:`940`).
+- The IV and system models and ``AbsorbingLS`` accept data with several columns of a
+  pandas nullable or pyarrow dtype, such as ``Float64``, when a value is missing, and
+  drop the observation. 7.1 raised a ``TypeError`` (:issue:`929`).
+- Column names that are not strings, such as the integer names of ``DataFrame(array)``,
+  can be used in the system models and in ``summary`` of the IV results and of
+  ``first_stage``. 7.1 raised a ``TypeError`` or a ``KeyError`` (:issue:`941`,
+  :issue:`950`).
+- The formulas of the system models can contain an interaction, such as ``w:z``, in an
+  equation with a label. 7.1 raised a ``ValueError`` (:issue:`939`).
+- ``predict`` with ``data`` works for a ``PanelOLS`` model from ``from_formula`` that
+  dropped absorbed variables. 7.1 raised a ``ValueError`` (:issue:`942`).
+- ``summary`` of a system equation without endogenous variables no longer raises a
+  ``TypeError`` when the equation has instruments (:issue:`959`).
+- ``summary`` of the panel models shows "--" for a robust F statistic that is not
+  defined, for example that of ``FamaMacBeth`` with few time periods. 7.1 showed "None"
+  as its distribution (:issue:`938`).
+- The null hypothesis of ``durbin`` and ``wu_hausman`` names the variable that is tested
+  when ``variables`` is a string. 7.1 listed its letters (:issue:`937`).
+- ``PanelData.demean`` returns an array for ``group="both"`` if ``return_panel`` is
+  False. 7.1 ignored the option (:issue:`933`).
 - ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` that says that the
   model needs at least one equation when ``equations`` is empty, for example when
   ``from_formula`` is given an empty dictionary or ``SUR.multivariate_ls`` a
@@ -170,8 +220,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   :issue:`877`), CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq
   (:issue:`864`), AryanRG (:issue:`871`), soodoku (:issue:`878`, :issue:`879`,
   :issue:`885`), WeiLiuu (:issue:`884`), leninworld (:issue:`887`, :issue:`889`,
-  :issue:`890`, :issue:`899`, :issue:`900`, :issue:`909`) and MohamedO6
-  (:issue:`906`).
+  :issue:`890`, :issue:`899`, :issue:`900`, :issue:`909`), MohamedO6 (:issue:`906`) and
+  yinbowen-dc (:issue:`926`, :issue:`928`, :issue:`929`, :issue:`930`, :issue:`932`,
+  :issue:`933`, :issue:`935`, :issue:`936`, :issue:`937`, :issue:`938`, :issue:`939`,
+  :issue:`940`, :issue:`941`, :issue:`942`, :issue:`950`, :issue:`951`, :issue:`952`,
+  :issue:`959`).
 
 Version 7.1
 -----------

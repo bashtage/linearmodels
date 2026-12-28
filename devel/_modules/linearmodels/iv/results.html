@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.results - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.iv.results - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -573,6 +573,7 @@
     <span class="n">quadratic_form_test</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">_str</span><span class="p">,</span> <span class="n">add_star</span><span class="p">,</span> <span class="n">pval_format</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.rsquared</span><span class="w"> </span><span class="kn">import</span> <span class="n">total_ss_is_zero</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels.typing.data</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -592,6 +593,8 @@
     <span class="s2">"there are fewer than 1 + the number of endogenous regressors observations "</span>
     <span class="s2">"more than the number of exogenous regressors and instruments."</span>
 <span class="p">)</span>
+
+<span class="n">_ZERO_RESIDUALS</span> <span class="o">=</span> <span class="s2">"Model residuals are zero, so the statistic is not defined."</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">stub_concat</span><span class="p">(</span>
@@ -1275,8 +1278,8 @@
         <span class="n">instruments</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span>
         <span class="k">if</span> <span class="n">instruments</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">endog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span>
-            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Endogenous: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">endog</span><span class="o">.</span><span class="n">cols</span><span class="p">))</span>
-            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Instruments: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">instruments</span><span class="o">.</span><span class="n">cols</span><span class="p">))</span>
+            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Endogenous: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">endog</span><span class="o">.</span><span class="n">cols</span><span class="p">)))</span>
+            <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Instruments: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">instruments</span><span class="o">.</span><span class="n">cols</span><span class="p">)))</span>
             <span class="n">cov_descr</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_estimator</span><span class="p">)</span>
             <span class="n">extra_text</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">cov_descr</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)))</span>
 
@@ -1839,7 +1842,7 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">[</span><span class="n">c</span><span class="p">]))</span>
         <span class="n">stubs</span> <span class="o">=</span> <span class="p">[</span><span class="n">stubs_lookup</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">diagnostics</span><span class="o">.</span><span class="n">columns</span><span class="p">)]</span>
-        <span class="n">header</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">diagnostics</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+        <span class="n">header</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">var</span><span class="p">)</span> <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">diagnostics</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
 
         <span class="n">params</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">header</span><span class="p">:</span>
@@ -1854,7 +1857,7 @@
 
         <span class="n">params_stub</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">res</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
-            <span class="n">params_stub</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">var</span><span class="p">,</span> <span class="s2">""</span><span class="p">])</span>
+            <span class="n">params_stub</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">var</span><span class="p">),</span> <span class="s2">""</span><span class="p">])</span>
 
         <span class="n">title</span> <span class="o">=</span> <span class="s2">"First Stage Estimation Results"</span>
 
@@ -1952,8 +1955,9 @@
 <span class="sd">        -------</span>
 <span class="sd">        WaldTestStatistic or InvalidTestStatistic</span>
 <span class="sd">            Test statistic, p-value, distribution and null hypothesis. An</span>
-<span class="sd">            InvalidTestStatistic is returned if the covariance of the instrument</span>
-<span class="sd">            coefficients is not positive definite.</span>
+<span class="sd">            InvalidTestStatistic is returned if the model has no endogenous</span>
+<span class="sd">            regressors, or if the covariance of the instrument coefficients is</span>
+<span class="sd">            not positive definite.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
@@ -2001,8 +2005,15 @@
 
 <span class="sd">        .. versionadded:: 7.2</span>
 <span class="sd">        """</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Anderson-Rubin Wald test"</span>
         <span class="n">endog_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">cols</span><span class="p">)</span>
         <span class="n">nendog</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">endog_names</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">nendog</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span>
+                <span class="s2">"Model contains no endogenous regressors; the Anderson-Rubin "</span>
+                <span class="s2">"Wald test is not defined."</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">value_arr</span> <span class="o">=</span> <span class="n">zeros</span><span class="p">(</span><span class="n">nendog</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Series</span><span class="p">):</span>
@@ -2047,7 +2058,6 @@
         <span class="n">ninstr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">asarray</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="o">-</span><span class="n">ninstr</span><span class="p">:],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">cov</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="o">-</span><span class="n">ninstr</span><span class="p">:,</span> <span class="o">-</span><span class="n">ninstr</span><span class="p">:]</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Anderson-Rubin Wald test"</span>
         <span class="c1"># Positive definiteness is tested on the correlation matrix so that the</span>
         <span class="c1"># tolerance does not depend on the units of the instruments.</span>
         <span class="n">variances</span> <span class="o">=</span> <span class="n">diag</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span>
@@ -2075,6 +2085,12 @@
         <span class="k">return</span> <span class="n">WaldTestStatistic</span><span class="p">(</span><span class="n">stat</span><span class="p">,</span> <span class="n">null</span><span class="p">,</span> <span class="n">ninstr</span><span class="p">,</span> <span class="n">df_denom</span><span class="o">=</span><span class="n">df_denom</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_has_zero_residuals</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">resids</span><span class="p">:</span> <span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">resid_ss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">squeeze</span><span class="p">(</span><span class="n">resids</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">resids</span><span class="p">))</span>
+        <span class="n">wy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wy</span>
+        <span class="n">y_ss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">squeeze</span><span class="p">(</span><span class="n">wy</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">wy</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">total_ss_is_zero</span><span class="p">(</span><span class="n">resid_ss</span><span class="p">,</span> <span class="n">y_ss</span><span class="p">,</span> <span class="n">resids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
 <div class="viewcode-block" id="IVResults.sargan">
 <a class="viewcode-back" href="../../../iv/iv/linearmodels.iv.results.IVResults.sargan.html#linearmodels.iv.absorbing.IVResults.sargan">[docs]</a>
     <span class="nd">@cached_property</span>
@@ -2087,7 +2103,8 @@
 <span class="sd">        WaldTestStatistic or InvalidTestStatistic</span>
 <span class="sd">            Object containing test statistic, p-value, distribution and null.</span>
 <span class="sd">            An InvalidTestStatistic is returned if the model does not have more</span>
-<span class="sd">            instruments than endogenous variables.</span>
+<span class="sd">            instruments than endogenous variables or if the model residuals are</span>
+<span class="sd">            zero.</span>
 
 <span class="sd">        See Also</span>
 <span class="sd">        --------</span>
@@ -2131,6 +2148,8 @@
             <span class="p">)</span>
 
         <span class="n">eps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wresids</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_zero_residuals</span><span class="p">(</span><span class="n">eps</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">_ZERO_RESIDUALS</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
         <span class="n">u</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
         <span class="n">stat</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">u</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">u</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">eps</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">eps</span><span class="p">))</span><span class="o">.</span><span class="n">squeeze</span><span class="p">()</span>
         <span class="n">null</span> <span class="o">=</span> <span class="s2">"The model is not overidentified."</span>
@@ -2150,7 +2169,8 @@
 <span class="sd">        WaldTestStatistic or InvalidTestStatistic</span>
 <span class="sd">            Object containing test statistic, p-value, distribution and null.</span>
 <span class="sd">            An InvalidTestStatistic is returned if the model does not have more</span>
-<span class="sd">            instruments than endogenous variables.</span>
+<span class="sd">            instruments than endogenous variables or if the model residuals are</span>
+<span class="sd">            zero.</span>
 
 <span class="sd">        See Also</span>
 <span class="sd">        --------</span>
@@ -2194,6 +2214,8 @@
                 <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">sargan_test</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sargan</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sargan_test</span><span class="p">,</span> <span class="n">InvalidTestStatistic</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">sargan_test</span><span class="o">.</span><span class="n">_reason</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
         <span class="n">s</span> <span class="o">=</span> <span class="n">sargan_test</span><span class="o">.</span><span class="n">stat</span>
         <span class="n">stat</span> <span class="o">=</span> <span class="n">s</span> <span class="o">*</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">nz</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">s</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">WaldTestStatistic</span><span class="p">(</span><span class="n">stat</span><span class="p">,</span> <span class="n">sargan_test</span><span class="o">.</span><span class="n">null</span><span class="p">,</span> <span class="n">sargan_test</span><span class="o">.</span><span class="n">df</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span></div>
@@ -2307,11 +2329,13 @@
 
 <span class="sd">        where :math:`q` is the number of variables tested.</span>
 <span class="sd">        """</span>
-        <span class="n">null</span> <span class="o">=</span> <span class="s2">"All endogenous variables are exogenous"</span>
-        <span class="k">if</span> <span class="n">variables</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">null</span> <span class="o">=</span> <span class="s2">"Variables </span><span class="si">{}</span><span class="s2"> are exogenous"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">variables</span><span class="p">))</span>
-
         <span class="n">e0</span><span class="p">,</span> <span class="n">e1</span><span class="p">,</span> <span class="n">e2</span><span class="p">,</span> <span class="n">nobs</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">ntested</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endogeneity_setup</span><span class="p">(</span><span class="n">variables</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">variables</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">null</span> <span class="o">=</span> <span class="s2">"All endogenous variables are exogenous"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">variable_lst</span> <span class="o">=</span> <span class="p">[</span><span class="n">variables</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variables</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">variables</span>
+            <span class="n">null</span> <span class="o">=</span> <span class="s2">"Variables </span><span class="si">{}</span><span class="s2"> are exogenous"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">variable_lst</span><span class="p">))</span>
+
         <span class="n">stat</span> <span class="o">=</span> <span class="n">e1</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">e1</span> <span class="o">-</span> <span class="n">e2</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">e2</span>
         <span class="n">stat</span> <span class="o">/=</span> <span class="p">(</span><span class="n">e0</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">e0</span><span class="p">)</span> <span class="o">/</span> <span class="n">nobs</span>
 
@@ -2387,11 +2411,12 @@
 <span class="sd">        :math:`v = n - n_{endog} - n_{exog} - q`. The test statistic has a</span>
 <span class="sd">        :math:`F_{q, v}` distribution.</span>
 <span class="sd">        """</span>
-        <span class="n">null</span> <span class="o">=</span> <span class="s2">"All endogenous variables are exogenous"</span>
-        <span class="k">if</span> <span class="n">variables</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">null</span> <span class="o">=</span> <span class="s2">"Variables </span><span class="si">{}</span><span class="s2"> are exogenous"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">variables</span><span class="p">))</span>
-
         <span class="n">e0</span><span class="p">,</span> <span class="n">e1</span><span class="p">,</span> <span class="n">e2</span><span class="p">,</span> <span class="n">nobs</span><span class="p">,</span> <span class="n">nexog</span><span class="p">,</span> <span class="n">nendog</span><span class="p">,</span> <span class="n">ntested</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_endogeneity_setup</span><span class="p">(</span><span class="n">variables</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">variables</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">null</span> <span class="o">=</span> <span class="s2">"All endogenous variables are exogenous"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">variable_lst</span> <span class="o">=</span> <span class="p">[</span><span class="n">variables</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variables</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">variables</span>
+            <span class="n">null</span> <span class="o">=</span> <span class="s2">"Variables </span><span class="si">{}</span><span class="s2"> are exogenous"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">variable_lst</span><span class="p">))</span>
 
         <span class="n">df</span> <span class="o">=</span> <span class="n">ntested</span>
         <span class="n">df_denom</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">-</span> <span class="n">nexog</span> <span class="o">-</span> <span class="n">nendog</span> <span class="o">-</span> <span class="n">ntested</span>
@@ -2407,14 +2432,15 @@
 <div class="viewcode-block" id="IVResults.wooldridge_score">
 <a class="viewcode-back" href="../../../iv/iv/linearmodels.iv.results.IVResults.wooldridge_score.html#linearmodels.iv.absorbing.IVResults.wooldridge_score">[docs]</a>
     <span class="nd">@cached_property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">wooldridge_score</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WaldTestStatistic</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wooldridge_score</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">InvalidTestStatistic</span> <span class="o">|</span> <span class="n">WaldTestStatistic</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">        Wooldridge's score test of exogeneity.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        WaldTestStatistic</span>
+<span class="sd">        WaldTestStatistic or InvalidTestStatistic</span>
 <span class="sd">            Object containing test statistic, p-value, distribution and null.</span>
+<span class="sd">            An InvalidTestStatistic is returned if the model residuals are zero.</span>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
@@ -2442,14 +2468,16 @@
         <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_sqrt_weights</span>
         <span class="n">method</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
         <span class="n">e</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wx</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
-        <span class="n">r</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Wooldridge's score test of exogeneity"</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_zero_residuals</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">_ZERO_RESIDUALS</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">r</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wx</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">ones</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">r</span> <span class="o">*</span> <span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">cov_type</span><span class="o">=</span><span class="s2">"unadjusted"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">stat</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">res</span><span class="o">.</span><span class="n">resid_ss</span>
         <span class="n">df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">null</span> <span class="o">=</span> <span class="s2">"Endogenous variables are exogenous"</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Wooldridge's score test of exogeneity"</span>
         <span class="k">return</span> <span class="n">WaldTestStatistic</span><span class="p">(</span><span class="n">stat</span><span class="p">,</span> <span class="n">null</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span></div>
 
 
@@ -2517,7 +2545,8 @@
 <span class="sd">        WaldTestStatistic or InvalidTestStatistic</span>
 <span class="sd">            Object containing test statistic, p-value, distribution and null.</span>
 <span class="sd">            An InvalidTestStatistic is returned if the model does not have more</span>
-<span class="sd">            instruments than endogenous variables.</span>
+<span class="sd">            instruments than endogenous variables or if the model residuals are</span>
+<span class="sd">            zero.</span>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
@@ -2551,12 +2580,16 @@
                 <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="p">)</span>
 
+        <span class="n">eps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wresids</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_zero_residuals</span><span class="p">(</span><span class="n">eps</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">_ZERO_RESIDUALS</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+
         <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_sqrt_weights</span>
         <span class="n">method</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
         <span class="n">endog_hat</span> <span class="o">=</span> <span class="n">proj</span><span class="p">(</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">q</span> <span class="o">=</span> <span class="n">instruments</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[:,</span> <span class="p">:</span> <span class="p">(</span><span class="n">ninstr</span> <span class="o">-</span> <span class="n">nendog</span><span class="p">)]</span> <span class="o">*</span> <span class="n">w</span>
         <span class="n">q_res</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">c_</span><span class="p">[</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="n">endog_hat</span><span class="p">],</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
-        <span class="n">test_functions</span> <span class="o">=</span> <span class="n">q_res</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">wresids</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">test_functions</span> <span class="o">=</span> <span class="n">q_res</span> <span class="o">*</span> <span class="n">eps</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">ones</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">test_functions</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
             <span class="n">cov_type</span><span class="o">=</span><span class="s2">"unadjusted"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span>
         <span class="p">)</span>

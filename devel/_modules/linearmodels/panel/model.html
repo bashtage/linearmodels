@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.model - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.panel.model - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -2306,6 +2306,10 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">_formula</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">,</span> <span class="n">model_specs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_model_specs</span>
             <span class="p">)</span>
             <span class="n">exog</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">exog</span>
+            <span class="k">if</span> <span class="nb">list</span><span class="p">(</span><span class="n">exog</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">vars</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+                <span class="n">col</span> <span class="ow">in</span> <span class="n">exog</span><span class="o">.</span><span class="n">columns</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">vars</span>
+            <span class="p">):</span>
+                <span class="n">exog</span> <span class="o">=</span> <span class="n">exog</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">vars</span><span class="p">]</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">exog</span><span class="o">.</span><span class="n">values</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">params</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">params</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
@@ -5016,7 +5020,12 @@
 <span class="sd">            "kernel" or "ac" and ``kernel`` is not one of the supported kernels.</span>
 <span class="sd">            It is both a ``ValueError`` and a ``KeyError``.</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If a key of ``cov_config`` is not supported by the covariance</span>
+<span class="sd">            If the regressors are collinear in the first differences, which are the</span>
+<span class="sd">            observations of the regression, unless ``check_rank`` is False in the</span>
+<span class="sd">            model. This happens if a regressor is time-invariant within entities,</span>
+<span class="sd">            if there are fewer first differences than regressors, or if a regressor</span>
+<span class="sd">            is a combination of the others only in first differences. It is also</span>
+<span class="sd">            raised if a key of ``cov_config`` is not supported by the covariance</span>
 <span class="sd">            estimator (this is checked before the model is estimated), if</span>
 <span class="sd">            ``clusters`` does not have the shape of the data, if ``clusters`` has</span>
 <span class="sd">            a missing value for an observation that the model uses, if</span>
@@ -5090,6 +5099,13 @@
 <span class="sd">        number of degrees of freedom that the model uses beyond the regressors,</span>
 <span class="sd">        which the covariance estimator always accounts for, whether or not</span>
 <span class="sd">        ``debiased`` is True. The default is 0.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A ``ValueError`` is raised if the regressors are collinear in the first</span>
+<span class="sd">           differences. Earlier versions returned a coefficient of 0 for a</span>
+<span class="sd">           regressor that does not change over time, and raised a ``LinAlgError``</span>
+<span class="sd">           when the standard errors were computed.</span>
 
 <span class="sd">        .. versionchanged:: 7.1</span>
 
@@ -5174,7 +5190,17 @@
 
         <span class="n">wx</span> <span class="o">=</span> <span class="n">root_w</span> <span class="o">*</span> <span class="n">x</span>
         <span class="n">wy</span> <span class="o">=</span> <span class="n">root_w</span> <span class="o">*</span> <span class="n">y</span>
-        <span class="n">params</span> <span class="o">=</span> <span class="n">_lstsq</span><span class="p">(</span><span class="n">wx</span><span class="p">,</span> <span class="n">wy</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">params</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_lstsq</span><span class="p">(</span><span class="n">wx</span><span class="p">,</span> <span class="n">wy</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_rank</span> <span class="ow">and</span> <span class="n">rank</span> <span class="o">&lt;</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The regressors are collinear in the first differences, which "</span>
+                <span class="sa">f</span><span class="s2">"are the </span><span class="si">{</span><span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> observations of the regression, so that the "</span>
+                <span class="s2">"parameters are not identified. This happens if a regressor is "</span>
+                <span class="s2">"time-invariant within entities, if there are fewer first "</span>
+                <span class="s2">"differences than regressors, or if a regressor is a combination "</span>
+                <span class="s2">"of the others only in first differences. If you wish to proceed, "</span>
+                <span class="s2">"you can set check_rank=False."</span>
+            <span class="p">)</span>
         <span class="n">df_resid</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">extra_df</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">if</span> <span class="s2">"extra_df"</span> <span class="ow">in</span> <span class="n">cov_config</span><span class="p">:</span>

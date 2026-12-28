@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.results - linearmodels v7.2 (+145)</title>
+        <title>linearmodels.panel.results - linearmodels v7.2 (+185)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+145)
+            linearmodels v7.2 (+185)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+145)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+145)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+145)
+    linearmodels v7.2 (+185)
   </label>
   
     <div class="md-nav__source">
@@ -993,16 +993,17 @@
             <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
         <span class="p">]</span>
 
-        <span class="n">is_invalid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span>
-        <span class="n">f_stat</span> <span class="o">=</span> <span class="n">_str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
-        <span class="n">f_pval</span> <span class="o">=</span> <span class="n">pval_format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">pval</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
-        <span class="n">f_dist</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">dist_name</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_statistic</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_statistic</span>
+        <span class="n">f_stat_valid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span>
+        <span class="n">f_stat</span> <span class="o">=</span> <span class="n">_str</span><span class="p">(</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span> <span class="k">if</span> <span class="n">f_stat_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_pval</span> <span class="o">=</span> <span class="n">pval_format</span><span class="p">(</span><span class="n">f_statistic</span><span class="o">.</span><span class="n">pval</span><span class="p">)</span> <span class="k">if</span> <span class="n">f_stat_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_dist</span> <span class="o">=</span> <span class="n">f_statistic</span><span class="o">.</span><span class="n">dist_name</span> <span class="k">if</span> <span class="n">f_stat_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
 
-        <span class="n">f_robust</span> <span class="o">=</span> <span class="n">_str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
-        <span class="n">f_robust_pval</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">pval_format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">pval</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
-        <span class="p">)</span>
-        <span class="n">f_robust_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">dist_name</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_statistic_robust</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_statistic_robust</span>
+        <span class="n">f_robust_valid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span>
+        <span class="n">f_robust</span> <span class="o">=</span> <span class="n">_str</span><span class="p">(</span><span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span> <span class="k">if</span> <span class="n">f_robust_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_robust_pval</span> <span class="o">=</span> <span class="n">pval_format</span><span class="p">(</span><span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">pval</span><span class="p">)</span> <span class="k">if</span> <span class="n">f_robust_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_robust_name</span> <span class="o">=</span> <span class="n">f_statistic_robust</span><span class="o">.</span><span class="n">dist_name</span> <span class="k">if</span> <span class="n">f_robust_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
 
         <span class="n">top_right</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">(</span><span class="s2">"R-squared:"</span><span class="p">,</span> <span class="n">_str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rsquared</span><span class="p">)),</span>
@@ -1820,13 +1821,14 @@
 
         <span class="n">smry</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">summary</span>
 
-        <span class="n">is_invalid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span>
-        <span class="n">f_pool</span> <span class="o">=</span> <span class="n">_str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
-        <span class="n">f_pool_pval</span> <span class="o">=</span> <span class="n">pval_format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">pval</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
-        <span class="n">f_pool_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">dist_name</span> <span class="k">if</span> <span class="n">is_invalid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_pooled</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_pooled</span>
+        <span class="n">f_pooled_valid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span>
+        <span class="n">f_pool</span> <span class="o">=</span> <span class="n">_str</span><span class="p">(</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">stat</span><span class="p">)</span> <span class="k">if</span> <span class="n">f_pooled_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_pool_pval</span> <span class="o">=</span> <span class="n">pval_format</span><span class="p">(</span><span class="n">f_pooled</span><span class="o">.</span><span class="n">pval</span><span class="p">)</span> <span class="k">if</span> <span class="n">f_pooled_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
+        <span class="n">f_pool_name</span> <span class="o">=</span> <span class="n">f_pooled</span><span class="o">.</span><span class="n">dist_name</span> <span class="k">if</span> <span class="n">f_pooled_valid</span> <span class="k">else</span> <span class="s2">"--"</span>
 
         <span class="n">extra_text</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="n">is_invalid</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">f_pooled_valid</span><span class="p">:</span>
             <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"F-test for Poolability: </span><span class="si">{</span><span class="n">f_pool</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"P-value: </span><span class="si">{</span><span class="n">f_pool_pval</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">extra_text</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Distribution: </span><span class="si">{</span><span class="n">f_pool_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
