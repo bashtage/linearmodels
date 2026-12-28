@@ -895,10 +895,10 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
         If there are no residual degrees of freedom, which occurs when at most
         one cross-sectional estimate is available and ``debiased`` is True, or
         if no finite cross-sectional estimates are available. It is also raised
-        if the bandwidth is negative or is not below the number of time periods
-        that are used, if the bandwidth is not provided and there are fewer time
-        periods than the kernel needs to compute it, or if the bandwidth that is
-        computed is not finite.
+        if the bandwidth is negative, not finite or not below the number of time
+        periods that are used, if the bandwidth is not provided and there are
+        fewer time periods than the kernel needs to compute it, or if the
+        bandwidth that is computed is not finite.
     UnknownOptionError
         If ``kernel`` is not one of the supported names, whether or not the
         covariance is a kernel covariance. It is both a ``ValueError`` and a
