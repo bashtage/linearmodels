@@ -453,16 +453,17 @@ class PanelResults(_SummaryStr):
             ("", ""),
         ]
 
-        is_invalid = np.isfinite(self.f_statistic.stat)
-        f_stat = _str(self.f_statistic.stat) if is_invalid else "--"
-        f_pval = pval_format(self.f_statistic.pval) if is_invalid else "--"
-        f_dist = self.f_statistic.dist_name if is_invalid else "--"
+        f_statistic = self.f_statistic
+        f_stat_valid = np.isfinite(f_statistic.stat)
+        f_stat = _str(f_statistic.stat) if f_stat_valid else "--"
+        f_pval = pval_format(f_statistic.pval) if f_stat_valid else "--"
+        f_dist = f_statistic.dist_name if f_stat_valid else "--"
 
-        f_robust = _str(self.f_statistic_robust.stat) if is_invalid else "--"
-        f_robust_pval = (
-            pval_format(self.f_statistic_robust.pval) if is_invalid else "--"
-        )
-        f_robust_name = self.f_statistic_robust.dist_name if is_invalid else "--"
+        f_statistic_robust = self.f_statistic_robust
+        f_robust_valid = np.isfinite(f_statistic_robust.stat)
+        f_robust = _str(f_statistic_robust.stat) if f_robust_valid else "--"
+        f_robust_pval = pval_format(f_statistic_robust.pval) if f_robust_valid else "--"
+        f_robust_name = f_statistic_robust.dist_name if f_robust_valid else "--"
 
         top_right = [
             ("R-squared:", _str(self.rsquared)),
@@ -1268,13 +1269,14 @@ class PanelEffectsResults(PanelResults):
 
         smry = super().summary
 
-        is_invalid = np.isfinite(self.f_pooled.stat)
-        f_pool = _str(self.f_pooled.stat) if is_invalid else "--"
-        f_pool_pval = pval_format(self.f_pooled.pval) if is_invalid else "--"
-        f_pool_name = self.f_pooled.dist_name if is_invalid else "--"
+        f_pooled = self.f_pooled
+        f_pooled_valid = np.isfinite(f_pooled.stat)
+        f_pool = _str(f_pooled.stat) if f_pooled_valid else "--"
+        f_pool_pval = pval_format(f_pooled.pval) if f_pooled_valid else "--"
+        f_pool_name = f_pooled.dist_name if f_pooled_valid else "--"
 
         extra_text = []
-        if is_invalid:
+        if f_pooled_valid:
             extra_text.append(f"F-test for Poolability: {f_pool}")
             extra_text.append(f"P-value: {f_pool_pval}")
             extra_text.append(f"Distribution: {f_pool_name}")
