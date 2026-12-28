@@ -73,7 +73,9 @@ def get_float(d: Mapping[str, Any], key: str) -> float | None:
     if key in d:
         out = d[key]
         if out is not None:
-            if isinstance(out, (int, float, np.integer, np.floating)):
+            if not isinstance(out, (bool, np.bool_)) and isinstance(
+                out, (int, float, np.integer, np.floating)
+            ):
                 return float(out)
             else:
                 raise TypeError(f"{key} found in the dictionary but it is not a float.")
