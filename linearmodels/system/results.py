@@ -20,6 +20,7 @@ from linearmodels.shared.base import _SummaryStr
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 from linearmodels.shared.io import _str, format_wide, param_table, pval_format
 from linearmodels.shared.utility import AttrDict
+from linearmodels.system._utility import covariance_is_definite
 import linearmodels.typing.data
 
 __all__ = ["Equation", "GMMSystemResults", "SystemEquationResult", "SystemResults"]
@@ -637,7 +638,9 @@ class SystemResults(_CommonResults):
         -------
         WaldTestStatistic or InvalidTestStatistic
             Test statistic for null all correlations are zero. It is an
-            InvalidTestStatistic if the system contains a single equation.
+            InvalidTestStatistic if the system contains a single equation,
+            if any equation has zero residual variance, or if residual
+            correlations are not finite.
 
         Notes
         -----
@@ -669,10 +672,32 @@ class SystemResults(_CommonResults):
                 "dependent variable.",
                 name=name,
             )
-        r = np.corrcoef(resids.T)
+        if resids.shape[0] <= 1 or not np.all(np.isfinite(resids)):
+            return InvalidTestStatistic(
+                "Cannot compute residual correlations because the residuals "
+                "have insufficient observations or non-finite values.",
+                name=name,
+            )
+        cov = np.cov(resids.T)
+        diag = np.diag(cov)
+        if not np.all(np.isfinite(cov)) or np.any(diag <= 0):
+            return InvalidTestStatistic(
+                "Cannot compute residual correlations because at least one "
+                "equation has zero residual variance.",
+                name=name,
+            )
+        stddev = np.sqrt(diag)
+        r = cov / stddev[:, None] / stddev[None, :]
+        np.clip(r, -1.0, 1.0, out=r)
+        if not np.all(np.isfinite(r)):
+            return InvalidTestStatistic(
+                "Cannot compute residual correlations because the correlation "
+                "matrix contains non-finite values.",
+                name=name,
+            )
         k = r.shape[0]
         distinct_corr = np.tril(r, -1)
-        stat = resids.shape[0] * (distinct_corr**2).sum()
+        stat = float(resids.shape[0] * (distinct_corr**2).sum())
         return WaldTestStatistic(
             stat,
             "Residuals are uncorrelated",
@@ -688,7 +713,9 @@ class SystemResults(_CommonResults):
         -------
         WaldTestStatistic or InvalidTestStatistic
             Test statistic that the covariance is diagonal. It is an
-            InvalidTestStatistic if the system contains a single equation.
+            InvalidTestStatistic if the system contains a single equation
+            or if the residual covariance matrix is singular or not positive
+            definite.
 
         Notes
         -----
@@ -725,10 +752,24 @@ class SystemResults(_CommonResults):
                 "dependent variable.",
                 name=name,
             )
-        sigma = resids.T @ resids / resids.shape[0]
         nobs, k = resids.shape
-        _, logdet = np.linalg.slogdet(sigma)
-        stat = nobs * (np.log(np.diag(sigma)).sum() - logdet)
+        invalid_msg = "Residual covariance matrix is singular or not positive definite."
+        if nobs < k or not np.all(np.isfinite(resids)):
+            return InvalidTestStatistic(invalid_msg, name=name)
+        sigma = resids.T @ resids / nobs
+        diag = np.diag(sigma)
+        if (
+            not np.all(np.isfinite(sigma))
+            or np.any(diag <= 0)
+            or not covariance_is_definite(sigma)
+        ):
+            return InvalidTestStatistic(invalid_msg, name=name)
+        sign, logdet = np.linalg.slogdet(sigma)
+        if sign <= 0 or not np.isfinite(logdet):
+            return InvalidTestStatistic(invalid_msg, name=name)
+        stat = float(nobs * (np.log(diag).sum() - logdet))
+        if not np.isfinite(stat):
+            return InvalidTestStatistic(invalid_msg, name=name)
         return WaldTestStatistic(
             stat,
             "Covariance is diagonal",
