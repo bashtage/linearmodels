@@ -3584,6 +3584,12 @@ class IVJIVE(_IVModelBase):
         Anderson-Rubin and Basmann F tests of overidentification, which are an
         ``InvalidTestStatistic`` if it is not defined. The model is estimated
         then. See the notes of the class.
+
+        .. versionchanged:: 7.2
+
+           The results of a model without endogenous regressors and instruments
+           are an ``OLSResults``, as in the other IV models. They were an
+           ``IVResults``.
         """
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)

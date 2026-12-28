@@ -375,7 +375,9 @@ class SystemResults(_CommonResults):
         missing : bool, optional
             Flag indicating to adjust for dropped observations.  If True, the
             values returned will have the same size as the original input data
-            before filtering missing values. The default is False.
+            before filtering missing values. The default is False. If it is False
+            and ``dataframe`` is True, an out-of-sample row is dropped only if the
+            predictions of all of the equations are missing.
         dataframe : bool, optional
             Flag indicating to return output as a dataframe. If False, a
             dictionary is returned using the equation labels as keys. The default
@@ -426,6 +428,12 @@ class SystemResults(_CommonResults):
            With ``data``, the regressors are built with the categories and the state of
            the stateful transforms, such as ``center``, of the estimation data. They
            were built from ``data`` alone.
+
+        .. versionchanged:: 7.2
+
+           Missing out-of-sample predictions are dropped if ``missing`` is False,
+           the default, and kept if it is True. Earlier versions kept them by
+           default and dropped them if ``missing`` was True.
         """
         if equations is not None or data is not None:
             return self._out_of_sample(equations, data, missing, dataframe)

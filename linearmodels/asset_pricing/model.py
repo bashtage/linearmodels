@@ -1402,7 +1402,7 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
         ----------
         center : bool, optional
             Flag indicating to center the moment conditions before computing
-            the weighting matrix. The default is True.
+            the weighting matrix and the covariance. The default is True.
         use_cue : bool, optional
             Flag indicating to use continuously updating estimator. The default is
             False.
@@ -1469,6 +1469,12 @@ class LinearFactorModelGMM(_LinearFactorModelBase):
         not finite. Pass ``bandwidth`` to use the kernel with fewer
         observations. See
         :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.
+
+        .. versionchanged:: 7.2
+
+           With ``cov_type="kernel"``, the covariance estimator uses ``center``.
+           Earlier versions ignored it there and did not center the moment
+           conditions, so that the standard errors of the alphas differ.
         """
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _COV_KEYS, KERNEL_LOOKUP)

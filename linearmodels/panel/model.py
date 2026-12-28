@@ -4564,6 +4564,13 @@ class FirstDifferenceOLS(_PanelModelBase):
            that are dropped because a value of ``dependent``, ``exog`` or
            ``weights`` is missing are not used, and can be missing.
 
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if the regressors are collinear in the first
+           differences. Earlier versions returned a coefficient of 0 for a
+           regressor that does not change over time, and raised a ``LinAlgError``
+           when the standard errors were computed.
+
         Examples
         --------
         >>> from linearmodels import FirstDifferenceOLS
