@@ -5,6 +5,7 @@ import pytest
 from scipy import stats
 
 from linearmodels.iv import IV2SLS, IVGMM, IVJIVE, IVLIML
+from linearmodels.iv.results import IVResults
 from linearmodels.shared.exceptions import MissingValueWarning
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 
@@ -393,3 +394,56 @@ def test_formula_model_and_gmm_exclusion():
     assert_allclose(test.pval, array_test.pval)
     gmm = IVGMM(y, exog, endog, instr).fit()
     assert not hasattr(gmm, "anderson_rubin_wald")
+
+
+@pytest.mark.parametrize("model_cls", [IV2SLS, IVLIML, IVJIVE])
+@pytest.mark.parametrize("debiased", [False, True])
+def test_no_endogenous_with_instruments_is_invalid(model_cls, debiased):
+    y, exog, _, instr, _ = generate_data()
+    fit_kwargs = {} if model_cls is IVJIVE else {"method": "qr"}
+    result = model_cls(y, exog, None, instr).fit(debiased=debiased, **fit_kwargs)
+    assert isinstance(result, IVResults)
+
+    test = result.anderson_rubin_wald()
+
+    assert isinstance(test, InvalidTestStatistic)
+    assert np.isnan(test.stat)
+    assert np.isnan(test.pval)
+    assert "no endogenous regressors" in str(test)
+
+
+@pytest.mark.parametrize("debiased", [False, True])
+def test_no_endogenous_no_instruments_iv_results_is_invalid(debiased):
+    y, exog, _, _, _ = generate_data()
+    mod = IV2SLS(y, exog, None, None)
+    ols_res = mod.fit(debiased=debiased, method="qr")
+    # Directly construct IVResults to verify the nendog == 0 / ninstr == 0 guard
+    # even when IVResults is instantiated on a model with no excluded instruments.
+    results_dict = {
+        "params": ols_res._params,
+        "eps": ols_res.resids,
+        "weps": ols_res.wresids,
+        "cov": ols_res._cov,
+        "s2": ols_res._s2,
+        "vars": ols_res._vars,
+        "debiased": ols_res._debiased,
+        "residual_ss": ols_res._rss,
+        "total_ss": ols_res._tss,
+        "r2": ols_res._r2,
+        "fstat": ols_res._f_statistic,
+        "cov_type": ols_res._cov_type,
+        "cov_config": ols_res._cov_config,
+        "cov_estimator": ols_res._cov_estimator,
+        "method": ols_res._method,
+        "original_index": ols_res._original_index,
+        "fitted": ols_res._fitted,
+        "fit_method": ols_res._numerical_method,
+    }
+    iv_res = IVResults(results_dict, mod)
+
+    test = iv_res.anderson_rubin_wald()
+
+    assert isinstance(test, InvalidTestStatistic)
+    assert np.isnan(test.stat)
+    assert np.isnan(test.pval)
+    assert "no endogenous regressors" in str(test)
