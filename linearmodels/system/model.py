@@ -667,7 +667,7 @@ class _SystemModelBase:
             self._wx.append(x * w_sqrt)
             self._wz.append(z * w_sqrt)
             cols = list(exog_ivd.cols) + list(endog.cols)
-            self._param_names.extend([label + "_" + col for col in cols])
+            self._param_names.extend([f"{label}_{col}" for col in cols])
             if y.shape[0] <= x.shape[1]:
                 raise ValueError(
                     "Fewer observations than variables in equation `{eq}`".format(
