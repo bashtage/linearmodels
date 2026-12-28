@@ -746,9 +746,11 @@ class PanelData:
     @overload
     def demean(  # numpydoc ignore=GL08
         self,
-        group: Literal["entity", "time", "both"],
+        group: Literal["entity", "time", "both"] = ...,
+        weights: PanelData | None = ...,
         *,
         return_panel: Literal[False],
+        low_memory: bool = ...,
     ) -> linearmodels.typing.data.Float64Array: ...
 
     @overload
@@ -766,6 +768,7 @@ class PanelData:
         group: Literal["entity", "time", "both"],
         weights: PanelData | None,
         return_panel: Literal[False],
+        low_memory: bool = ...,
     ) -> linearmodels.typing.data.Float64Array: ...
 
     def demean(
@@ -819,9 +822,12 @@ class PanelData:
         self._check_index(*{"entity": (0,), "time": (1,), "both": (0, 1)}[group])
         if group == "both":
             if not low_memory:
-                return self._demean_both(weights)
+                out_pd = self._demean_both(weights)
             else:
-                return self._demean_both_low_mem(weights)
+                out_pd = self._demean_both_low_mem(weights)
+            if not return_panel:
+                return np.asarray(out_pd.dataframe)
+            return out_pd
 
         level = 0 if group == "entity" else 1
         if weights is None or self._frame.shape[1] == 0:
