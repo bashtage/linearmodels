@@ -1284,7 +1284,7 @@ class FirstStageResults(_SummaryStr):
             else:
                 vals.append(list(diagnostics[c]))
         stubs = [stubs_lookup[s] for s in list(diagnostics.columns)]
-        header = list(diagnostics.index)
+        header = [str(var) for var in diagnostics.index]
 
         params = []
         for var in header:
@@ -1299,7 +1299,7 @@ class FirstStageResults(_SummaryStr):
 
         params_stub = []
         for var in res.params.index:
-            params_stub.extend([var, ""])
+            params_stub.extend([str(var), ""])
 
         title = "First Stage Estimation Results"
 
