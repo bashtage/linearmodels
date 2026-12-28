@@ -110,7 +110,9 @@ def preconditioner(
         if id(d) == d_id or copy:
             d = d.copy()
         cond = cast("linearmodels.typing.data.Float64Array", np.sqrt((d**2).sum(0)))
-        d /= cond
+        scale = cond.copy()
+        scale[scale == 0] = 1.0
+        d /= scale
         if klass is not None:
             d = d.view(klass)
         return d, cond
@@ -129,10 +131,11 @@ def preconditioner(
         "linearmodels.typing.data.Float64Array",
         np.asarray(np.sqrt(d_csc.multiply(d_csc).sum(0))).ravel(),
     )
-    locs: np.ndarray = np.zeros_like(d_csc.indices)
-    locs[d_csc.indptr[1:-1]] = 1
-    locs = np.cumsum(locs)
-    d_csc.data /= np.take(cond, locs)
+    if d_csc.nnz:
+        scale = cond.copy()
+        scale[scale == 0] = 1.0
+        locs = np.repeat(np.arange(d_csc.shape[1]), np.diff(d_csc.indptr))
+        d_csc.data /= np.take(scale, locs)
     if klass is not None:
         d_out = klass(d_csc)
     else:
