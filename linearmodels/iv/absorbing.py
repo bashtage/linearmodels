@@ -1493,28 +1493,29 @@ class AbsorbingLS:
 
         ncol = exog_resid.shape[1]
         retain = list(range(ncol))
-        if not self._drop_absorbed:
-            check_absorbed(exog_resid, self.exog.cols, exog)
-        else:
-            retain = not_absorbed(
-                exog_resid, self._constant_absorbed, self._const_col, exog
-            )
-            if not retain:
-                raise ValueError(
-                    "All columns in exog have been fully absorbed by the "
-                    "included effects. This model cannot be estimated."
+        if ncol > 0:
+            if not self._drop_absorbed:
+                check_absorbed(exog_resid, self.exog.cols, exog)
+            else:
+                retain = not_absorbed(
+                    exog_resid, self._constant_absorbed, self._const_col, exog
                 )
-            elif len(retain) < ncol:
-                drop = set(range(ncol)).difference(retain)
-                dropped = ", ".join([str(self.exog.cols[i]) for i in drop])
-                warnings.warn(
-                    absorbing_warn_msg.format(absorbed_variables=dropped),
-                    AbsorbingEffectWarning,
-                    stacklevel=3,
-                )
+                if not retain:
+                    raise ValueError(
+                        "All columns in exog have been fully absorbed by the "
+                        "included effects. This model cannot be estimated."
+                    )
+                elif len(retain) < ncol:
+                    drop = set(range(ncol)).difference(retain)
+                    dropped = ", ".join([str(self.exog.cols[i]) for i in drop])
+                    warnings.warn(
+                        absorbing_warn_msg.format(absorbed_variables=dropped),
+                        AbsorbingEffectWarning,
+                        stacklevel=3,
+                    )
 
-            exog_resid = exog_resid[:, retain]
-            self._columns = [self._columns[i] for i in retain]
+                exog_resid = exog_resid[:, retain]
+                self._columns = [self._columns[i] for i in retain]
 
         # The location of the constant among the retained regressors, which is not
         # the location in exog if a regressor before it was dropped
