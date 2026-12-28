@@ -366,6 +366,8 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
             Covariance of the scores or moment conditions.
         """
         xe = self._xe
+        if self._center:
+            xe = xe - xe.mean(0)[None, :]
         out = self._kernel_cov(xe)
 
         return (out + out.T) / 2
