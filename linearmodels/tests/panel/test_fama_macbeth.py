@@ -623,7 +623,16 @@ def test_robust_f_statistic_needs_more_periods_than_parameters(
     assert "more periods than tested parameters" in str(robust)
     assert f"The {nreg} tested parameters" in str(robust)
     assert f"of {nperiod} periods" in str(robust)
-    assert isinstance(str(res.summary), str)
+    summary = str(res.summary)
+    assert "None" not in summary
+    assert "F-statistic (robust):" in summary
+    rows = [(row[2].strip(), row[3].strip()) for row in res.summary.tables[0].data]
+    robust_idx = [label for label, _ in rows].index("F-statistic (robust):")
+    assert rows[robust_idx : robust_idx + 3] == [
+        ("F-statistic (robust):", "--"),
+        ("P-value", "--"),
+        ("Distribution:", "--"),
+    ]
 
 
 @pytest.mark.parametrize("debiased", [True, False])

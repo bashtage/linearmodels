@@ -13,18 +13,21 @@ from linearmodels.datasets import wage_panel
 from linearmodels.iv.model import IV2SLS
 from linearmodels.panel.data import PanelData
 from linearmodels.panel.model import (
+    FamaMacBeth,
     FirstDifferenceOLS,
     PanelOLS,
     PooledOLS,
     RandomEffects,
 )
 from linearmodels.panel.results import compare
+from linearmodels.shared.exceptions import InferenceUnavailableWarning
 from linearmodels.shared.hypotheses import (
     InapplicableTestStatistic,
     InvalidTestStatistic,
     NormalTestStatistic,
     WaldTestStatistic,
 )
+from linearmodels.shared.io import _str, pval_format
 from linearmodels.tests._utility import warns_if_missing
 from linearmodels.tests.panel._utility import datatypes, generate_data
 
@@ -668,3 +671,94 @@ def test_hausman_no_common_coefficients(hausman_data, data):
     fe_const = PanelOLS(dependent, add_constant(data[["married"]]), entity_effects=True)
     with pytest.raises(ValueError, match="coefficients in common"):
         re_res.hausman(fe_const.fit())
+
+
+def _summary_f_blocks(summary):
+    rows = [(row[2].strip(), row[3].strip()) for row in summary.tables[0].data]
+    labels = [label for label, _ in rows]
+    f_idx = labels.index("F-statistic:")
+    robust_idx = labels.index("F-statistic (robust):")
+    return rows[f_idx : f_idx + 3], rows[robust_idx : robust_idx + 3]
+
+
+def test_summary_f_robust_invalid_with_finite_f_stat():
+    # FamaMacBeth with T <= k has a finite pooled F-statistic but an invalid
+    # robust (Hotelling) F-statistic because the covariance is singular.
+    rng = np.random.default_rng(3)
+    idx = pd.MultiIndex.from_product([range(20), range(3)], names=["entity", "time"])
+    x = pd.DataFrame(
+        rng.standard_normal((60, 3)), index=idx, columns=["x0", "x1", "x2"]
+    )
+    x["const"] = 1.0
+    y = pd.Series(rng.standard_normal(60), index=idx, name="y")
+    with pytest.warns(InferenceUnavailableWarning, match="cross-sectional regressions"):
+        res = FamaMacBeth(y, x).fit()
+
+    assert np.isfinite(res.f_statistic.stat)
+    assert isinstance(res.f_statistic_robust, InvalidTestStatistic)
+
+    smry = res.summary
+    f_block, robust_block = _summary_f_blocks(smry)
+    assert f_block == [
+        ("F-statistic:", _str(res.f_statistic.stat).strip()),
+        ("P-value", pval_format(res.f_statistic.pval).strip()),
+        ("Distribution:", res.f_statistic.dist_name),
+    ]
+    assert robust_block == [
+        ("F-statistic (robust):", "--"),
+        ("P-value", "--"),
+        ("Distribution:", "--"),
+    ]
+    assert "None" not in str(smry)
+
+
+def test_summary_f_stat_invalid_with_finite_f_robust(monkeypatch):
+    # Invalid f_statistic must not hide a finite f_statistic_robust.
+    rng = np.random.default_rng(7)
+    idx = pd.MultiIndex.from_product([range(10), range(5)], names=["entity", "time"])
+    x = pd.DataFrame(rng.standard_normal((50, 2)), index=idx, columns=["x0", "x1"])
+    x["const"] = 1.0
+    y = pd.Series(rng.standard_normal(50), index=idx, name="y")
+    res = PanelOLS(y, x, entity_effects=True).fit()
+    assert np.isfinite(res.f_statistic_robust.stat)
+
+    monkeypatch.setattr(res, "_f_stat", InvalidTestStatistic("invalid"))
+    assert isinstance(res.f_statistic, InvalidTestStatistic)
+
+    smry = res.summary
+    f_block, robust_block = _summary_f_blocks(smry)
+    assert f_block == [
+        ("F-statistic:", "--"),
+        ("P-value", "--"),
+        ("Distribution:", "--"),
+    ]
+    assert robust_block == [
+        ("F-statistic (robust):", _str(res.f_statistic_robust.stat).strip()),
+        ("P-value", pval_format(res.f_statistic_robust.pval).strip()),
+        ("Distribution:", res.f_statistic_robust.dist_name),
+    ]
+    assert "None" not in str(smry)
+
+
+def test_summary_both_f_stats_invalid():
+    rng = np.random.default_rng(11)
+    idx = pd.MultiIndex.from_product([range(10), range(5)], names=["entity", "time"])
+    x = pd.DataFrame({"const": np.ones(50)}, index=idx)
+    y = pd.Series(rng.standard_normal(50), index=idx, name="y")
+    res = PooledOLS(y, x).fit()
+    assert isinstance(res.f_statistic, InvalidTestStatistic)
+    assert isinstance(res.f_statistic_robust, InvalidTestStatistic)
+
+    smry = res.summary
+    f_block, robust_block = _summary_f_blocks(smry)
+    assert f_block == [
+        ("F-statistic:", "--"),
+        ("P-value", "--"),
+        ("Distribution:", "--"),
+    ]
+    assert robust_block == [
+        ("F-statistic (robust):", "--"),
+        ("P-value", "--"),
+        ("Distribution:", "--"),
+    ]
+    assert "None" not in str(smry)
