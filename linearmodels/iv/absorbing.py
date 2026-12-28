@@ -26,6 +26,7 @@ from numpy import (
     dtype,
     empty,
     empty_like,
+    full,
     int8,
     int16,
     int32,
@@ -33,15 +34,17 @@ from numpy import (
     ndarray,
     ones,
     ptp,
+    repeat,
     require,
     sqrt,
     squeeze,
+    tile,
     unique,
     where,
     zeros,
 )
 from numpy.linalg import lstsq
-from pandas import Categorical, CategoricalDtype, DataFrame, Series
+from pandas import Categorical, CategoricalDtype, DataFrame, Index, Series
 from pandas.api.types import is_numeric_dtype
 import scipy.sparse as sp
 from scipy.sparse.linalg import lsmr
@@ -440,6 +443,7 @@ def category_product(cats: linearmodels.typing.AnyPandas) -> Series:
     dtype_str = f"int{dtype_size:d}"
     dtype_val = dtype(dtype_str)
     codes = zeros(nobs, dtype=dtype_val)
+    missing = zeros(nobs, dtype=bool)
     cum_size = 0
     for i, col_name in enumerate(cats):
         if dtype_str == "int8":
@@ -451,8 +455,21 @@ def category_product(cats: linearmodels.typing.AnyPandas) -> Series:
         else:  # elif dtype_str == "int64":
             shift = int64(cum_size)
         cat_codes = asarray(cats[col_name].cat.codes)
+        col_missing = cat_codes < 0
+        if col_missing.any():
+            missing |= col_missing
+            cat_codes = where(col_missing, 0, cat_codes)
         codes += cat_codes.astype(dtype_val) << shift
         cum_size += sizes[i]
+
+    if missing.any():
+        categories, inverse = unique(codes[~missing], return_inverse=True)
+        product_codes = full(nobs, -1, dtype=int64)
+        product_codes[~missing] = inverse
+        return Series(
+            Categorical.from_codes(product_codes, categories=Index(categories)),
+            index=cats.index,
+        )
 
     return Series(Categorical(codes), index=cats.index)
 
@@ -504,8 +521,25 @@ def category_continuous_interaction(
         Sparse matrix of dummy interactions. The columns have unit norm if the
         dummies are preconditioned.
     """
-    codes = category_product(cat).cat.codes
-    interact = csc_array((cont.to_numpy().flat, (arange(codes.shape[0]), codes)))
+    codes = asarray(category_product(cat).cat.codes, dtype=int64)
+    if isinstance(cont, Series):
+        cont_arr = cont.to_numpy()[:, None]
+    else:
+        cont_arr = cont.to_numpy()
+    if cont_arr.shape[0] != codes.shape[0]:
+        raise ValueError("cat and cont must have the same number of rows")
+    nobs = cont_arr.shape[0]
+    ncont = cont_arr.shape[1]
+    if nobs == 0 or ncont == 0:
+        interact = csc_array((nobs, 0))
+    else:
+        if npany(codes < 0):
+            raise ValueError("cat cannot contain missing values")
+        ncat = int(codes.max()) + 1
+        data = cont_arr.ravel(order="F")
+        rows = tile(arange(nobs, dtype=int64), ncont)
+        cols = tile(codes, ncont) + repeat(arange(ncont, dtype=int64) * ncat, nobs)
+        interact = csc_array((data, (rows, cols)), shape=(nobs, ncont * ncat))
     if not precondition:
         return interact
     else:
@@ -694,13 +728,9 @@ class Interaction:
         where :math:`|c_i|` is the number distinct categories in column i.
         """
         if self.cat.shape[1] and self.cont.shape[1]:
-            out = [
-                category_continuous_interaction(
-                    self.cat, self.cont[col], precondition=False
-                )
-                for col in self.cont
-            ]
-            return sp.hstack(out, format="csc")
+            return category_continuous_interaction(
+                self.cat, self.cont, precondition=False
+            )
         elif self.cat.shape[1]:
             return category_interaction(category_product(self.cat), precondition=False)
         elif self.cont.shape[1]:

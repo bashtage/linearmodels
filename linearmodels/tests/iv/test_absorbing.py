@@ -367,6 +367,62 @@ def test_category_product_not_cat(random_gen):
         category_product(cat)
 
 
+def test_category_product_missing():
+    index = pd.Index([f"r{i}" for i in range(6)])
+    df = pd.DataFrame(
+        {
+            "a": pd.Categorical([2, 0, 2, 0, np.nan, 0], categories=[0, 1, 2]),
+            "b": pd.Categorical([np.nan, 0, 1, np.nan, 1, 0], categories=[0, 1]),
+        },
+        index=index,
+    )
+    prod = category_product(df)
+    expected_missing = df.isna().any(axis=1)
+    assert prod.index.equals(index)
+    assert_series_equal(prod.isna(), expected_missing)
+    assert_array_equal(prod.cat.codes == -1, expected_missing.to_numpy())
+    assert (prod.cat.categories >= 0).all()
+    # Rows 1 and 5 share valid pair (0, 0); row 2 has distinct valid pair (2, 1)
+    assert prod.iloc[1] == prod.iloc[5]
+    assert prod.iloc[1] != prod.iloc[2]
+
+    # Previously (a=0, b=NaN, c=1) bit-packed to 0 + (-1 << 1) + (1 << 2) == 2,
+    # colliding with valid (a=0, b=1, c=0) == 2
+    collide = pd.DataFrame(
+        {
+            "a": pd.Categorical([0, 0, 1, 1]),
+            "b": pd.Categorical([np.nan, 1, 0, 1]),
+            "c": pd.Categorical([1, 0, 0, 1]),
+        }
+    )
+    prod_collide = category_product(collide)
+    assert prod_collide.isna().tolist() == [True, False, False, False]
+    assert prod_collide.cat.codes.iloc[0] == -1
+    assert prod_collide.iloc[1:].nunique() == 3
+
+
+def test_category_product_single_col_and_all_missing():
+    single = pd.DataFrame({"a": pd.Categorical(["x", np.nan, "y", "x"])})
+    prod_single = category_product(single)
+    assert prod_single.isna().tolist() == [False, True, False, False]
+    assert prod_single.cat.codes.iloc[1] == -1
+    assert prod_single.iloc[0] == prod_single.iloc[3]
+    assert prod_single.iloc[0] != prod_single.iloc[2]
+
+    staggered = pd.DataFrame(
+        {
+            "a": pd.Categorical([np.nan, 0, np.nan]),
+            "b": pd.Categorical([0, np.nan, np.nan]),
+        },
+        index=pd.Index(["i0", "i1", "i2"]),
+    )
+    prod_all_na = category_product(staggered)
+    assert prod_all_na.index.equals(staggered.index)
+    assert prod_all_na.isna().all()
+    assert (prod_all_na.cat.codes == -1).all()
+    assert len(prod_all_na.cat.categories) == 0
+
+
 def test_category_interaction():
     c = pd.Series(pd.Categorical([0, 0, 0, 1, 1, 1]))
     actual = category_interaction(c, precondition=False).toarray()
@@ -405,6 +461,101 @@ def test_category_continuous_interaction_interwoven():
     expected[::2, 0] = v[::2]
     expected[1::2, 1] = v[1::2]
     assert_allclose(actual.toarray(), expected)
+
+
+@pytest.mark.parametrize("precondition", [False, True])
+def test_category_continuous_interaction_dataframe(precondition):
+    c_series = pd.Series(pd.Categorical([0, 1, 0, 1, 0, 1]))
+    c_frame = pd.DataFrame(
+        {
+            "g0": pd.Categorical([0, 0, 1, 1, 0, 1]),
+            "g1": pd.Categorical(["a", "b", "a", "b", "a", "b"]),
+        }
+    )
+    cont_df = pd.DataFrame(
+        {
+            "x0": np.arange(1.0, 7.0),
+            "x1": np.arange(10.0, 70.0, 10.0),
+            "x2": np.array([2.0, -1.0, 3.0, -2.0, 4.0, -3.0]),
+        }
+    )
+
+    for cat_input in (c_series, c_frame):
+        actual = category_continuous_interaction(
+            cat_input, cont_df, precondition=precondition
+        )
+        expected_blocks = [
+            category_continuous_interaction(
+                cat_input, cont_df[col], precondition=precondition
+            )
+            for col in cont_df
+        ]
+        expected = sp.hstack(expected_blocks, format="csc")
+        assert isinstance(actual, csc_array)
+        assert actual.shape == expected.shape
+        assert_allclose(actual.toarray(), expected.toarray())
+        if precondition:
+            col_norms = np.sqrt((actual.toarray() ** 2).sum(0))
+            assert_allclose(col_norms, np.ones(actual.shape[1]))
+
+    # Single-column DataFrame matches Series input
+    single_df = cont_df[["x0"]]
+    assert_allclose(
+        category_continuous_interaction(
+            c_series, single_df, precondition=precondition
+        ).toarray(),
+        category_continuous_interaction(
+            c_series, cont_df["x0"], precondition=precondition
+        ).toarray(),
+    )
+
+
+def test_category_continuous_interaction_multicol_int8_codes():
+    # 100 categories fit in int8 codes, but 2 * 100 = 200 exceeds int8 max (127)
+    n = 100
+    c = pd.Series(pd.Categorical(np.arange(n)))
+    assert c.cat.codes.dtype == np.int8
+    cont_df = pd.DataFrame(
+        {"x0": np.arange(1.0, n + 1.0), "x1": np.arange(101.0, 101.0 + n)}
+    )
+    actual = category_continuous_interaction(c, cont_df, precondition=False)
+    assert actual.shape == (n, 2 * n)
+    dense = actual.toarray()
+    assert_allclose(dense[:, :n], np.diag(cont_df["x0"].to_numpy()))
+    assert_allclose(dense[:, n:], np.diag(cont_df["x1"].to_numpy()))
+
+
+def test_category_continuous_interaction_edge_cases():
+    c = pd.Series(pd.Categorical([0, 1, 0, 1]))
+    empty_cont = pd.DataFrame(index=c.index)
+    for precondition in (False, True):
+        out = category_continuous_interaction(c, empty_cont, precondition=precondition)
+        assert isinstance(out, csc_array)
+        assert out.shape == (4, 0)
+
+    empty_c = pd.Series(pd.Categorical([]))
+    empty_df = pd.DataFrame(
+        {"x0": pd.Series(dtype=float), "x1": pd.Series(dtype=float)}
+    )
+    for precondition in (False, True):
+        out = category_continuous_interaction(
+            empty_c, empty_df, precondition=precondition
+        )
+        assert isinstance(out, csc_array)
+        assert out.shape == (0, 0)
+
+    with pytest.raises(ValueError, match="same number of rows"):
+        category_continuous_interaction(c, pd.DataFrame({"x0": [1.0, 2.0]}))
+
+    c_na = pd.DataFrame(
+        {
+            "a": pd.Categorical([0, 1, 0, 1]),
+            "b": pd.Categorical([0, np.nan, 1, 0]),
+        }
+    )
+    v_df = pd.DataFrame({"x0": [1.0, 2.0, 3.0, 4.0], "x1": [5.0, 6.0, 7.0, 8.0]})
+    with pytest.raises(ValueError, match="missing values"):
+        category_continuous_interaction(c_na, v_df, precondition=False)
 
 
 def test_interaction_cat_only(cat):
