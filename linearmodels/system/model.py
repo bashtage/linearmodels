@@ -1340,12 +1340,21 @@ class _SystemModelBase:
             cast("linearmodels.typing.data.Float64Array", np.sqrt(weights))
             for weights in w
         ]
-        if method == "ols":
+        if method == "ols" or not full_cov:
+            # Diagonal GLS on equation-specific constants is equivalent to OLS,
+            # so avoid inverting a diagonal covariance that may contain zeros.
             est_sigma: linearmodels.typing.data.Float64Array = np.eye(len(wy))
         else:  # gls
             est_sigma = sigma
-            if not full_cov:
-                est_sigma = np.diag(np.diag(est_sigma))
+        if not covariance_is_definite(est_sigma):
+            return Series(
+                {
+                    "mcelroy": np.nan,
+                    "berndt": np.nan,
+                    "judge": np.nan,
+                    "dhrymes": np.nan,
+                }
+            )
         est_sigma_inv = cast("linearmodels.typing.data.Float64Array", inv(est_sigma))
         nobs = wy[0].shape[0]
         k = len(wy)
