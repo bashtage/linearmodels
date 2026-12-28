@@ -1648,8 +1648,10 @@ class _LSSystemModelBase(_SystemModelBase):
         Raises
         ------
         ValueError
-            If ``method`` is not "ols" or "gls", or if the labels of ``clusters``
-            do not match the labels of the inputs.
+            If ``method`` is not "ols" or "gls", if ``iter_limit`` is not an
+            integer greater than or equal to 1, if ``tol`` is not a finite
+            positive number, or if the labels of ``clusters`` do not match the
+            labels of the inputs.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
@@ -1674,6 +1676,19 @@ class _LSSystemModelBase(_SystemModelBase):
         linearmodels.system.covariance.ClusteredCovariance
             Clustered covariance.
         """
+        if (
+            isinstance(iter_limit, (bool, np.bool_))
+            or not isinstance(iter_limit, (int, np.integer))
+            or iter_limit < 1
+        ):
+            raise ValueError(f"iter_limit must be an integer >= 1. Got {iter_limit}.")
+        if (
+            isinstance(tol, (bool, np.bool_))
+            or not isinstance(tol, (int, float, np.integer, np.floating))
+            or not np.isfinite(tol)
+            or tol <= 0
+        ):
+            raise ValueError(f"tol must be a finite positive number. Got {tol}.")
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _LS_COV_KEYS, KERNEL_LOOKUP)
         self._check_clusters(cov_config)
