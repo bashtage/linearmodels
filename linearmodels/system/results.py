@@ -834,22 +834,19 @@ class SystemEquationResult(_CommonResults):
         smry.tables.append(table)
         smry.tables.append(param_table(self, "Parameter Estimates", pad_bottom=True))
 
-        extra_text = []
+        extra_text: list[str] = []
+        endog = self._endog
+        if endog:
+            extra_text.append("Endogenous: " + ", ".join(endog))
         instruments = self._instruments
         if instruments:
-            endog = self._endog
-            extra_text = [
-                "Endogenous: " + ", ".join(endog),
-                "Instruments: " + ", ".join(instruments),
-            ]
+            extra_text.append("Instruments: " + ", ".join(instruments))
 
         extra_text.append("Covariance Estimator:")
-        for line in str(self._cov_estimator).split("\n"):
-            extra_text.append(line)
+        extra_text.extend(str(self._cov_estimator).split("\n"))
         if self._weight_estimator:
             extra_text.append("Weight Estimator:")
-            for line in str(self._weight_estimator).split("\n"):
-                extra_text.append(line)
+            extra_text.extend(str(self._weight_estimator).split("\n"))
         smry.add_extra_txt(extra_text)
 
         return smry
