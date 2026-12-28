@@ -361,3 +361,94 @@ def test_strings_all_missing_values_raise(dtype: str) -> None:
     values = pd.Series([None, None, None], dtype=dtype, name="country")
     with pytest.raises(ValueError, match="categorical data permitted"):
         IVData(values)
+
+
+def test_nullable_boolean_series_with_na() -> None:
+    values = pd.Series([True, False, pd.NA, True], dtype="boolean", name="flag")
+    data = IVData(values)
+    assert data.ndarray.dtype == np.float64
+    assert_equal(data.ndarray, np.array([[1.0], [0.0], [np.nan], [1.0]]))
+    assert_equal(data.isnull.to_numpy(), [False, False, True, False])
+    data.drop(data.isnull)
+    assert data.rows == [0, 1, 3]
+    assert_equal(data.ndarray, np.array([[1.0], [0.0], [1.0]]))
+
+
+@pytest.mark.parametrize(
+    ("dtype", "raw", "expected"),
+    [
+        ("Int64", [1, 2, pd.NA, 4], [1.0, 2.0, np.nan, 4.0]),
+        ("Float64", [1.5, 2.5, pd.NA, 4.5], [1.5, 2.5, np.nan, 4.5]),
+        ("boolean", [True, False, pd.NA, True], [1.0, 0.0, np.nan, 1.0]),
+    ],
+)
+def test_nullable_mixed_dataframe_with_na(
+    dtype: str, raw: list[object], expected: list[float]
+) -> None:
+    frame = pd.DataFrame(
+        {
+            "nullable": pd.Series(raw, dtype=dtype),
+            "regular": [10.0, 20.0, 30.0, 40.0],
+        }
+    )
+    data = IVData(frame)
+    assert data.ndarray.dtype == np.float64
+    assert_equal(
+        data.ndarray,
+        np.column_stack([expected, [10.0, 20.0, 30.0, 40.0]]),
+    )
+    assert_equal(data.isnull.to_numpy(), [False, False, True, False])
+
+
+def test_nullable_dataframe_with_categorical_and_na() -> None:
+    frame = pd.DataFrame(
+        {
+            "x": pd.Series([1, 2, pd.NA, 4], dtype="Int64"),
+            "g": pd.Categorical(["a", "b", "a", "b"]),
+        }
+    )
+    converted = IVData(frame)
+    assert converted.ndarray.dtype == np.float64
+    assert_equal(
+        converted.ndarray,
+        np.array([[1.0, 0.0], [2.0, 1.0], [np.nan, 0.0], [4.0, 1.0]]),
+    )
+    assert_equal(converted.isnull.to_numpy(), [False, False, True, False])
+
+    unconverted = IVData(frame, convert_dummies=False)
+    assert unconverted.cols == ["x", "g"]
+    assert isinstance(unconverted.pandas["g"].dtype, pd.CategoricalDtype)
+    assert_equal(unconverted.isnull.to_numpy(), [False, False, True, False])
+
+
+def test_nullable_dtypes_with_na_in_a_model() -> None:
+    exog = pd.DataFrame(
+        {
+            "const": 1.0,
+            "flag": pd.Series(
+                [True, False, True, pd.NA, False, True, False, True],
+                dtype="boolean",
+            ),
+            "count": pd.Series(
+                [1, 2, pd.NA, 4, 5, 6, 7, 8],
+                dtype="Int64",
+            ),
+        }
+    )
+    y = pd.Series(
+        [1.0, 2.5, 3.0, 4.5, 5.0, pd.NA, 7.5, 8.0],
+        dtype="Float64",
+        name="y",
+    )
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        result = IV2SLS(y, exog, None, None).fit()
+
+    observed = y.notna() & exog.notna().all(axis=1)
+    expected = IV2SLS(
+        y[observed].to_numpy(dtype=np.float64),
+        exog.loc[observed].to_numpy(dtype=np.float64),
+        None,
+        None,
+    ).fit()
+    assert result.nobs == int(observed.sum())
+    assert_allclose(result.params.to_numpy(), expected.params.to_numpy(), rtol=1e-12)
