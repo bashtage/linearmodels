@@ -193,7 +193,7 @@ def kernel_weight_quadratic_spectral(
     """
     if bw == 0:  # Special handling of bw == 0 case
         w = zeros(n + 1)
-        w[0] = 0
+        w[0] = 1
         return w
 
     z = arange(n + 1).astype(float) / float(bw)

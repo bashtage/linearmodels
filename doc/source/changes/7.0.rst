@@ -216,6 +216,9 @@ be added to 7.1. 7.2 also contains the fixes below.
   when ``variables`` is a string. 7.1 listed its letters (:issue:`937`).
 - ``PanelData.demean`` returns an array for ``group="both"`` if ``return_panel`` is
   False. 7.1 ignored the option (:issue:`933`).
+- ``kernel_weight_quadratic_spectral`` returns a weight of 1 at lag 0 when the
+  bandwidth is 0. 7.1 returned 0. The estimators are not affected, since they always
+  give the contemporaneous term a weight of 1 (:issue:`917`).
 - ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` that says that the
   model needs at least one equation when ``equations`` is empty, for example when
   ``from_formula`` is given an empty dictionary or ``SUR.multivariate_ls`` a
