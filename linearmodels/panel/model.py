@@ -35,6 +35,7 @@ from linearmodels.panel.covariance import (
     FamaMacBethCovariance,
     HeteroskedasticCovariance,
     HomoskedasticCovariance,
+    _validate_extra_df,
     check_covariance_kwargs,
     setup_covariance_estimator,
 )
@@ -107,6 +108,17 @@ CovarianceEstimatorType = Union[
     type[HeteroskedasticCovariance],
     type[HomoskedasticCovariance],
 ]
+
+
+def _extract_extra_df(
+    cov_config: Mapping[str, Any],
+) -> tuple[int, dict[str, Any]]:
+    """Extract and validate extra_df from cov_config without mutating it."""
+    updated = dict(cov_config)
+    if "extra_df" not in updated:
+        return 0, updated
+    extra_df = _validate_extra_df(updated.pop("extra_df"))
+    return extra_df, updated
 
 
 def _lstsq(
@@ -1620,6 +1632,7 @@ class _PanelModelBase:
             str,
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -1627,7 +1640,13 @@ class _PanelModelBase:
         ],
     ) -> dict[
         str,
-        bool | float | str | linearmodels.typing.data.IntArray | DataFrame | PanelData,
+        bool
+        | float
+        | np.integer[Any]
+        | str
+        | linearmodels.typing.data.IntArray
+        | DataFrame
+        | PanelData,
     ]:
         cov_config_upd = dict(cov_config)
         cluster_types = ("clusters", "cluster_entity", "cluster_time")
@@ -1985,6 +2004,7 @@ class PooledOLS(_PanelModelBase):
         **cov_config: (
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -2146,6 +2166,7 @@ class PooledOLS(_PanelModelBase):
         cov_type = lower_option(cov_type)
         check_covariance_kwargs(self._cov_estimators, cov_type, cov_config)
         cov_config = self._setup_clusters(cov_config)
+        extra_df, cov_config = _extract_extra_df(cov_config)
         y = self.dependent.values2d
         x = self.exog.values2d
         w = self.weights.values2d
@@ -2158,12 +2179,6 @@ class PooledOLS(_PanelModelBase):
         nobs = y.shape[0]
         df_model = x.shape[1]
         df_resid = nobs - df_model
-        extra_df = 0
-        if "extra_df" in cov_config:
-            cov_config = cov_config.copy()
-            _extra_df = cov_config.pop("extra_df")
-            assert isinstance(_extra_df, (str, int))
-            extra_df = int(_extra_df)
         cov = setup_covariance_estimator(
             self._cov_estimators,
             cov_type,
@@ -3208,6 +3223,7 @@ class PanelOLS(_PanelModelBase):
         **cov_config: (
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -3245,6 +3261,7 @@ class PanelOLS(_PanelModelBase):
         **cov_config: (
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -3838,6 +3855,7 @@ class BetweenOLS(_PanelModelBase):
             str,
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -3845,7 +3863,13 @@ class BetweenOLS(_PanelModelBase):
         ],
     ) -> dict[
         str,
-        bool | float | str | linearmodels.typing.data.IntArray | DataFrame | PanelData,
+        bool
+        | float
+        | np.integer[Any]
+        | str
+        | linearmodels.typing.data.IntArray
+        | DataFrame
+        | PanelData,
     ]:
         """Return covariance estimator reformat clusters"""
         cov_config_upd = dict(cov_config)
@@ -3884,6 +3908,7 @@ class BetweenOLS(_PanelModelBase):
         **cov_config: (
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -4022,6 +4047,7 @@ class BetweenOLS(_PanelModelBase):
             self._cov_estimators, cov_type, cov_config, cluster_options=()
         )
         cov_config = self._setup_clusters(cov_config)
+        extra_df, cov_config = _extract_extra_df(cov_config)
         y, x, w = self._prepare_between()
         if np.all(self.weights.values2d == 1.0) and not reweight:
             w = root_w = np.ones_like(y)
@@ -4045,12 +4071,6 @@ class BetweenOLS(_PanelModelBase):
         df_resid = y.shape[0] - x.shape[1]
         df_model = x.shape[1]
         nobs = y.shape[0]
-        extra_df = 0
-        if "extra_df" in cov_config:
-            cov_config = cov_config.copy()
-            _extra_df = cov_config.pop("extra_df")
-            assert isinstance(_extra_df, (str, int))
-            extra_df = int(_extra_df)
         cov = setup_covariance_estimator(
             self._cov_estimators,
             cov_type,
@@ -4336,6 +4356,7 @@ class FirstDifferenceOLS(_PanelModelBase):
             str,
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -4343,7 +4364,13 @@ class FirstDifferenceOLS(_PanelModelBase):
         ],
     ) -> dict[
         str,
-        bool | float | str | linearmodels.typing.data.IntArray | DataFrame | PanelData,
+        bool
+        | float
+        | np.integer[Any]
+        | str
+        | linearmodels.typing.data.IntArray
+        | DataFrame
+        | PanelData,
     ]:
         cov_config_upd = dict(cov_config).copy()
         cluster_types = ("clusters", "cluster_entity")
@@ -4407,6 +4434,7 @@ class FirstDifferenceOLS(_PanelModelBase):
         **cov_config: (
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -4574,6 +4602,7 @@ class FirstDifferenceOLS(_PanelModelBase):
             cluster_options=("cluster_entity",),
         )
         cov_config = self._setup_clusters(cov_config)
+        extra_df, cov_config = _extract_extra_df(cov_config)
         y_fd = self.dependent.first_difference()
         time_ids = y_fd.time_ids
         entity_ids = y_fd.entity_ids
@@ -4610,12 +4639,6 @@ class FirstDifferenceOLS(_PanelModelBase):
         wy = root_w * y
         params = _lstsq(wx, wy, rcond=None)[0]
         df_resid = y.shape[0] - x.shape[1]
-        extra_df = 0
-        if "extra_df" in cov_config:
-            cov_config = cov_config.copy()
-            _extra_df = cov_config.pop("extra_df")
-            assert isinstance(_extra_df, (str, int))
-            extra_df = int(_extra_df)
         cov = setup_covariance_estimator(
             self._cov_estimators,
             cov_type,
@@ -4941,6 +4964,7 @@ class RandomEffects(_PanelModelBase):
         **cov_config: (
             bool
             | float
+            | np.integer[Any]
             | str
             | linearmodels.typing.data.IntArray
             | DataFrame
@@ -5144,6 +5168,7 @@ class RandomEffects(_PanelModelBase):
         cov_type = lower_option(cov_type)
         check_covariance_kwargs(self._cov_estimators, cov_type, cov_config)
         cov_config = self._setup_clusters(cov_config)
+        extra_df, cov_config = _extract_extra_df(cov_config)
         w = self.weights.values2d
         root_w = cast("linearmodels.typing.data.Float64Array", np.sqrt(w))
         demeaned_dep = self.dependent.demean("entity", weights=self.weights)
@@ -5250,12 +5275,6 @@ class RandomEffects(_PanelModelBase):
         params = _lstsq(wx, wy, rcond=None)[0]
 
         df_resid = wy.shape[0] - wx.shape[1]
-        extra_df = 0
-        if "extra_df" in cov_config:
-            cov_config = cov_config.copy()
-            _extra_df = cov_config.pop("extra_df")
-            assert isinstance(_extra_df, (str, int))
-            extra_df = int(_extra_df)
         cov = setup_covariance_estimator(
             self._cov_estimators,
             cov_type,
