@@ -3588,7 +3588,7 @@ class IVJIVE(_IVModelBase):
         .. versionchanged:: 7.2
 
            The results of a model without endogenous regressors and instruments
-           are an ``OLSResults``, as in the other IV models. They were an
+           are an ``OLSResults``, as in ``IV2SLS`` and ``IVLIML``. They were an
            ``IVResults``.
         """
         cov_type = lower_option(cov_type)
