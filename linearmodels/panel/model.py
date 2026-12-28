@@ -1774,6 +1774,10 @@ class _PanelModelBase:
                 self._formula, data, context=context, model_specs=self._model_specs
             )
             exog = parser.exog
+            if list(exog.columns) != self.exog.vars and all(
+                col in exog.columns for col in self.exog.vars
+            ):
+                exog = exog[self.exog.vars]
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
         if params.shape[0] == 1:
