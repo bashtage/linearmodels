@@ -41,7 +41,7 @@ from numpy import (
     zeros,
 )
 from numpy.linalg import lstsq
-from pandas import Categorical, CategoricalDtype, DataFrame, Series
+from pandas import Categorical, CategoricalDtype, DataFrame, Series, isna
 from pandas.api.types import is_numeric_dtype
 import scipy.sparse as sp
 from scipy.sparse.linalg import lsmr
@@ -1830,7 +1830,7 @@ class AbsorbingLS:
         ):
             return absorbed
         cluster_array = asarray(clusters).squeeze()
-        if cluster_array.shape[0] != self._nobs:
+        if cluster_array.shape[0] != self._nobs or isna(cluster_array).any():
             return absorbed  # The covariance estimator raises an error
         columns = [cluster_array] if cluster_array.ndim == 1 else list(cluster_array.T)
         codes = asarray(cat.iloc[:, 0].cat.codes).astype(int64)

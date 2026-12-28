@@ -2,8 +2,11 @@ import numpy as np
 from numpy import cos, pi, sin
 from numpy.linalg import inv
 from numpy.testing import assert_allclose, assert_equal
+import pandas as pd
 import pytest
 
+from linearmodels.iv import IV2SLS, AbsorbingLS
+from linearmodels.iv.common import kleibergen_paap
 from linearmodels.iv.covariance import (
     ClusteredCovariance,
     HeteroskedasticCovariance,
@@ -14,6 +17,7 @@ from linearmodels.iv.covariance import (
     kernel_weight_parzen,
     kernel_weight_quadratic_spectral,
 )
+from linearmodels.iv.gmm import IVGMMCovariance
 from linearmodels.shared.covariance import cov_kernel
 from linearmodels.shared.utility import AttrDict
 from linearmodels.tests.iv._utility import generate_data
@@ -247,6 +251,134 @@ def test_clustered_cov_errors(data):
         ClusteredCovariance(
             data.x, data.y, data.z, data.params, clusters=data.clusters[:10]
         )
+
+
+@pytest.mark.parametrize(
+    "make_clusters",
+    [
+        lambda n: np.array(
+            [None if i == 0 else f"g{i % 5}" for i in range(n)], dtype=object
+        ),
+        lambda n: np.array(
+            [np.nan if i == 0 else f"g{i % 5}" for i in range(n)], dtype=object
+        ),
+        lambda n: pd.Series([None if i == 0 else f"g{i % 5}" for i in range(n)]),
+        lambda n: pd.Series(
+            [pd.NA if i == 0 else f"g{i % 5}" for i in range(n)], dtype="string"
+        ),
+        lambda n: np.array(
+            [np.nan if i == 0 else float(i % 5) for i in range(n)], dtype=float
+        ),
+        lambda n: pd.DataFrame(
+            {
+                "a": [None if i == 0 else f"g{i % 5}" for i in range(n)],
+                "b": [f"h{i % 7}" for i in range(n)],
+            }
+        ),
+        lambda n: pd.DataFrame(
+            {
+                "a": [f"g{i % 5}" for i in range(n)],
+                "b": [None if i == 0 else f"h{i % 7}" for i in range(n)],
+            }
+        ),
+        lambda n: np.column_stack(
+            [
+                np.array([f"g{i % 5}" for i in range(n)], dtype=object),
+                np.array(
+                    [np.nan if i == 0 else f"h{i % 7}" for i in range(n)], dtype=object
+                ),
+            ]
+        ),
+    ],
+    ids=[
+        "object-none",
+        "object-nan",
+        "series-str-none",
+        "series-nullable-string-na",
+        "float-nan",
+        "two-way-col0-none",
+        "two-way-col1-none",
+        "two-way-object-nan",
+    ],
+)
+def test_clustered_cov_missing_clusters_raises(data, make_clusters):
+    clusters = make_clusters(data.nobs)
+    with pytest.raises(ValueError, match=r"clusters cannot contain missing values\."):
+        ClusteredCovariance(
+            data.x, data.y, data.z, data.params, clusters=clusters, method="pinv"
+        )
+
+
+def test_clustered_cov_valid_string_clusters(data):
+    int_clusters = np.arange(data.nobs) % 7
+    expected = ClusteredCovariance(
+        data.x, data.y, data.z, data.params, clusters=int_clusters, method="pinv"
+    )
+    for clusters in (
+        np.array([f"g{c}" for c in int_clusters], dtype=object),
+        pd.Series([f"g{c}" for c in int_clusters]),
+        pd.Series([f"g{c}" for c in int_clusters], dtype="string"),
+    ):
+        est = ClusteredCovariance(
+            data.x, data.y, data.z, data.params, clusters=clusters, method="pinv"
+        )
+        assert_allclose(est.cov, expected.cov)
+
+    int_two_way = np.column_stack([int_clusters, np.arange(data.nobs) % 11])
+    expected_two_way = ClusteredCovariance(
+        data.x, data.y, data.z, data.params, clusters=int_two_way, method="pinv"
+    )
+    str_two_way = pd.DataFrame(
+        {
+            "a": [f"g{c}" for c in int_two_way[:, 0]],
+            "b": [f"h{c}" for c in int_two_way[:, 1]],
+        }
+    )
+    est_two_way = ClusteredCovariance(
+        data.x, data.y, data.z, data.params, clusters=str_two_way, method="pinv"
+    )
+    assert_allclose(est_two_way.cov, expected_two_way.cov)
+
+
+def test_iv_models_missing_string_clusters_raise(data):
+    clusters = pd.Series([None if i == 0 else f"g{i % 5}" for i in range(data.nobs)])
+    match = r"clusters cannot contain missing values\."
+
+    with pytest.raises(ValueError, match=match):
+        IV2SLS(data.y, data.x[:, :1], data.x[:, 1:], data.z[:, 1:]).fit(
+            cov_type="clustered", clusters=clusters
+        )
+
+    cat = pd.DataFrame(
+        {"cat": pd.Categorical([f"e{i % 10}" for i in range(data.nobs)])}
+    )
+    with pytest.raises(ValueError, match=match):
+        AbsorbingLS(data.y, data.x, absorb=cat).fit(
+            cov_type="clustered", clusters=clusters, debiased=True
+        )
+
+    with pytest.raises(ValueError, match=match):
+        kleibergen_paap(
+            data.x[:, :1],
+            data.z[:, :2],
+            data.x[:, 1:],
+            cov_type="clustered",
+            cov_config={"clusters": clusters},
+            method="pinv",
+        )
+
+    w = np.eye(data.z.shape[1])
+    gmm_cov = IVGMMCovariance(
+        data.x,
+        data.y,
+        data.z,
+        data.params,
+        w,
+        cov_type="clustered",
+        clusters=clusters,
+    )
+    with pytest.raises(ValueError, match=match):
+        str(gmm_cov)
 
 
 def test_kernel_covariance_asymptotic(data, kernel):

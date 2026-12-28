@@ -26,6 +26,7 @@ from numpy import (
     zeros,
 )
 from numpy.linalg import inv, pinv
+from pandas import isna
 from scipy.linalg import solve_triangular
 
 from linearmodels.iv._utility import (
@@ -1039,8 +1040,9 @@ class ClusteredCovariance(HomoskedasticCovariance):
     ValueError
         If the number of rows of x, y and z differ, if x and params have
         incompatible dimensions, if clusters does not have one row for each
-        observation or has more than 2 columns, or if ``debiased`` is True and
-        there are no more observations than the columns of x plus ``extra_df``.
+        observation, has more than 2 columns, or contains missing values, or
+        if ``debiased`` is True and there are no more observations than the
+        columns of x plus ``extra_df``.
 
     Notes
     -----
@@ -1095,6 +1097,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
         if clusters.shape[0] != nobs:
             raise ValueError(CLUSTER_ERR.format(nobs, clusters.shape[0]))
         check_cluster_columns(clusters, 2)
+        if isna(clusters).any():
+            raise ValueError("clusters cannot contain missing values.")
         self._clusters = clusters
         if clusters.ndim == 1:
             self._num_clusters = [len(unique(clusters))]

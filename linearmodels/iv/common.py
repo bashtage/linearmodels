@@ -22,6 +22,7 @@ from numpy import (
     where,
 )
 from numpy.linalg import LinAlgError, eigh, inv, matrix_rank, norm, svd
+from pandas import isna
 from scipy.linalg import cholesky, solve_triangular
 
 from linearmodels.iv._utility import annihilate, resolve_method
@@ -520,6 +521,8 @@ def _kleibergen_paap(
         if clusters.ndim != 1:
             reason = "The statistic is not available for two-way clustering."
             return InvalidTestStatistic(reason, name=name), nan
+        if isna(clusters).any():
+            raise ValueError("clusters cannot contain missing values.")
         if unique(clusters).shape[0] < 2:
             reason = "The statistic requires at least two clusters."
             return InvalidTestStatistic(reason, name=name), nan
