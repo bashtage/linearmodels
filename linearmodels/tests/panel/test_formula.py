@@ -375,3 +375,135 @@ def test_escaped_variable_name():
     mod = PanelOLS.from_formula("`var a` ~ 1", data=data)
     res = mod.fit()
     assert_allclose(res.params, data.mean(axis=0))
+
+
+def _make_panel_df():
+    rng = np.random.default_rng(12345)
+    index = MultiIndex.from_product(
+        [np.arange(10), np.arange(6)], names=["entity", "time"]
+    )
+    n = len(index)
+    return DataFrame(
+        {
+            "y": rng.standard_normal(n),
+            "x1": rng.standard_normal(n),
+            "MyEntityEffects": rng.standard_normal(n),
+            "EntityEffects_1": rng.standard_normal(n),
+            "MyTimeEffects": rng.standard_normal(n),
+            "MyFixedEffects": rng.standard_normal(n),
+            "EntityEffects": rng.standard_normal(n),
+            "a~b": rng.standard_normal(n),
+        },
+        index=index,
+    )
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected_cols", "entity_effect", "time_effect"),
+    [
+        ("y ~ MyEntityEffects + EntityEffects", ["MyEntityEffects"], True, False),
+        ("y ~ EntityEffects + MyEntityEffects", ["MyEntityEffects"], True, False),
+        ("y~MyEntityEffects+EntityEffects", ["MyEntityEffects"], True, False),
+        ("y ~ EntityEffects_1 + EntityEffects", ["EntityEffects_1"], True, False),
+        ("y ~ MyTimeEffects + TimeEffects", ["MyTimeEffects"], False, True),
+        ("y ~ MyFixedEffects + FixedEffects", ["MyFixedEffects"], True, False),
+        (
+            "y ~ MyEntityEffects + MyTimeEffects + EntityEffects + TimeEffects",
+            ["MyEntityEffects", "MyTimeEffects"],
+            True,
+            True,
+        ),
+        (
+            "y ~ MyEntityEffects + MyTimeEffects",
+            ["MyEntityEffects", "MyTimeEffects"],
+            False,
+            False,
+        ),
+        ("MyEntityEffects ~ x1 + EntityEffects", ["x1"], True, False),
+        ("EntityEffects ~ x1", ["x1"], False, False),
+        ("y ~ `EntityEffects` + EntityEffects", ["EntityEffects"], True, False),
+        ("y ~ x1 + EntityEffects + EntityEffects", ["x1"], True, False),
+        ("`a~b` ~ x1 + EntityEffects", ["x1"], True, False),
+        ("y ~ -1 + MyEntityEffects + EntityEffects", ["MyEntityEffects"], True, False),
+        (
+            "y ~ +1 + MyEntityEffects + EntityEffects",
+            ["Intercept", "MyEntityEffects"],
+            True,
+            False,
+        ),
+    ],
+)
+def test_parser_effects_token_matching(
+    formula, expected_cols, entity_effect, time_effect
+):
+    df = _make_panel_df()
+    parser = PanelFormulaParser(formula, df)
+    assert parser.entity_effect is entity_effect
+    assert parser.time_effect is time_effect
+    _, exog = parser.data
+    assert list(exog.columns) == expected_cols
+
+
+def test_panel_ols_formula_with_effect_substring_variable():
+    df = _make_panel_df()
+    mod = PanelOLS.from_formula("y ~ MyEntityEffects + EntityEffects", df)
+    direct = PanelOLS(df["y"], df[["MyEntityEffects"]], entity_effects=True)
+    assert_allclose(mod.fit().params, direct.fit().params)
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "y + x1",
+        "y",
+        "",
+        "y ~ x1 ~ x2",
+        "y ~~ x1",
+    ],
+)
+def test_parser_invalid_tilde_raises_value_error(formula):
+    df = _make_panel_df()
+    with pytest.raises(ValueError, match=r"single '~'"):
+        PanelFormulaParser(formula, df)
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "y ~ x1 - EntityEffects",
+        "y ~ x1 * EntityEffects",
+        "y ~ EntityEffects * x1",
+        "y ~ (x1 + EntityEffects)",
+    ],
+)
+def test_parser_non_additive_effect_raises_value_error(formula):
+    df = _make_panel_df()
+    with pytest.raises(ValueError, match=r"standalone additive term"):
+        PanelFormulaParser(formula, df)
+
+
+@pytest.mark.parametrize(
+    "effect",
+    [
+        "EntityEffects",
+        "FixedEffects",
+        "TimeEffects",
+        "EntityEffects + TimeEffects",
+    ],
+)
+def test_non_panel_ols_rejects_formula_effects(models, effect):
+    df = _make_panel_df()
+    model, formula_func = models
+    formula = f"y ~ x1 + {effect}"
+    with pytest.raises(ValueError, match=rf"{model.__name__} does not support"):
+        model.from_formula(formula, df)
+    with pytest.raises(ValueError, match=rf"{model.__name__} does not support"):
+        formula_func(formula, df)
+
+
+def test_non_panel_ols_accepts_effect_substring_variable(models):
+    df = _make_panel_df()
+    model, _ = models
+    mod = model.from_formula("y ~ MyEntityEffects", df)
+    direct = model(df["y"], df[["MyEntityEffects"]])
+    assert_allclose(mod.fit().params, direct.fit().params)

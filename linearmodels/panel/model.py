@@ -11,6 +11,7 @@ import warnings
 from formulaic.formula import Formula
 from formulaic.model_spec import ModelSpec, NAAction
 from formulaic.parser.algos.tokenize import tokenize
+from formulaic.parser.types import Token
 from formulaic.utils.context import capture_context
 import numpy as np
 from pandas import (
@@ -348,28 +349,73 @@ class PanelFormulaParser:
         self._parse()
 
     def _parse(self) -> None:
-        parts = self._formula.split("~")
-        parts[1] = " 0 + " + parts[1]
-        cln_formula = "~".join(parts)
-        rm_list = []
+        raw_tokens = list(tokenize(self._formula))
+        tilde_positions = [
+            pos
+            for tok in raw_tokens
+            if tok.kind is Token.Kind.OPERATOR
+            and tok.source_start is not None
+            and tok.source_end is not None
+            for pos in range(tok.source_start, tok.source_end + 1)
+            if self._formula[pos] == "~"
+        ]
+        if len(tilde_positions) != 1:
+            raise ValueError(
+                "Formula must contain a single '~' separating the dependent "
+                "and exogenous variables."
+            )
+        tilde_pos = tilde_positions[0]
+        lhs = self._formula[:tilde_pos]
+        rhs = " 0 + " + self._formula[tilde_pos + 1 :]
+
         effects = {"EntityEffects": False, "FixedEffects": False, "TimeEffects": False}
-        tokens = tokenize(cln_formula)
-        for token in tokens:
+        tokens = list(tokenize(rhs))
+        remove_spans: list[tuple[int, int]] = []
+        paren_depth = 0
+        for i, token in enumerate(tokens):
             _token = str(token)
-            if _token in effects:
+            if token.kind is Token.Kind.CONTEXT:
+                if _token in "([":
+                    paren_depth += 1
+                elif _token in ")]":
+                    paren_depth -= 1
+                continue
+            if (
+                token.kind is Token.Kind.NAME
+                and token.source_start is not None
+                and token.source_end is not None
+                and rhs[token.source_start] != "`"
+                and _token in effects
+            ):
+                prev_tok = tokens[i - 1]
+                next_tok = tokens[i + 1] if i + 1 < len(tokens) else None
+                if (
+                    paren_depth != 0
+                    or prev_tok.kind is not Token.Kind.OPERATOR
+                    or set(str(prev_tok)) != {"+"}
+                    or prev_tok.source_start is None
+                ):
+                    raise ValueError(
+                        f"{_token} must be included as a standalone additive term."
+                    )
+                if next_tok is not None and (
+                    next_tok.kind is not Token.Kind.OPERATOR
+                    or str(next_tok)[0] not in "+-"
+                ):
+                    raise ValueError(
+                        f"{_token} must be included as a standalone additive term."
+                    )
                 effects[_token] = True
-                rm_list.append(_token)
+                remove_spans.append((prev_tok.source_start, token.source_end + 1))
+
         if effects["EntityEffects"] and effects["FixedEffects"]:
             raise ValueError("Cannot use both FixedEffects and EntityEffects")
         self._entity_effect = effects["EntityEffects"] or effects["FixedEffects"]
         self._time_effect = effects["TimeEffects"]
-        for effect, effect_val in effects.items():
-            if effect_val:
-                loc = cln_formula.find(effect)
-                start = cln_formula.rfind("+", 0, loc)
-                end = loc + len(effect)
-                cln_formula = cln_formula[:start] + cln_formula[end:]
-        self._lhs, self._rhs = ["0 + " + s.strip() for s in cln_formula.split("~")]
+        for start, end in reversed(remove_spans):
+            rhs = rhs[:start] + rhs[end:]
+        self._lhs = "0 + " + lhs.strip()
+        self._rhs = "0 + " + rhs.strip()
 
     @property
     def entity_effect(self) -> bool:
@@ -443,6 +489,15 @@ class PanelFormulaParser:
     def exog(self) -> DataFrame:
         """DataFrame containing the exogenous variables."""
         return self._model_matrix("exog", self._rhs)
+
+
+def _check_formula_effects(parser: PanelFormulaParser, model_name: str) -> None:
+    if parser.entity_effect or parser.time_effect:
+        raise ValueError(
+            f"{model_name} does not support EntityEffects, FixedEffects, or "
+            "TimeEffects in formulas. Use PanelOLS to estimate a model with "
+            "fixed effects."
+        )
 
 
 class AmbiguityError(Exception):
@@ -1971,6 +2026,7 @@ class PooledOLS(_PanelModelBase):
         >>> res = mod.fit()
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
+        _check_formula_effects(parser, cls.__name__)
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
@@ -4173,6 +4229,7 @@ class BetweenOLS(_PanelModelBase):
         >>> res = mod.fit()
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
+        _check_formula_effects(parser, cls.__name__)
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
@@ -4735,6 +4792,7 @@ class FirstDifferenceOLS(_PanelModelBase):
         >>> res = mod.fit()
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
+        _check_formula_effects(parser, cls.__name__)
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
@@ -4926,6 +4984,7 @@ class RandomEffects(_PanelModelBase):
         >>> res = mod.fit()
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
+        _check_formula_effects(parser, cls.__name__)
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
@@ -5897,6 +5956,7 @@ class FamaMacBeth(_PanelModelBase):
         >>> res = mod.fit()
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
+        _check_formula_effects(parser, cls.__name__)
         dependent, exog = parser.data
         mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
         mod.formula = formula
