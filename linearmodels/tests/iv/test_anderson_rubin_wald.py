@@ -5,6 +5,7 @@ import pytest
 from scipy import stats
 
 from linearmodels.iv import IV2SLS, IVGMM, IVJIVE, IVLIML
+from linearmodels.iv.results import IVResults
 from linearmodels.shared.exceptions import MissingValueWarning
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 
@@ -393,3 +394,19 @@ def test_formula_model_and_gmm_exclusion():
     assert_allclose(test.pval, array_test.pval)
     gmm = IVGMM(y, exog, endog, instr).fit()
     assert not hasattr(gmm, "anderson_rubin_wald")
+
+
+@pytest.mark.parametrize("model_cls", [IV2SLS, IVLIML, IVJIVE])
+@pytest.mark.parametrize("debiased", [False, True])
+def test_no_endogenous_with_instruments_is_invalid(model_cls, debiased):
+    y, exog, _, instr, _ = generate_data()
+    fit_kwargs = {} if model_cls is IVJIVE else {"method": "qr"}
+    result = model_cls(y, exog, None, instr).fit(debiased=debiased, **fit_kwargs)
+    assert isinstance(result, IVResults)
+
+    test = result.anderson_rubin_wald()
+
+    assert isinstance(test, InvalidTestStatistic)
+    assert np.isnan(test.stat)
+    assert np.isnan(test.pval)
+    assert "no endogenous regressors" in str(test)

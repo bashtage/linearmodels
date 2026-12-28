@@ -446,6 +446,60 @@ def test_demean_invalid(mi_df):
         data.demean("unknown")
 
 
+@pytest.mark.parametrize("low_memory", [False, True], ids=["default", "low_memory"])
+@pytest.mark.parametrize("weighted", [False, True], ids=["unweighted", "weighted"])
+def test_demean_both_return_panel_false(mi_df, low_memory, weighted):
+    data = PanelData(mi_df)
+    weights = None
+    if weighted:
+        rng = np.random.default_rng(12345)
+        weights = PanelData(
+            DataFrame(
+                rng.uniform(0.5, 2.0, (mi_df.shape[0], 1)),
+                index=mi_df.index,
+                columns=["w"],
+            )
+        )
+
+    expected_panel = data.demean(
+        "both", weights=weights, return_panel=True, low_memory=low_memory
+    )
+    arr = data.demean(
+        "both", weights=weights, return_panel=False, low_memory=low_memory
+    )
+    ent_arr = data.demean("entity", weights=weights, return_panel=False)
+    time_arr = data.demean("time", weights=weights, return_panel=False)
+
+    assert isinstance(arr, np.ndarray)
+    assert arr.shape == ent_arr.shape == time_arr.shape == expected_panel.values2d.shape
+    assert arr.dtype == ent_arr.dtype == time_arr.dtype == np.float64
+    assert_allclose(arr, expected_panel.values2d)
+
+
+@pytest.mark.parametrize("low_memory", [False, True], ids=["default", "low_memory"])
+def test_demean_both_return_panel_false_unbalanced_and_single_group(mi_df, low_memory):
+    # Unbalanced panel: return_panel=False returns 2-D observed rows matching entity/time
+    unbalanced = PanelData(mi_df.iloc[::2])
+    expected_panel = unbalanced.demean("both", return_panel=True, low_memory=low_memory)
+    arr = unbalanced.demean("both", return_panel=False, low_memory=low_memory)
+    ent_arr = unbalanced.demean("entity", return_panel=False)
+    assert isinstance(arr, np.ndarray)
+    assert arr.shape == ent_arr.shape == expected_panel.values2d.shape
+    assert arr.dtype == ent_arr.dtype == np.float64
+    assert_allclose(arr, expected_panel.values2d)
+
+    # Single entity (no entity dummy columns to project out in _demean_both)
+    single_entity = PanelData(mi_df.loc[[mi_df.index.levels[0][0]]])
+    expected_single = single_entity.demean(
+        "both", return_panel=True, low_memory=low_memory
+    )
+    arr_single = single_entity.demean("both", return_panel=False, low_memory=low_memory)
+    assert isinstance(arr_single, np.ndarray)
+    assert arr_single.shape == expected_single.values2d.shape
+    assert arr_single.dtype == np.float64
+    assert_allclose(arr_single, expected_single.values2d)
+
+
 @pytest.mark.parametrize("method", ["count", "mean", "demean", "dummies"])
 def test_unknown_group(mi_df, method):
     data = PanelData(mi_df)

@@ -243,3 +243,84 @@ def test_extra_df(data):
     res = mod.fit()
     res_extra = mod.fit(extra_df=10)
     assert np.all(np.diag(res_extra.cov) > np.diag(res.cov))
+
+
+def _make_fd_panel(nentity, nperiod, seed=0):
+    rg = np.random.default_rng(seed)
+    index = pd.MultiIndex.from_product(
+        [np.arange(nentity), np.arange(nperiod)], names=["entity", "time"]
+    )
+    nobs = nentity * nperiod
+    y = pd.Series(rg.standard_normal(nobs), index=index, name="y")
+    x_var = rg.standard_normal(nobs)
+    entity_val = np.repeat(np.arange(1, nentity + 1, dtype=float), nperiod)
+    return y, x_var, entity_val, index
+
+
+def test_first_difference_time_invariant_regressor():
+    y, x_var, entity_val, index = _make_fd_panel(5, 4)
+    x = pd.DataFrame({"x_var": x_var, "x_inv": entity_val}, index=index)
+    with pytest.raises(ValueError, match="collinear in the first differences"):
+        FirstDifferenceOLS(y, x).fit()
+
+    res = FirstDifferenceOLS(y, x, check_rank=False).fit()
+    ref = FirstDifferenceOLS(y, x[["x_var"]]).fit()
+    assert res.params.shape == (2,)
+    assert_allclose(res.params["x_var"], ref.params["x_var"])
+    assert_allclose(res.params["x_inv"], 0.0, atol=1e-12)
+    assert_allclose(res.rsquared, ref.rsquared)
+
+
+def test_first_difference_time_invariant_regressor_weighted():
+    y, x_var, entity_val, index = _make_fd_panel(5, 4, seed=1)
+    rg = np.random.default_rng(2)
+    x = pd.DataFrame({"x_var": x_var, "x_inv": entity_val}, index=index)
+    w = pd.Series(rg.uniform(0.5, 2.0, len(index)), index=index, name="w")
+    with pytest.raises(ValueError, match="collinear in the first differences"):
+        FirstDifferenceOLS(y, x, weights=w).fit()
+
+    res = FirstDifferenceOLS(y, x, weights=w, check_rank=False).fit()
+    ref = FirstDifferenceOLS(y, x[["x_var"]], weights=w).fit()
+    assert res.params.shape == (2,)
+    assert_allclose(res.params["x_var"], ref.params["x_var"])
+    assert_allclose(res.params["x_inv"], 0.0, atol=1e-12)
+
+
+def test_first_difference_collinear_after_differencing():
+    y, x_var, entity_val, index = _make_fd_panel(5, 4, seed=3)
+    x = pd.DataFrame({"x1": x_var, "x2": x_var + entity_val}, index=index)
+    with pytest.raises(ValueError, match="collinear in the first differences"):
+        FirstDifferenceOLS(y, x).fit()
+
+    res = FirstDifferenceOLS(y, x, check_rank=False).fit()
+    assert res.params.shape == (2,)
+    assert np.all(np.isfinite(res.params))
+
+
+def test_first_difference_fewer_differences_than_regressors():
+    rg = np.random.default_rng(4)
+    index = pd.MultiIndex.from_product(
+        [np.arange(2), np.arange(2)], names=["entity", "time"]
+    )
+    y = pd.Series(rg.standard_normal(4), index=index, name="y")
+    x = pd.DataFrame(
+        rg.standard_normal((4, 3)), index=index, columns=["x0", "x1", "x2"]
+    )
+    with pytest.raises(ValueError, match="collinear in the first differences"):
+        FirstDifferenceOLS(y, x).fit()
+
+    res = FirstDifferenceOLS(y, x, check_rank=False).fit(debiased=False)
+    assert res.params.shape == (3,)
+
+
+def test_first_difference_from_formula_rank_check():
+    y, x_var, entity_val, index = _make_fd_panel(5, 4, seed=5)
+    df = pd.DataFrame({"y": y, "x_var": x_var, "x_inv": entity_val}, index=index)
+    with pytest.raises(ValueError, match="collinear in the first differences"):
+        FirstDifferenceOLS.from_formula("y ~ x_var + x_inv", df).fit()
+
+    res = FirstDifferenceOLS.from_formula(
+        "y ~ x_var + x_inv", df, check_rank=False
+    ).fit()
+    assert res.params.shape == (2,)
+    assert_allclose(res.params["x_inv"], 0.0, atol=1e-12)

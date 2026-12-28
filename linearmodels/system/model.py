@@ -332,13 +332,13 @@ class SystemFormulaParser:
                 if part == "":
                     continue
                 part = part.replace("{", "")
-                if ":" in part.split("~")[0]:
-                    base_key, part = part.split(":")
+                if ":" in part.split("~", 1)[0]:
+                    base_key, part = part.split(":", 1)
                     key = base_key = base_key.strip()
                     part = part.strip()
                 f = self._prevent_autoconst(part)
                 if base_key is None:
-                    base_key = key = f.split("~")[0].strip()
+                    base_key = key = f.split("~", 1)[0].strip()
                 count = 0
                 while key in parsers:
                     key = base_key + f".{count}"
@@ -667,7 +667,7 @@ class _SystemModelBase:
             self._wx.append(x * w_sqrt)
             self._wz.append(z * w_sqrt)
             cols = list(exog_ivd.cols) + list(endog.cols)
-            self._param_names.extend([label + "_" + col for col in cols])
+            self._param_names.extend([f"{label}_{col}" for col in cols])
             if y.shape[0] <= x.shape[1]:
                 raise ValueError(
                     "Fewer observations than variables in equation `{eq}`".format(
@@ -1150,6 +1150,10 @@ class _SystemModelBase:
         nobs = stats.nobs
         null = "All parameters ex. constant are zero"
         name = "Equation F-statistic"
+        if df == 0:
+            return InvalidTestStatistic(
+                "Model contains no non-constant regressors", name=name
+            )
         try:
             stat = float(np.squeeze(params.T @ inv(cov) @ params))
 

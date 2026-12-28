@@ -128,3 +128,62 @@ def test_center(data):
     hw2 = HeteroskedasticWeight(data.moments, center=False)
 
     assert np.any(hw.w(data.moments) != hw2.w(data.moments))
+
+    kc = KernelCovariance(data.moments, jacobian=data.jacobian, center=True)
+    kc2 = KernelCovariance(data.moments, jacobian=data.jacobian, center=False)
+
+    assert kc.bandwidth == kc2.bandwidth
+    assert np.any(kc.s != kc2.s)
+
+    hc = HeteroskedasticCovariance(data.moments, jacobian=data.jacobian, center=True)
+    hc2 = HeteroskedasticCovariance(data.moments, jacobian=data.jacobian, center=False)
+
+    assert np.any(hc.s != hc2.s)
+
+
+@pytest.mark.parametrize("kernel", ["bartlett", "parzen", "qs"])
+def test_kernel_covariance_center(kernel):
+    rng = np.random.default_rng(12345)
+    nobs, nmoment, nparam = 200, 5, 3
+    shift = np.arange(1, nmoment + 1, dtype=float)
+    moments = rng.standard_normal((nobs, nmoment)) + shift[None, :]
+    orig = moments.copy()
+    jacobian = rng.standard_normal((nmoment, nparam))
+
+    kc_centered = KernelCovariance(
+        moments, jacobian=jacobian, kernel=kernel, bandwidth=4, center=True
+    )
+    kc_uncentered = KernelCovariance(
+        moments, jacobian=jacobian, kernel=kernel, bandwidth=4, center=False
+    )
+    kc_manual = KernelCovariance(
+        moments - moments.mean(0)[None, :],
+        jacobian=jacobian,
+        kernel=kernel,
+        bandwidth=4,
+        center=False,
+    )
+    kw_centered = KernelWeight(moments, kernel=kernel, bandwidth=4, center=True)
+
+    assert_allclose(kc_centered.s, kc_manual.s)
+    assert_allclose(kc_centered.cov, kc_manual.cov)
+    assert_allclose(kc_centered.s, np.linalg.inv(kw_centered.w(moments)))
+    assert not np.allclose(kc_centered.s, kc_uncentered.s)
+    assert not np.allclose(kc_centered.cov, kc_uncentered.cov)
+    assert_allclose(moments, orig)
+    assert_allclose(kc_centered._xe, orig)
+
+
+@pytest.mark.parametrize("center", [True, False])
+def test_kernel_covariance_zero_bandwidth_matches_heteroskedastic(center):
+    rng = np.random.default_rng(54321)
+    moments = rng.standard_normal((150, 4)) + np.array([1.0, -2.0, 0.5, 3.0])
+    jacobian = rng.standard_normal((4, 3))
+
+    kc = KernelCovariance(
+        moments, jacobian=jacobian, kernel="bartlett", bandwidth=0, center=center
+    )
+    hc = HeteroskedasticCovariance(moments, jacobian=jacobian, center=center)
+
+    assert_allclose(kc.s, hc.s)
+    assert_allclose(kc.cov, hc.cov)

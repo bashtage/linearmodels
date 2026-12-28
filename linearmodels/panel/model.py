@@ -1774,6 +1774,10 @@ class _PanelModelBase:
                 self._formula, data, context=context, model_specs=self._model_specs
             )
             exog = parser.exog
+            if list(exog.columns) != self.exog.vars and all(
+                col in exog.columns for col in self.exog.vars
+            ):
+                exog = exog[self.exog.vars]
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
         if params.shape[0] == 1:
@@ -4450,7 +4454,12 @@ class FirstDifferenceOLS(_PanelModelBase):
             "kernel" or "ac" and ``kernel`` is not one of the supported kernels.
             It is both a ``ValueError`` and a ``KeyError``.
         ValueError
-            If a key of ``cov_config`` is not supported by the covariance
+            If the regressors are collinear in the first differences, which are the
+            observations of the regression, unless ``check_rank`` is False in the
+            model. This happens if a regressor is time-invariant within entities,
+            if there are fewer first differences than regressors, or if a regressor
+            is a combination of the others only in first differences. It is also
+            raised if a key of ``cov_config`` is not supported by the covariance
             estimator (this is checked before the model is estimated), if
             ``clusters`` does not have the shape of the data, if ``clusters`` has
             a missing value for an observation that the model uses, if
@@ -4524,6 +4533,13 @@ class FirstDifferenceOLS(_PanelModelBase):
         number of degrees of freedom that the model uses beyond the regressors,
         which the covariance estimator always accounts for, whether or not
         ``debiased`` is True. The default is 0.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if the regressors are collinear in the first
+           differences. Earlier versions returned a coefficient of 0 for a
+           regressor that does not change over time, and raised a ``LinAlgError``
+           when the standard errors were computed.
 
         .. versionchanged:: 7.1
 
@@ -4608,7 +4624,17 @@ class FirstDifferenceOLS(_PanelModelBase):
 
         wx = root_w * x
         wy = root_w * y
-        params = _lstsq(wx, wy, rcond=None)[0]
+        params, _, rank, _ = _lstsq(wx, wy, rcond=None)
+        if self._check_rank and rank < x.shape[1]:
+            raise ValueError(
+                "The regressors are collinear in the first differences, which "
+                f"are the {y.shape[0]} observations of the regression, so that the "
+                "parameters are not identified. This happens if a regressor is "
+                "time-invariant within entities, if there are fewer first "
+                "differences than regressors, or if a regressor is a combination "
+                "of the others only in first differences. If you wish to proceed, "
+                "you can set check_rank=False."
+            )
         df_resid = y.shape[0] - x.shape[1]
         extra_df = 0
         if "extra_df" in cov_config:

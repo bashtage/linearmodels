@@ -3511,7 +3511,7 @@ class IVJIVE(_IVModelBase):
 
     def fit(
         self, *, cov_type: str = "robust", debiased: bool = False, **cov_config: Any
-    ) -> IVResults:
+    ) -> OLSResults | IVResults:
         r"""
         Estimate model parameters.
 
@@ -3540,8 +3540,9 @@ class IVJIVE(_IVModelBase):
 
         Returns
         -------
-        IVResults
-            Results container.
+        IVResults or OLSResults
+            Results container. It is an OLSResults if the model has no endogenous
+            regressors and no instruments.
 
         Raises
         ------
@@ -3583,6 +3584,12 @@ class IVJIVE(_IVModelBase):
         Anderson-Rubin and Basmann F tests of overidentification, which are an
         ``InvalidTestStatistic`` if it is not defined. The model is estimated
         then. See the notes of the class.
+
+        .. versionchanged:: 7.2
+
+           The results of a model without endogenous regressors and instruments
+           are an ``OLSResults``, as in ``IV2SLS`` and ``IVLIML``. They were an
+           ``IVResults``.
         """
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
@@ -3624,4 +3631,6 @@ class IVJIVE(_IVModelBase):
         results["liml_kappa"] = liml_kappa
         # JIVE is not a k-class estimator
         results["kappa"] = None
+        if self.endog.shape[1] == 0 and self.instruments.shape[1] == 0:
+            return OLSResults(results, self)
         return IVResults(results, self)

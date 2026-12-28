@@ -217,3 +217,77 @@ def test_formula_escaped(config):
     assert_series_equal(res.params, res_fmla.params)
     assert_series_equal(res.params, pres.params)
     assert_series_equal(res.params, ppres.params)
+
+
+@pytest.mark.parametrize(
+    ("str_formula", "dict_formula", "expected_labels"),
+    [
+        (
+            "{eq1: y1 ~ 1 + x11 + x12 + x11:x12} {eq2: y2 ~ 1 + x21 + x22}",
+            {"eq1": "y1 ~ 1 + x11 + x12 + x11:x12", "eq2": "y2 ~ 1 + x21 + x22"},
+            ["eq1", "eq2"],
+        ),
+        (
+            "{eq1: y1 ~ 1 + x11:x12 + x12:x13} {eq2: y2 ~ 1 + x21:x22}",
+            {"eq1": "y1 ~ 1 + x11:x12 + x12:x13", "eq2": "y2 ~ 1 + x21:x22"},
+            ["eq1", "eq2"],
+        ),
+        (
+            "{y1 ~ 1 + x11 + x12 + x11:x12} {y2 ~ 1 + x21 + x22 + x21:x22}",
+            {
+                "y1": "y1 ~ 1 + x11 + x12 + x11:x12",
+                "y2": "y2 ~ 1 + x21 + x22 + x21:x22",
+            },
+            ["y1", "y2"],
+        ),
+    ],
+)
+def test_string_formula_interaction_colon(str_formula, dict_formula, expected_labels):
+    parser = SystemFormulaParser(str_formula, joined, eval_env=1)
+    assert parser.equation_labels == expected_labels
+    dict_parser = SystemFormulaParser(dict_formula, joined, eval_env=1)
+    assert parser.formula == dict_parser.formula
+    for label in expected_labels:
+        assert_frame_equal(parser.dependent[label], dict_parser.dependent[label])
+        assert_frame_equal(parser.exog[label], dict_parser.exog[label])
+
+    res_str = SUR.from_formula(str_formula, joined).fit()
+    res_dict = SUR.from_formula(dict_formula, joined).fit()
+    assert_series_equal(res_str.params, res_dict.params)
+
+
+@pytest.mark.parametrize("model", [IV3SLS, IVSystemGMM])
+@pytest.mark.parametrize(
+    ("str_formula", "dict_formula", "expected_labels"),
+    [
+        (
+            (
+                "{eq1: y1 ~ 1 + x11 + x11:x12 + [x14 ~ z11 + z12 + z11:z12]} "
+                "{eq2: y2 ~ 1 + x21 + x21:x22}"
+            ),
+            {
+                "eq1": "y1 ~ 1 + x11 + x11:x12 + [x14 ~ z11 + z12 + z11:z12]",
+                "eq2": "y2 ~ 1 + x21 + x21:x22",
+            },
+            ["eq1", "eq2"],
+        ),
+        (
+            (
+                "{y1 ~ 1 + x11 + x11:x12 + [x14 ~ z11 + z12 + z11:z12]} "
+                "{y2 ~ 1 + x21 + x21:x22}"
+            ),
+            {
+                "y1": "y1 ~ 1 + x11 + x11:x12 + [x14 ~ z11 + z12 + z11:z12]",
+                "y2": "y2 ~ 1 + x21 + x21:x22",
+            },
+            ["y1", "y2"],
+        ),
+    ],
+)
+def test_string_formula_iv_interaction_colon(
+    model, str_formula, dict_formula, expected_labels
+):
+    res_str = model.from_formula(str_formula, joined).fit()
+    res_dict = model.from_formula(dict_formula, joined).fit()
+    assert res_str.equation_labels == expected_labels
+    assert_series_equal(res_str.params, res_dict.params)

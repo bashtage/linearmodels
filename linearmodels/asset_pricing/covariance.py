@@ -318,6 +318,11 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
        ``OverflowError``) or "cannot convert float NaN to integer" for some
        data, and used a bandwidth of nobs - 1, or another bandwidth, for other
        data.
+
+    .. versionchanged:: 7.2
+
+       ``center`` is used. Earlier versions ignored it and did not center the
+       scores.
     """
 
     def __init__(
@@ -366,6 +371,8 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
             Covariance of the scores or moment conditions.
         """
         xe = self._xe
+        if self._center:
+            xe = xe - xe.mean(0)[None, :]
         out = self._kernel_cov(xe)
 
         return (out + out.T) / 2
