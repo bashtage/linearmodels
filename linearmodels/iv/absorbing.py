@@ -1260,10 +1260,11 @@ class AbsorbingLS:
         return missing
 
     def _check_constant(self) -> bool:
-        col_delta = ptp(self.exog.ndarray, 0)
-        has_constant = npany(col_delta == 0)
-        self._const_col = int(where(col_delta == 0)[0][0]) if has_constant else None
-        return bool(has_constant)
+        exog = self.exog.ndarray
+        is_constant = (ptp(exog, 0) == 0) & npany(exog != 0, 0)
+        has_constant = bool(npany(is_constant))
+        self._const_col = int(where(is_constant)[0][0]) if has_constant else None
+        return has_constant
 
     def _check_weights(self) -> None:
         if self._weights is None:
