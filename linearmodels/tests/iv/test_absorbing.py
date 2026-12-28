@@ -503,14 +503,15 @@ def test_absorbing_regressors_hash(cat, cont, interact, weights):
         cat=cat, cont=cont, interactions=interact, weights=weights
     )
     # Build hash
-    hashes = [(hasher.single(cat[col].cat.codes.to_numpy().data),) for col in cat]
-    hashes.extend([(hasher.single(cont[col].to_numpy().data),) for col in cont])
-    hashes = sorted(hashes)
+    hashes = [("cat", hasher.single(cat[col].cat.codes.to_numpy().data)) for col in cat]
+    for col in cont:
+        values = cont[col].to_numpy()
+        hashes.append(("cont", values.dtype.str, hasher.single(values.data)))
     if interact is not None:
         for inter in interact:
             hashes.extend(inter.hash)
     if weights is not None:
-        hashes.append((hasher.single(weights.data),))
+        hashes.append(("weights", hasher.single(weights.data)))
     hashes = tuple(sorted(hashes))
     assert hashes == areg.hash
 
