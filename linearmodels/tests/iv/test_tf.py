@@ -202,13 +202,20 @@ def test_independent_covariance_calculation(data, cov_type, controls):
     assert_allclose(res.tf_conf_int().iloc[0], expected, rtol=1e-12, atol=1e-12)
 
 
-@pytest.mark.parametrize("cov_type", ["clustered", "kernel"])
+@pytest.mark.parametrize("cov_type", ["clustered", "two-way", "kernel"])
 def test_dependent_errors(data, cov_type):
     y, w, x, z = data
     n = len(y)
     if cov_type == "clustered":
         clusters = np.arange(n) % 20
         weights = (clusters[:, None] == clusters[None, :]).astype(float)
+        config = {"clusters": clusters}
+    elif cov_type == "two-way":
+        cov_type = "clustered"
+        clusters = np.column_stack([np.arange(n) % 20, np.arange(n) // 8])
+        same = clusters[:, None] == clusters[None, :]
+        # A pair of observations counts once if it shares either cluster
+        weights = same.any(axis=2).astype(float)
         config = {"clusters": clusters}
     else:
         # Bartlett with bandwidth 2 weights lag one by 2/3 and lag two by 1/3.
@@ -231,6 +238,35 @@ def test_dependent_errors(data, cov_type):
     assert np.isfinite(critical)
     expected = beta + np.array([-1, 1]) * np.sqrt(variance) * critical
     assert_allclose(res.tf_conf_int().iloc[0], expected, rtol=1e-12, atol=1e-12)
+
+
+def test_negative_two_way_variance():
+    # Two-way clustered variances can be negative in small samples
+    def interval(seed, **config):
+        rng = np.random.default_rng(seed)
+        clusters = np.column_stack([np.arange(48) // 6, np.arange(48) % 6])
+        z, w, v, e = rng.standard_normal((4, 48))
+        x = 0.8 * z + v
+        y = x + 0.5 * v + e
+        res = IV2SLS(y, np.column_stack([np.ones(48), w]), x, z).fit(
+            cov_type="clustered", clusters=clusters, **config
+        )
+        return res.tf_conf_int()
+
+    # The variance of the coefficient is negative, as in conf_int
+    with pytest.warns(RuntimeWarning):
+        assert np.isnan(interval(5).to_numpy()).all()
+    # The first-stage variance of the instrument is negative
+    match = "first-stage variance"
+    with pytest.warns(RuntimeWarning), pytest.raises(ValueError, match=match):
+        interval(8)
+    with pytest.warns(RuntimeWarning), pytest.raises(ValueError, match=match):
+        interval(8, fix_psd=True)
+    # The first-stage variance of w is negative, but not that of the instrument
+    with pytest.warns(RuntimeWarning):
+        assert np.isfinite(interval(54).to_numpy()).all()
+    with pytest.warns(RuntimeWarning):
+        assert np.isfinite(interval(54, fix_psd=True).to_numpy()).all()
 
 
 def test_formula_labels_and_retained_sample(data):

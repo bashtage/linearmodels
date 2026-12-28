@@ -1421,6 +1421,9 @@ class IVResults(_CommonIVResults):
             regressor and one excluded instrument, or the level is unsupported.
             The covariance must be unadjusted, heteroskedasticity-robust,
             clustered or kernel (HAC), with ``debiased=False``.
+            It is also raised if the first-stage variance of the instrument is
+            negative, which is possible with two-way clusters, whether or not
+            ``fix_psd`` is True.
 
         See Also
         --------
@@ -1487,6 +1490,13 @@ class IVResults(_CommonIVResults):
 
         name = self.model.endog.cols[0]
         first_stage = self.first_stage.individual[str(name)]
+        check = getattr(first_stage._cov_estimator, "_psd_check", None)
+        if check is not None and check.negative[-1]:
+            # Setting the negative eigenvalues to zero makes F arbitrarily large
+            raise ValueError(
+                "tF inference requires a positive first-stage variance of the "
+                "instrument, but its two-way clustered estimate is negative."
+            )
         estimate = float(self.params.iloc[-1])
         first_t = float(first_stage.tstats.iloc[-1])
         critical = _tf_critical_value(first_t * first_t, level)
