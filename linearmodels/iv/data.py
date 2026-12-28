@@ -155,7 +155,7 @@ class IVData:
 
         elif isinstance(x, (pd.Series, pd.DataFrame)):
             if isinstance(x, pd.Series):
-                name = var_name if not x.name else x.name
+                name = var_name if x.name is None else x.name
                 x = pd.DataFrame({name: x})
             copied = False
             columns = list(x.columns)

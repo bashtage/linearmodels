@@ -361,3 +361,49 @@ def test_strings_all_missing_values_raise(dtype: str) -> None:
     values = pd.Series([None, None, None], dtype=dtype, name="country")
     with pytest.raises(ValueError, match="categorical data permitted"):
         IVData(values)
+
+
+@pytest.mark.parametrize("name", [0, 0.0, False, ""])
+def test_pandas_series_falsy_name_preserved(name: object) -> None:
+    s = pd.Series([1.0, 2.0, 3.0], name=name)
+    dh = IVData(s, var_name="dependent")
+    assert dh.cols == [name]
+    assert type(dh.cols[0]) is type(name)
+    assert_frame_equal(dh.pandas, pd.DataFrame({name: s}))
+
+
+def test_pandas_series_unnamed_uses_var_name() -> None:
+    s = pd.Series([1.0, 2.0, 3.0])
+    assert s.name is None
+    assert IVData(s).cols == ["x"]
+    dh = IVData(s, var_name="dependent")
+    assert dh.cols == ["dependent"]
+    assert_frame_equal(dh.pandas, pd.DataFrame({"dependent": s}))
+
+
+def test_pandas_series_zero_name_matches_dataframe_and_categorical() -> None:
+    df = pd.DataFrame([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    from_series = IVData(df[0], var_name="dependent")
+    from_frame = IVData(df[[0]], var_name="dependent")
+    assert from_series.cols == [0]
+    assert from_series.cols == from_frame.cols
+    assert_frame_equal(from_series.pandas, from_frame.pandas)
+
+    cat = pd.Series(pd.Categorical(["a", "b", "a", "c"]), name=0)
+    dh_cat = IVData(cat, var_name="group")
+    assert dh_cat.cols == ["0.b", "0.c"]
+    assert_frame_equal(dh_cat.pandas, IVData(cat.to_frame(), var_name="group").pandas)
+
+
+def test_iv2sls_preserves_zero_named_dependent_series() -> None:
+    rng = np.random.default_rng(31)
+    nobs = 20
+    df = pd.DataFrame(
+        np.column_stack(
+            [rng.standard_normal(nobs), np.ones(nobs), rng.standard_normal(nobs)]
+        )
+    )
+    mod = IV2SLS(df[0], df[[1, 2]], None, None)
+    assert mod.dependent.cols == [0]
+    res = mod.fit(method="qr")
+    assert res.model.dependent.cols == [0]
