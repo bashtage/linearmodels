@@ -181,6 +181,77 @@ def test_drop_singletons_pandas():
     assert_array_equal(remain, expected)
 
 
+@pytest.mark.parametrize(
+    ("nobs", "highs"),
+    [
+        (30, (8, 10, 9)),
+        (50, (10, 12, 8, 11)),
+        (200, (40, 50, 45)),
+        (300, (30, 40, 50, 35)),
+        (150, (15, 20, 18, 22, 16)),
+        (100, (25, 25)),
+    ],
+)
+def test_drop_singletons_multicat(nobs, highs):
+    rs = np.random.RandomState(42)
+    cats = np.column_stack([rs.randint(0, hi, nobs) for hi in highs])
+    retain = in_2core_graph(cats)
+    expected = in_2core_graph_slow(cats)
+    assert retain.dtype == np.bool_
+    assert_array_equal(retain, expected)
+
+
+@pytest.mark.parametrize("ncats", [3, 4])
+def test_drop_singletons_multicat_pandas(ncats):
+    rs = np.random.RandomState(7)
+    nobs = 120
+    cols = {}
+    for i in range(ncats):
+        vals = [f"c{i}_{v}" for v in rs.randint(0, 20, nobs)]
+        cats_list = [f"c{i}_{v}" for v in range(25)]
+        cols[f"cat{i}"] = pd.Series(pd.Categorical(vals, categories=cats_list))
+    df = pd.DataFrame(cols)
+    retain = in_2core_graph(df)
+    expected = in_2core_graph_slow(df)
+    assert_array_equal(retain, expected)
+
+
+def test_drop_singletons_multicat_edge_cases():
+    cases = [
+        np.empty((0, 2), dtype=int),
+        np.empty((0, 3), dtype=int),
+        np.empty((5, 0), dtype=int),
+        np.array([[0, 0, 0]]),
+        np.zeros((6, 3), dtype=int),
+        np.column_stack([np.arange(6), np.arange(6), np.arange(6)]),
+        np.array([[0, 0, 0], [0, 0, 0], [0, 0, 1], [1, 1, 1], [1, 1, 2]]),
+        np.array([[0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 1, 1], [0, 0, 1, 2]]),
+        np.vstack(
+            [
+                np.array([[0, 0, 0], [0, 0, 0], [1, 1, 1], [1, 1, 1]]),
+                np.array([[0, 2, 2], [2, 2, 3], [2, 3, 3], [3, 3, 4]]),
+            ]
+        ),
+        np.column_stack(
+            [
+                np.arange(50) // 2,
+                (np.arange(50) + 1) // 2,
+                np.arange(50) % 3,
+            ]
+        ),
+    ]
+    for cats in cases:
+        retain = in_2core_graph(cats)
+        expected = in_2core_graph_slow(cats)
+        assert retain.dtype == np.bool_
+        assert_array_equal(retain, expected)
+
+    empty_df = pd.DataFrame({f"c{i}": pd.Series(pd.Categorical([])) for i in range(3)})
+    assert_array_equal(in_2core_graph(empty_df), np.zeros(0, dtype=bool))
+    zero_col_df = pd.DataFrame(index=range(4))
+    assert_array_equal(in_2core_graph(zero_col_df), np.ones(4, dtype=bool))
+
+
 def test_preconditioner_copy():
     rs = np.random.RandomState(0)
     values = rs.standard_normal((100, 10))

@@ -354,6 +354,57 @@ if not HAS_CYTHON:
     _drop_singletons = _py_drop_singletons
 
 
+def _drop_singletons_nd(
+    zero_cats: linearmodels.typing.data.IntArray,
+) -> linearmodels.typing.data.BoolArray:
+    """
+    Find non-singleton observations for multi-category hypergraphs.
+
+    Parameters
+    ----------
+    zero_cats : ndarray
+        Integer array of shape (nobs, ncats) containing disjoint 0-based
+        node IDs across columns.
+
+    Returns
+    -------
+    ndarray
+        Boolean array of shape (nobs,) marking observations in the 2-core.
+    """
+    nobs, ncats = zero_cats.shape
+    nnodes = int(zero_cats.max()) + 1
+    counts = np.bincount(zero_cats.ravel(), minlength=nnodes)
+    if not np.any(counts == 1):
+        return np.ones(nobs, dtype=bool)
+
+    obs_by_node = np.concatenate([np.argsort(zero_cats[:, i]) for i in range(ncats)])
+    offsets = np.r_[0, np.cumsum(counts)]
+
+    counts_list: list[int] = counts.tolist()
+    offsets_list: list[int] = offsets.tolist()
+    obs_list: list[int] = obs_by_node.tolist()
+    rows_list: list[list[int]] = zero_cats.tolist()
+    retain = [True] * nobs
+    stack: list[int] = np.flatnonzero(counts == 1).tolist()
+
+    while stack:
+        node = stack.pop()
+        if counts_list[node] != 1:
+            continue
+        for pos in range(offsets_list[node], offsets_list[node + 1]):
+            obs = obs_list[pos]
+            if retain[obs]:
+                retain[obs] = False
+                for neighbor in rows_list[obs]:
+                    new_count = counts_list[neighbor] - 1
+                    counts_list[neighbor] = new_count
+                    if new_count == 1:
+                        stack.append(neighbor)
+                break
+
+    return np.asarray(retain, dtype=bool)
+
+
 def in_2core_graph(
     cats: DataFrame | np.ndarray,
 ) -> linearmodels.typing.data.BoolArray:
@@ -372,26 +423,36 @@ def in_2core_graph(
         Boolean array that marks non-singleton entries as True.
     """
     if isinstance(cats, DataFrame):
+        if cats.shape[1] == 0:
+            return np.ones(cats.shape[0], dtype=bool)
         cats = np.column_stack([np.asarray(cats[c].cat.codes) for c in cats])
-    if cats.shape[1] == 1:
+    nobs, ncats = cats.shape
+    if nobs == 0:
+        return np.zeros(0, dtype=bool)
+    if ncats == 0:
+        return np.ones(nobs, dtype=bool)
+    if ncats == 1:
         # Fast, simple path
         ucats, counts = np.unique(cats, return_counts=True)
         retain = ucats[counts > 1]
         return np.isin(cats, retain).ravel()
 
-    nobs, ncats = cats.shape
     zero_cats_lst = []
     # Switch to 0 based indexing
     for col in range(ncats):
-        u, inv = np.unique(cats[:, col], return_inverse=True)
-        zero_cats_lst.append(np.arange(u.shape[0])[inv])
+        _, inv = np.unique(cats[:, col], return_inverse=True)
+        zero_cats_lst.append(inv)
     zero_cats = np.column_stack(zero_cats_lst)
+    # Disjoint node IDs across all category columns
+    max_cat = zero_cats.max(0)
+    shift = np.r_[0, np.cumsum(max_cat[:-1] + 1)]
+    zero_cats += shift
+    if ncats > 2:
+        return _drop_singletons_nd(zero_cats)
+
     # 2 tables
     # a.
     #    origin_id, dest_id
-    max_cat = zero_cats.max(0)
-    shift = np.r_[0, max_cat[:-1] + 1]
-    zero_cats += shift
     orig_dest_lst = []
     inverter = np.empty_like(zero_cats[:, 0])
     for i in range(ncats):
