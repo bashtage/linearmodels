@@ -272,6 +272,13 @@ be added to 7.1. 7.2 also contains the fixes below.
   large values, such as the money supply in dollars (about 1e13), correctly. 7.1 left
   the intercept or a factor out of the regressions because of the units, which gave
   wrong estimates without a warning (:issue:`913`).
+- ``PanelData.mean`` and ``PanelData.demean``, with the group "entity" or "time",
+  exclude the weight of a missing value from the sum of the weights when ``weights`` is
+  used, so that the weighted mean of a group is the mean of its observed values, as it
+  is without weights. 7.1 divided by the sum of the weights of every observation of the
+  group, which pulled the mean of a variable with missing values towards 0, and returned
+  0 instead of NaN for a group without observed values. The models are not affected,
+  since they drop the observations with missing values before estimation (:issue:`921`).
 
 .. rubric:: Documentation and maintenance
 
