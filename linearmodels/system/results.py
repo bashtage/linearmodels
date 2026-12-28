@@ -328,12 +328,12 @@ class SystemResults(_CommonResults):
             self.params, equations=equations, data=data, eval_env=3
         )
         if dataframe:
-            if missing:
-                pred = pred.dropna(how="all", axis=1)
+            if not missing:
+                pred = pred.dropna(how="all", axis=0)
             return pred
 
         pred_dict = {str(col): pred[col] for col in pred}
-        if missing:
+        if not missing:
             for col, val in pred_dict.items():
                 pred_dict[col] = val.dropna()
 

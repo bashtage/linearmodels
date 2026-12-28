@@ -732,7 +732,7 @@ def test_predict(missing_data):
     res = mod.fit()
     pred_no_missing = res.predict(equations=missing_data, missing=False, dataframe=True)
     pred_missing = res.predict(equations=missing_data, missing=True, dataframe=True)
-    assert pred_missing.shape[0] <= pred_no_missing.shape[0]
+    assert pred_no_missing.shape[0] <= pred_missing.shape[0]
     pred = res.predict()
     for key in pred:
         assert_series_equal(
