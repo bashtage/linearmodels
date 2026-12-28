@@ -3511,7 +3511,7 @@ class IVJIVE(_IVModelBase):
 
     def fit(
         self, *, cov_type: str = "robust", debiased: bool = False, **cov_config: Any
-    ) -> IVResults:
+    ) -> OLSResults | IVResults:
         r"""
         Estimate model parameters.
 
@@ -3540,8 +3540,9 @@ class IVJIVE(_IVModelBase):
 
         Returns
         -------
-        IVResults
-            Results container.
+        IVResults or OLSResults
+            Results container. It is an OLSResults if the model has no endogenous
+            regressors and no instruments.
 
         Raises
         ------
@@ -3624,4 +3625,6 @@ class IVJIVE(_IVModelBase):
         results["liml_kappa"] = liml_kappa
         # JIVE is not a k-class estimator
         results["kappa"] = None
+        if self.endog.shape[1] == 0 and self.instruments.shape[1] == 0:
+            return OLSResults(results, self)
         return IVResults(results, self)

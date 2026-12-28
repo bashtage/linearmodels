@@ -1395,8 +1395,9 @@ class IVResults(_CommonIVResults):
         -------
         WaldTestStatistic or InvalidTestStatistic
             Test statistic, p-value, distribution and null hypothesis. An
-            InvalidTestStatistic is returned if the covariance of the instrument
-            coefficients is not positive definite.
+            InvalidTestStatistic is returned if the model has no endogenous
+            regressors or excluded instruments, or if the covariance of the
+            instrument coefficients is not positive definite.
 
         Raises
         ------
@@ -1444,8 +1445,22 @@ class IVResults(_CommonIVResults):
 
         .. versionadded:: 7.2
         """
+        name = "Anderson-Rubin Wald test"
         endog_names = list(self.model.endog.cols)
         nendog = len(endog_names)
+        ninstr = self.model.instruments.shape[1]
+        if nendog == 0:
+            return InvalidTestStatistic(
+                "Model contains no endogenous regressors; the Anderson-Rubin "
+                "Wald test is not defined.",
+                name=name,
+            )
+        if ninstr == 0:
+            return InvalidTestStatistic(
+                "Model contains no excluded instruments; the Anderson-Rubin "
+                "Wald test is not defined.",
+                name=name,
+            )
         if value is None:
             value_arr = zeros(nendog)
         elif isinstance(value, Series):
@@ -1487,10 +1502,8 @@ class IVResults(_CommonIVResults):
             method=self._numerical_method,
             **self.cov_config,
         )
-        ninstr = self.model.instruments.shape[1]
         params = asarray(res.params.to_numpy()[-ninstr:], dtype=float)
         cov = res.cov.to_numpy()[-ninstr:, -ninstr:]
-        name = "Anderson-Rubin Wald test"
         # Positive definiteness is tested on the correlation matrix so that the
         # tolerance does not depend on the units of the instruments.
         variances = diag(cov)
