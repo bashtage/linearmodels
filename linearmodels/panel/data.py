@@ -24,7 +24,7 @@ from pandas.api.types import is_datetime64_any_dtype, is_numeric_dtype, is_strin
 
 from linearmodels.shared.exceptions import lower_option, unknown_option_error
 from linearmodels.shared.inputs import as_float64, reject_complex
-from linearmodels.shared.utility import ensure_unique_column, panel_to_frame
+from linearmodels.shared.utility import panel_to_frame
 import linearmodels.typing.data
 
 __all__ = ["PanelArrayLike", "PanelData", "PanelDataLike"]
@@ -1011,16 +1011,8 @@ class PanelData:
 
     @staticmethod
     def _minimize_multiindex(df: pd.DataFrame) -> DataFrame:
-        index_cols = list(df.index.names)
-        orig_names = index_cols[:]
-        for i, _col in enumerate(index_cols):
-            col = ensure_unique_column(_col, df)
-            index_cols[i] = col
-        df.index.names = index_cols
-        df = df.reset_index()
-        df = df.set_index(index_cols)
-        df.index.names = orig_names
-        return df
+        assert isinstance(df.index, MultiIndex)
+        return df.set_axis(df.index.remove_unused_levels(), axis=0)
 
     def dummies(self, group: str = "entity", drop_first: bool = False) -> DataFrame:
         """

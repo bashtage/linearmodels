@@ -193,6 +193,79 @@ def test_drop(mi_df):
     assert dh.dataframe.shape[0] == len(sel) - sel.sum()
 
 
+@pytest.mark.parametrize(
+    ("names", "col"),
+    [
+        (["id", "id"], "y"),
+        (["id", "id"], "id"),
+        (["id", "_id_"], "id"),
+    ],
+)
+def test_drop_duplicate_or_colliding_index_names(names, col):
+    index = MultiIndex.from_product([["a", "b", "c"], [1, 2, 3]], names=names)
+    frame = DataFrame({col: np.arange(9.0)}, index=index)
+    dh = PanelData(frame)
+    drop_mask = (index.get_level_values(0) == "b") | (index.get_level_values(1) == 2)
+    dh.drop(drop_mask)
+
+    assert dh.dataframe.index.names == names
+    assert list(dh.dataframe.index.levels[0]) == ["a", "c"]
+    assert list(dh.dataframe.index.levels[1]) == [1, 3]
+    assert dh.nentity == 2
+    assert dh.nobs == 2
+    assert dh.dataframe.shape == (4, 1)
+    assert_equal(dh.entity_ids.ravel(), [0, 0, 1, 1])
+    assert_equal(dh.time_ids.ravel(), [0, 1, 0, 1])
+    assert_equal(dh.dataframe[col].to_numpy(), [0.0, 2.0, 6.0, 8.0])
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ["entity", "time"],
+        ["id", "id"],
+        [None, None],
+        [None, "time"],
+        ["id", "_id_"],
+    ],
+)
+def test_minimize_multiindex_preserves_names(names):
+    index = MultiIndex.from_product([["a", "b", "c"], [1, 2, 3]], names=names)
+    frame = DataFrame({"id": np.arange(9.0)}, index=index)
+    sliced = frame.loc[(index.get_level_values(0) != "b")]
+
+    minimized = PanelData._minimize_multiindex(sliced)
+    assert minimized.index.names == names
+    assert list(minimized.index.levels[0]) == ["a", "c"]
+    assert list(minimized.index.levels[1]) == [1, 2, 3]
+    assert_equal(minimized.index.codes[0], [0, 0, 0, 1, 1, 1])
+    assert_frame_equal(minimized, sliced, check_exact=True)
+
+
+def test_panel_ols_missing_with_duplicate_index_names():
+    rng = np.random.default_rng(12345)
+    entities = ["a", "b", "c", "d", "e"]
+    times = [1, 2, 3, 4]
+    nobs = len(entities) * len(times)
+    y = rng.standard_normal(nobs)
+    x = rng.standard_normal(nobs)
+    y[:4] = np.nan  # Drop an entire entity to exercise MultiIndex minimization
+
+    dup_idx = MultiIndex.from_product([entities, times], names=["id", "id"])
+    dup_df = DataFrame({"y": y, "x": x}, index=dup_idx)
+    std_idx = MultiIndex.from_product([entities, times], names=["entity", "time"])
+    std_df = DataFrame({"y": y, "x": x}, index=std_idx)
+
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        dup_res = PanelOLS(dup_df["y"], dup_df[["x"]], entity_effects=True).fit()
+    with pytest.warns(MissingValueWarning, match="missing values"):
+        std_res = PanelOLS(std_df["y"], std_df[["x"]], entity_effects=True).fit()
+
+    assert dup_res.nobs == std_res.nobs == 16
+    assert_allclose(dup_res.params, std_res.params, rtol=1e-12)
+    assert dup_res.resids.index.names == ["id", "id"]
+
+
 def test_labels(mi_df):
     dh = PanelData(mi_df)
     assert dh.vars == list(mi_df.columns)
