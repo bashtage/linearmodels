@@ -44,6 +44,7 @@ from linearmodels.shared.hypotheses import (
     quadratic_form_test,
 )
 from linearmodels.shared.io import _str, add_star, pval_format
+from linearmodels.shared.rsquared import total_ss_is_zero
 import linearmodels.typing.data
 
 __all__ = [
@@ -63,6 +64,8 @@ _KAPPA_UNAVAILABLE = (
     "there are fewer than 1 + the number of endogenous regressors observations "
     "more than the number of exogenous regressors and instruments."
 )
+
+_ZERO_RESIDUALS = "Model residuals are zero, so the statistic is not defined."
 
 
 def stub_concat(
@@ -1514,6 +1517,12 @@ class IVResults(_CommonIVResults):
         null = f"Coefficients on the endogenous variables are {value_arr.tolist()}"
         return WaldTestStatistic(stat, null, ninstr, df_denom=df_denom, name=name)
 
+    def _has_zero_residuals(self, resids: ndarray) -> bool:
+        resid_ss = float(squeeze(resids.T @ resids))
+        wy = self.model._wy
+        y_ss = float(squeeze(wy.T @ wy))
+        return total_ss_is_zero(resid_ss, y_ss, resids.shape[0])
+
     @cached_property
     def sargan(self) -> InvalidTestStatistic | WaldTestStatistic:
         r"""
@@ -1524,7 +1533,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
             An InvalidTestStatistic is returned if the model does not have more
-            instruments than endogenous variables.
+            instruments than endogenous variables or if the model residuals are
+            zero.
 
         See Also
         --------
@@ -1568,6 +1578,8 @@ class IVResults(_CommonIVResults):
             )
 
         eps = self.wresids.to_numpy()[:, None]
+        if self._has_zero_residuals(eps):
+            return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
         u = annihilate(eps, self.model._wz, method=self._numerical_method)
         stat = nobs * (1 - (u.T @ u) / (eps.T @ eps)).squeeze()
         null = "The model is not overidentified."
@@ -1584,7 +1596,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
             An InvalidTestStatistic is returned if the model does not have more
-            instruments than endogenous variables.
+            instruments than endogenous variables or if the model residuals are
+            zero.
 
         See Also
         --------
@@ -1628,6 +1641,8 @@ class IVResults(_CommonIVResults):
                 name=name,
             )
         sargan_test = self.sargan
+        if isinstance(sargan_test, InvalidTestStatistic):
+            return InvalidTestStatistic(sargan_test._reason, name=name)
         s = sargan_test.stat
         stat = s * (nobs - nz) / (nobs - s)
         return WaldTestStatistic(stat, sargan_test.null, sargan_test.df, name=name)
@@ -1835,14 +1850,15 @@ class IVResults(_CommonIVResults):
         return WaldTestStatistic(stat, null, df, df_denom, name=name)
 
     @cached_property
-    def wooldridge_score(self) -> WaldTestStatistic:
+    def wooldridge_score(self) -> InvalidTestStatistic | WaldTestStatistic:
         r"""
         Wooldridge's score test of exogeneity.
 
         Returns
         -------
-        WaldTestStatistic
+        WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
+            An InvalidTestStatistic is returned if the model residuals are zero.
 
         Notes
         -----
@@ -1870,14 +1886,16 @@ class IVResults(_CommonIVResults):
         w = self.model._sqrt_weights
         method = self._numerical_method
         e = annihilate(self.model._wy, self.model._wx, method=method)
-        r = annihilate(self.model.endog.ndarray * w, self.model._wz, method=method)
         nobs = e.shape[0]
+        name = "Wooldridge's score test of exogeneity"
+        if self._has_zero_residuals(e):
+            return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
+        r = annihilate(self.model.endog.ndarray * w, self.model._wz, method=method)
         r = annihilate(r, self.model._wx, method=method)
         res = _OLS(ones((nobs, 1)), r * e).fit(cov_type="unadjusted", method=method)
         stat = res.nobs - res.resid_ss
         df = self.model.endog.shape[1]
         null = "Endogenous variables are exogenous"
-        name = "Wooldridge's score test of exogeneity"
         return WaldTestStatistic(stat, null, df, name=name)
 
     @cached_property
@@ -1939,7 +1957,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
             An InvalidTestStatistic is returned if the model does not have more
-            instruments than endogenous variables.
+            instruments than endogenous variables or if the model residuals are
+            zero.
 
         Notes
         -----
@@ -1973,12 +1992,16 @@ class IVResults(_CommonIVResults):
                 name=name,
             )
 
+        eps = self.wresids.to_numpy()[:, None]
+        if self._has_zero_residuals(eps):
+            return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
+
         w = self.model._sqrt_weights
         method = self._numerical_method
         endog_hat = proj(endog.ndarray * w, self.model._wz, method=method)
         q = instruments.ndarray[:, : (ninstr - nendog)] * w
         q_res = annihilate(q, c_[exog.ndarray * w, endog_hat], method=method)
-        test_functions = q_res * self.wresids.to_numpy()[:, None]
+        test_functions = q_res * eps
         res = _OLS(ones((nobs, 1)), test_functions).fit(
             cov_type="unadjusted", method=method
         )
