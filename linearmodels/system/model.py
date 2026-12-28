@@ -1150,6 +1150,10 @@ class _SystemModelBase:
         nobs = stats.nobs
         null = "All parameters ex. constant are zero"
         name = "Equation F-statistic"
+        if df == 0:
+            return InvalidTestStatistic(
+                "Model contains no non-constant regressors", name=name
+            )
         try:
             stat = float(np.squeeze(params.T @ inv(cov) @ params))
 

@@ -1215,3 +1215,54 @@ def test_multivariate_ls_without_dependent():
     data = DataFrame({"y": np.arange(5.0), "x": np.arange(5.0) ** 2})
     with pytest.raises(ValueError, match="at least one equation"):
         SUR.multivariate_ls(data[[]], data[["x"]])
+
+
+@pytest.mark.parametrize("debiased", [False, True])
+def test_constant_only_equation_f_statistic(debiased):
+    rng = np.random.default_rng(123)
+    data = DataFrame({"y1": rng.standard_normal(50)})
+    mod = SUR.from_formula({"eq1": "y1 ~ 1"}, data=data)
+    res = mod.fit(debiased=debiased)
+    eqn = res.equations["eq1"]
+    stat = eqn.f_statistic
+    assert isinstance(stat, InvalidTestStatistic)
+    assert np.isnan(stat.stat)
+    assert np.isnan(stat.pval)
+    assert "Model contains no non-constant regressors" in str(stat)
+    assert "Equation F-statistic" in str(stat)
+    assert "F-statistic" in str(eqn.summary)
+    assert "eq1" in str(res.summary)
+
+
+@pytest.mark.parametrize("debiased", [False, True])
+@pytest.mark.parametrize(
+    ("model", "eq2_formula"),
+    [
+        (SUR, "y2 ~ 1 + x1"),
+        (IV3SLS, "y2 ~ 1 + [x1 ~ z1]"),
+        (IVSystemGMM, "y2 ~ 1 + [x1 ~ z1]"),
+    ],
+)
+def test_mixed_system_constant_only_f_statistic(model, eq2_formula, debiased):
+    rng = np.random.default_rng(456)
+    nobs = 50
+    z1 = rng.standard_normal(nobs)
+    x1 = 0.7 * z1 + rng.standard_normal(nobs)
+    data = DataFrame(
+        {
+            "y1": rng.standard_normal(nobs),
+            "y2": 1.5 * x1 + rng.standard_normal(nobs),
+            "x1": x1,
+            "z1": z1,
+        }
+    )
+    mod = model.from_formula({"eq1": "y1 ~ 1", "eq2": eq2_formula}, data=data)
+    res = mod.fit(debiased=debiased)
+    f1 = res.equations["eq1"].f_statistic
+    f2 = res.equations["eq2"].f_statistic
+    assert isinstance(f1, InvalidTestStatistic)
+    assert "Model contains no non-constant regressors" in str(f1)
+    assert isinstance(f2, WaldTestStatistic)
+    assert not isinstance(f2, InvalidTestStatistic)
+    assert f2.df == 1
+    assert np.isfinite(f2.stat)
