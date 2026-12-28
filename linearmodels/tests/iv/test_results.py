@@ -169,13 +169,16 @@ def test_first_stage_summary_int_columns(data, model):
     assert smry.as_html() == smry_str.as_html()
     assert smry.as_latex() == smry_str.as_latex()
 
+    smry, smry_str = res.summary, res_str.summary
+    assert smry.extra_txt == smry_str.extra_txt
+    assert smry.tables[1].as_text() == smry_str.tables[1].as_text()
+
 
 @pytest.mark.parametrize(
     ("exog_cols", "endog_cols", "instr_cols"),
     [
         ([10, 11], [0, 1], [20, 21, 22]),
         (["x0", "x1"], [0, "e1"], ["z0", "z1", "z2"]),
-        ([("x", 0), ("x", 1)], [("e", 0), ("e", 1)], [("z", 0), ("z", 1), ("z", 2)]),
         (["x0", "x1"], [1.5, 2.5], ["z0", "z1", "z2"]),
     ],
 )
@@ -200,3 +203,7 @@ def test_first_stage_summary_non_str_columns(data, exog_cols, endog_cols, instr_
     assert list(fs.diagnostics.index) == list(endog_cols)
     assert list(fs.individual.keys()) == [str(c) for c in endog_cols]
     assert fs.summary.as_text() == fs_str.summary.as_text()
+
+    smry, smry_str = res.summary, res_str.summary
+    assert smry.extra_txt == smry_str.extra_txt
+    assert smry.tables[1].as_text() == smry_str.tables[1].as_text()

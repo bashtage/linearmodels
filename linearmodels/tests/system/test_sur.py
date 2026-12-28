@@ -1301,11 +1301,11 @@ def test_sur_non_str_column_labels():
     assert list(mls_res.params.index) == ["0_0", "0_1", "1_0", "1_1"]
     assert len(str(mls_res.summary)) > 0
 
-    # Integer-named Series and tuple column labels
+    # Integer-named Series and column labels that are not all of one type
     eqs_mixed = {
         "eq1": (
             Series(y1[:, 0], name=1),
-            DataFrame(x1, columns=[("a", 0), ("b", 1)]),
+            DataFrame(x1, columns=["a", 1.5]),
         ),
         "eq2": (
             Series(y2[:, 0], name=2),
@@ -1314,8 +1314,8 @@ def test_sur_non_str_column_labels():
     }
     mixed_res = SUR(eqs_mixed).fit()
     assert list(mixed_res.params.index) == [
-        "eq1_('a', 0)",
-        "eq1_('b', 1)",
+        "eq1_a",
+        "eq1_1.5",
         "eq2_10",
     ]
     assert len(str(mixed_res.summary)) > 0

@@ -744,8 +744,8 @@ class OLSResults(_LSModelResultsBase):
         instruments = self.model.instruments
         if instruments.shape[1] > 0:
             endog = self.model.endog
-            extra_text.append("Endogenous: " + ", ".join(endog.cols))
-            extra_text.append("Instruments: " + ", ".join(instruments.cols))
+            extra_text.append("Endogenous: " + ", ".join(map(str, endog.cols)))
+            extra_text.append("Instruments: " + ", ".join(map(str, instruments.cols)))
             cov_descr = str(self._cov_estimator)
             extra_text.extend(list(cov_descr.split("\n")))
 
@@ -1396,8 +1396,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Test statistic, p-value, distribution and null hypothesis. An
             InvalidTestStatistic is returned if the model has no endogenous
-            regressors or excluded instruments, or if the covariance of the
-            instrument coefficients is not positive definite.
+            regressors, or if the covariance of the instrument coefficients is
+            not positive definite.
 
         Raises
         ------
@@ -1448,16 +1448,9 @@ class IVResults(_CommonIVResults):
         name = "Anderson-Rubin Wald test"
         endog_names = list(self.model.endog.cols)
         nendog = len(endog_names)
-        ninstr = self.model.instruments.shape[1]
         if nendog == 0:
             return InvalidTestStatistic(
                 "Model contains no endogenous regressors; the Anderson-Rubin "
-                "Wald test is not defined.",
-                name=name,
-            )
-        if ninstr == 0:
-            return InvalidTestStatistic(
-                "Model contains no excluded instruments; the Anderson-Rubin "
                 "Wald test is not defined.",
                 name=name,
             )
@@ -1502,6 +1495,7 @@ class IVResults(_CommonIVResults):
             method=self._numerical_method,
             **self.cov_config,
         )
+        ninstr = self.model.instruments.shape[1]
         params = asarray(res.params.to_numpy()[-ninstr:], dtype=float)
         cov = res.cov.to_numpy()[-ninstr:, -ninstr:]
         # Positive definiteness is tested on the correlation matrix so that the
