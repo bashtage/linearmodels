@@ -616,7 +616,7 @@ class SystemResults(_CommonResults):
             pad_bottom = results.instruments is not None and not last_row
             smry.tables.append(param_table(results, title, pad_bottom=pad_bottom))
             if results.instruments:
-                formatted = format_wide(results.instruments, 80)
+                formatted = format_wide([str(inst) for inst in results.instruments], 80)
                 if not last_row:
                     formatted.append([" "])
                 smry.tables.append(SimpleTable(formatted, headers=["Instruments"]))
@@ -839,8 +839,8 @@ class SystemEquationResult(_CommonResults):
         if instruments:
             endog = self._endog
             extra_text = [
-                "Endogenous: " + ", ".join(endog),
-                "Instruments: " + ", ".join(instruments),
+                "Endogenous: " + ", ".join(str(e) for e in endog),
+                "Instruments: " + ", ".join(str(inst) for inst in instruments),
             ]
 
         extra_text.append("Covariance Estimator:")

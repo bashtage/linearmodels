@@ -1266,3 +1266,124 @@ def test_mixed_system_constant_only_f_statistic(model, eq2_formula, debiased):
     assert not isinstance(f2, InvalidTestStatistic)
     assert f2.df == 1
     assert np.isfinite(f2.stat)
+
+
+def test_sur_non_str_column_labels():
+    rng = np.random.default_rng(42)
+    nobs = 60
+    y1 = rng.standard_normal((nobs, 1))
+    x1 = rng.standard_normal((nobs, 2))
+    y2 = rng.standard_normal((nobs, 1))
+    x2 = rng.standard_normal((nobs, 2))
+
+    eqs_int = {
+        "eq1": (DataFrame(y1), DataFrame(x1)),
+        "eq2": (DataFrame(y2), DataFrame(x2)),
+    }
+    eqs_str = {
+        "eq1": (DataFrame(y1, columns=["0"]), DataFrame(x1, columns=["0", "1"])),
+        "eq2": (DataFrame(y2, columns=["0"]), DataFrame(x2, columns=["0", "1"])),
+    }
+
+    mod = SUR(eqs_int)
+    assert mod.param_names == ["eq1_0", "eq1_1", "eq2_0", "eq2_1"]
+    res = mod.fit()
+    expected = SUR(eqs_str).fit()
+    assert_series_equal(res.params, expected.params)
+    assert list(res.equations["eq1"].params.index) == ["0", "1"]
+    assert "eq1" in str(res.summary)
+    assert "eq1" in str(res.equations["eq1"].summary)
+
+    # SUR.multivariate_ls with RangeIndex columns on both dependent and exog
+    y_all = DataFrame(np.hstack([y1, y2]))
+    x_all = DataFrame(x1)
+    mls_res = SUR.multivariate_ls(y_all, x_all).fit()
+    assert list(mls_res.params.index) == ["0_0", "0_1", "1_0", "1_1"]
+    assert len(str(mls_res.summary)) > 0
+
+    # Integer-named Series and tuple column labels
+    eqs_mixed = {
+        "eq1": (
+            Series(y1[:, 0], name=1),
+            DataFrame(x1, columns=[("a", 0), ("b", 1)]),
+        ),
+        "eq2": (
+            Series(y2[:, 0], name=2),
+            Series(x2[:, 0], name=10),
+        ),
+    }
+    mixed_res = SUR(eqs_mixed).fit()
+    assert list(mixed_res.params.index) == [
+        "eq1_('a', 0)",
+        "eq1_('b', 1)",
+        "eq2_10",
+    ]
+    assert len(str(mixed_res.summary)) > 0
+    assert len(str(mixed_res.equations["eq1"].summary)) > 0
+
+
+@pytest.mark.parametrize("model_cls", [IV3SLS, IVSystemGMM])
+def test_system_iv_non_str_column_labels(model_cls):
+    rng = np.random.default_rng(7)
+    nobs = 80
+    x1 = rng.standard_normal((nobs, 2))
+    z1 = rng.standard_normal((nobs, 2))
+    e1 = 0.6 * z1[:, [0]] + 0.4 * z1[:, [1]] + rng.standard_normal((nobs, 1))
+    y1 = x1 @ np.array([[1.0], [-0.5]]) + 0.8 * e1 + rng.standard_normal((nobs, 1))
+
+    x2 = rng.standard_normal((nobs, 2))
+    z2 = rng.standard_normal((nobs, 2))
+    e2 = 0.5 * z2[:, [0]] - 0.3 * z2[:, [1]] + rng.standard_normal((nobs, 1))
+    y2 = x2 @ np.array([[-0.2], [0.7]]) + 0.4 * e2 + rng.standard_normal((nobs, 1))
+
+    eqs_int = {
+        "eq1": (DataFrame(y1), DataFrame(x1), DataFrame(e1), DataFrame(z1)),
+        "eq2": (DataFrame(y2), DataFrame(x2), DataFrame(e2), DataFrame(z2)),
+    }
+    eqs_str = {
+        "eq1": (
+            DataFrame(y1, columns=["0"]),
+            DataFrame(x1, columns=["0", "1"]),
+            DataFrame(e1, columns=["0"]),
+            DataFrame(z1, columns=["0", "1"]),
+        ),
+        "eq2": (
+            DataFrame(y2, columns=["0"]),
+            DataFrame(x2, columns=["0", "1"]),
+            DataFrame(e2, columns=["0"]),
+            DataFrame(z2, columns=["0", "1"]),
+        ),
+    }
+
+    mod = model_cls(eqs_int)
+    assert mod.param_names == [
+        "eq1_0",
+        "eq1_1",
+        "eq1_0",
+        "eq2_0",
+        "eq2_1",
+        "eq2_0",
+    ]
+    res = mod.fit()
+    expected = model_cls(eqs_str).fit()
+    assert_series_equal(res.params, expected.params)
+    assert "Instruments" in str(res.summary)
+    assert "Endogenous: 0" in str(res.equations["eq1"].summary)
+    assert "Instruments: 0, 1" in str(res.equations["eq1"].summary)
+
+    if model_cls is IV3SLS:
+        miv_res = IV3SLS.multivariate_iv(
+            DataFrame(np.hstack([y1, y2])),
+            DataFrame(x1),
+            DataFrame(e1),
+            DataFrame(z1),
+        ).fit()
+        assert list(miv_res.params.index) == [
+            "0_0",
+            "0_1",
+            "0_0",
+            "1_0",
+            "1_1",
+            "1_0",
+        ]
+        assert "Instruments" in str(miv_res.summary)
