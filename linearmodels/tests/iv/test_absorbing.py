@@ -719,6 +719,59 @@ def test_fully_absorb(random_gen):
         mod.fit()
 
 
+@pytest.mark.parametrize("method", ["hdfe", "lsmr"])
+@pytest.mark.parametrize("exog_kind", ["none", "empty_df"])
+def test_effects_only_drop_absorbed(method, exog_kind):
+    rng = np.random.default_rng(0)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    absorb = pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+    exog = None if exog_kind == "none" else pd.DataFrame(index=y.index)
+
+    mod_false = AbsorbingLS(y, exog, absorb=absorb, drop_absorbed=False)
+    mod_true = AbsorbingLS(y, exog, absorb=absorb, drop_absorbed=True)
+    res_false = mod_false.fit(method=method)
+    res_true = mod_true.fit(method=method)
+
+    assert_series_equal(res_true.params, res_false.params)
+    assert_series_equal(res_true.resids, res_false.resids)
+    assert_frame_equal(res_true.fitted_values, res_false.fitted_values)
+    assert_frame_equal(res_true.absorbed_effects, res_false.absorbed_effects)
+    assert_frame_equal(mod_true.absorbed_exog, mod_false.absorbed_exog)
+    assert_frame_equal(mod_true.absorbed_dependent, mod_false.absorbed_dependent)
+    assert_allclose(res_true.rsquared, res_false.rsquared)
+    assert_allclose(res_true.rsquared_adj, res_false.rsquared_adj)
+    assert res_true.df_model == res_false.df_model
+    assert res_true.df_resid == res_false.df_resid
+
+
+def test_effects_only_drop_absorbed_formula_and_no_absorb():
+    rng = np.random.default_rng(1)
+    nobs = 80
+    df = pd.DataFrame(
+        {
+            "y": rng.standard_normal(nobs),
+            "c": pd.Categorical(rng.integers(0, 4, size=nobs)),
+        }
+    )
+
+    res_formula_false = AbsorbingLS.from_formula(
+        "y ~ 0", df, absorb=df[["c"]], drop_absorbed=False
+    ).fit()
+    res_formula_true = AbsorbingLS.from_formula(
+        "y ~ 0", df, absorb=df[["c"]], drop_absorbed=True
+    ).fit()
+    assert_series_equal(res_formula_true.params, res_formula_false.params)
+    assert_series_equal(res_formula_true.resids, res_formula_false.resids)
+    assert_allclose(res_formula_true.rsquared, res_formula_false.rsquared)
+
+    res_empty_false = AbsorbingLS(df["y"], None, drop_absorbed=False).fit()
+    res_empty_true = AbsorbingLS(df["y"], None, drop_absorbed=True).fit()
+    assert_series_equal(res_empty_true.params, res_empty_false.params)
+    assert_series_equal(res_empty_true.resids, res_empty_false.resids)
+    assert_allclose(res_empty_true.rsquared, res_empty_false.rsquared)
+
+
 def test_lsmr_options(random_gen):
     absorb = random_gen.randint(0, 10, size=1000)
     x = random_gen.standard_normal((1000, 3))
