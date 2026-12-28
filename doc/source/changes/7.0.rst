@@ -140,6 +140,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   value. 7.1 converted a missing label to an arbitrary integer, with a
   ``RuntimeWarning``, and demeaned the observations with a missing label as one group
   (:issue:`903`).
+- ``IVGMM.fit`` and ``IVSystemGMM.fit`` raise a ``ValueError`` if ``iter_limit`` is less
+  than 1 or ``tol`` is negative, NaN or infinite. 7.1 returned the one-step estimates,
+  as with ``iter_limit=1``, for an ``iter_limit`` less than 1, and also for a NaN,
+  infinite or large negative ``tol``, even when more steps were requested. A small
+  negative ``tol`` turned off the convergence test (:issue:`907`).
 
 .. rubric:: Bug fixes
 
