@@ -69,3 +69,18 @@ def test_absorbing_two_way_clusters_do_not_depend_on_labels(data):
     expected = mod.fit(cov_type="clustered", clusters=np.column_stack([entity, time]))
     res = mod.fit(cov_type="clustered", clusters=np.column_stack([0.1 * entity, time]))
     assert_allclose(res.cov, expected.cov)
+
+
+@pytest.mark.parametrize("two_way", [False, True])
+def test_iv_summary_reports_cluster_dimensions(data, two_way):
+    y, exog, entity, time = data
+    instrument = exog["x"] + np.random.default_rng(1).standard_normal(len(y))
+    model = IV2SLS(y, exog[["const"]], exog[["x"]], instrument.rename("z"))
+    clusters = np.column_stack([entity, time]) if two_way else entity[:, None]
+    result = model.fit(cov_type="clustered", clusters=clusters)
+
+    summary = result.summary.as_text()
+    label = "Two-Way" if two_way else "One-Way"
+    counts = ", ".join(str(len(np.unique(ids))) for ids in clusters.T)
+    assert f"Clustered Covariance ({label})" in summary
+    assert f"Num Clusters: {counts}" in summary
