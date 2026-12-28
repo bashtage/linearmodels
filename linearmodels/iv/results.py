@@ -1738,11 +1738,13 @@ class IVResults(_CommonIVResults):
 
         where :math:`q` is the number of variables tested.
         """
-        null = "All endogenous variables are exogenous"
-        if variables is not None:
-            null = "Variables {} are exogenous".format(", ".join(variables))
-
         e0, e1, e2, nobs, _, _, ntested = self._endogeneity_setup(variables)
+        if variables is None:
+            null = "All endogenous variables are exogenous"
+        else:
+            variable_lst = [variables] if isinstance(variables, str) else variables
+            null = "Variables {} are exogenous".format(", ".join(variable_lst))
+
         stat = e1.T @ e1 - e2.T @ e2
         stat /= (e0.T @ e0) / nobs
 
@@ -1815,11 +1817,12 @@ class IVResults(_CommonIVResults):
         :math:`v = n - n_{endog} - n_{exog} - q`. The test statistic has a
         :math:`F_{q, v}` distribution.
         """
-        null = "All endogenous variables are exogenous"
-        if variables is not None:
-            null = "Variables {} are exogenous".format(", ".join(variables))
-
         e0, e1, e2, nobs, nexog, nendog, ntested = self._endogeneity_setup(variables)
+        if variables is None:
+            null = "All endogenous variables are exogenous"
+        else:
+            variable_lst = [variables] if isinstance(variables, str) else variables
+            null = "Variables {} are exogenous".format(", ".join(variable_lst))
 
         df = ntested
         df_denom = nobs - nexog - nendog - ntested
