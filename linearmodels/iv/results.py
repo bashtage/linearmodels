@@ -37,8 +37,15 @@ from statsmodels.iolib.summary import SimpleTable, fmt_2cols, fmt_params
 from statsmodels.iolib.table import default_txt_fmt
 
 import linearmodels
+from linearmodels.iv._tf import _tf_critical_value
 from linearmodels.iv._utility import annihilate, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
+from linearmodels.iv.covariance import (
+    ClusteredCovariance,
+    HeteroskedasticCovariance,
+    HomoskedasticCovariance,
+    KernelCovariance,
+)
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
 from linearmodels.shared.covariance import _is_singular
@@ -49,6 +56,7 @@ from linearmodels.shared.hypotheses import (
     quadratic_form_test,
 )
 from linearmodels.shared.io import _str, add_star, pval_format
+from linearmodels.shared.rsquared import total_ss_is_zero
 import linearmodels.typing.data
 
 __all__ = [
@@ -68,6 +76,8 @@ _KAPPA_UNAVAILABLE = (
     "there are fewer than 1 + the number of endogenous regressors observations "
     "more than the number of exogenous regressors and instruments."
 )
+
+_ZERO_RESIDUALS = "Model residuals are zero, so the statistic is not defined."
 
 
 def stub_concat(
@@ -748,8 +758,8 @@ class OLSResults(_LSModelResultsBase):
         instruments = self.model.instruments
         if instruments.shape[1] > 0:
             endog = self.model.endog
-            extra_text.append("Endogenous: " + ", ".join(endog.cols))
-            extra_text.append("Instruments: " + ", ".join(instruments.cols))
+            extra_text.append("Endogenous: " + ", ".join(map(str, endog.cols)))
+            extra_text.append("Instruments: " + ", ".join(map(str, instruments.cols)))
             cov_descr = str(self._cov_estimator)
             extra_text.extend(list(cov_descr.split("\n")))
 
@@ -1295,7 +1305,7 @@ class FirstStageResults(_SummaryStr):
             else:
                 vals.append(list(diagnostics[c]))
         stubs = [stubs_lookup[s] for s in list(diagnostics.columns)]
-        header = list(diagnostics.index)
+        header = [str(var) for var in diagnostics.index]
 
         params = []
         for var in header:
@@ -1310,7 +1320,7 @@ class FirstStageResults(_SummaryStr):
 
         params_stub = []
         for var in res.params.index:
-            params_stub.extend([var, ""])
+            params_stub.extend([str(var), ""])
 
         title = "First Stage Estimation Results"
 
@@ -1385,6 +1395,108 @@ class IVResults(_CommonIVResults):
         super().__init__(results, model)
         self._kappa = results.get("kappa", 1)
 
+    def tf_conf_int(self, level: float = 0.95) -> DataFrame:
+        """
+        Construct a tF confidence interval for the endogenous coefficient.
+
+        Parameters
+        ----------
+        level : float, optional
+            Confidence level. The default is 0.95. The supported levels are 0.75,
+            0.8, 0.85, 0.875, 0.9, 0.925, 0.94, 0.95, 0.96, 0.97, 0.975, 0.98,
+            0.99, 0.995, 0.998, 0.999, 0.9995 and 0.9999.
+
+        Returns
+        -------
+        DataFrame
+            Lower and upper bounds for the endogenous regressor's coefficient.
+            The columns are ``lower`` and ``upper``. When the first-stage
+            statistic is at or below the squared normal critical value for
+            the requested level, the bounds are negative and positive infinity.
+
+        Raises
+        ------
+        ValueError
+            If the model is not IV2SLS with constant weights, one endogenous
+            regressor and one excluded instrument, or the level is unsupported.
+            The covariance must be unadjusted, heteroskedasticity-robust,
+            clustered or kernel (HAC), with ``debiased=False``.
+
+        See Also
+        --------
+        conf_int
+            Construct conventional confidence intervals for all coefficients.
+        first_stage
+            Access first-stage regressions and diagnostics.
+
+        Notes
+        -----
+        The tF procedure of Lee et al. [1]_ adjusts the critical value using
+        the squared first-stage t statistic. It provides asymptotic inference
+        robust to weak identification under the single-instrument IV model's
+        assumptions. It does not address invalid instruments or guarantee
+        finite-sample coverage.
+
+        The critical values are computed from the construction in Appendix B.3
+        of [1]_, not interpolated from its rounded printed tables. At 95%, the
+        interval is finite for F above the squared normal critical value,
+        about 3.8415, so also for F between it and 4, where the printed table
+        starts.
+
+        The critical value stops falling at the F where it reaches the normal
+        critical value (levels through 0.95) or the largest F that Property (C)
+        of [1]_ allows (levels from 0.97). At 0.96 a numerical search determined
+        the cutoff. Numerical integration checked the rejection probability
+        over a grid of nuisance parameters. This does not prove a uniform size
+        bound.
+
+        This method does not define p-values. The coefficient
+        estimate, reported standard error and conventional inference are not
+        changed.
+
+        .. versionadded:: 7.2
+
+        References
+        ----------
+        .. [1] Lee, D. S., J. McCrary, M. J. Moreira, and J. Porter (2022).
+           "Valid t-Ratio Inference for IV." American Economic Review,
+           112(10), 3260-3290. https://doi.org/10.1257/aer.20211063.
+           Author version: https://eml.berkeley.edu/~jmccrary/LMMP_2_15_22.pdf.
+        """
+        if (
+            self.method != "IV-2SLS"
+            or self.model.endog.shape[1] != 1
+            or self.model.instruments.shape[1] != 1
+        ):
+            raise ValueError(
+                "tF inference requires IV2SLS with one endogenous regressor "
+                "and one excluded instrument."
+            )
+        if self.debiased or type(self._cov_estimator) not in (
+            HomoskedasticCovariance,
+            HeteroskedasticCovariance,
+            ClusteredCovariance,
+            KernelCovariance,
+        ):
+            raise ValueError(
+                "tF inference requires unadjusted, robust, clustered or kernel covariance "
+                "with debiased=False."
+            )
+        if (self.model.weights.ndarray != 1).any():
+            raise ValueError("tF inference does not support nonconstant weights.")
+
+        name = self.model.endog.cols[0]
+        first_stage = self.first_stage.individual[str(name)]
+        estimate = float(self.params.iloc[-1])
+        first_t = float(first_stage.tstats.iloc[-1])
+        critical = _tf_critical_value(first_t * first_t, level)
+        half_width = critical * float(self.std_errors.iloc[-1])
+        return DataFrame(
+            [[estimate - half_width, estimate + half_width]],
+            index=self.params.index[-1:],
+            columns=["lower", "upper"],
+        )
+
     def anderson_rubin_wald(
         self, value: float | linearmodels.typing.data.ArrayLike | None = None
     ) -> InvalidTestStatistic | WaldTestStatistic:
@@ -1403,8 +1515,9 @@ class IVResults(_CommonIVResults):
         -------
         WaldTestStatistic or InvalidTestStatistic
             Test statistic, p-value, distribution and null hypothesis. An
-            InvalidTestStatistic is returned if the covariance of the instrument
-            coefficients is not positive definite.
+            InvalidTestStatistic is returned if the model has no endogenous
+            regressors, or if the covariance of the instrument coefficients is
+            not positive definite.
 
         Raises
         ------
@@ -1452,8 +1565,15 @@ class IVResults(_CommonIVResults):
 
         .. versionadded:: 7.2
         """
+        name = "Anderson-Rubin Wald test"
         endog_names = list(self.model.endog.cols)
         nendog = len(endog_names)
+        if nendog == 0:
+            return InvalidTestStatistic(
+                "Model contains no endogenous regressors; the Anderson-Rubin "
+                "Wald test is not defined.",
+                name=name,
+            )
         if value is None:
             value_arr = zeros(nendog)
         elif isinstance(value, Series):
@@ -1502,7 +1622,6 @@ class IVResults(_CommonIVResults):
         ninstr = self.model.instruments.shape[1]
         params = asarray(res.params.to_numpy()[-ninstr:], dtype=float)
         cov = res.cov.to_numpy()[-ninstr:, -ninstr:]
-        name = "Anderson-Rubin Wald test"
         # Positive definiteness is tested on the correlation matrix so that the
         # tolerance does not depend on the units of the instruments.
         variances = diag(cov)
@@ -1529,6 +1648,12 @@ class IVResults(_CommonIVResults):
         null = f"Coefficients on the endogenous variables are {value_arr.tolist()}"
         return WaldTestStatistic(stat, null, ninstr, df_denom=df_denom, name=name)
 
+    def _has_zero_residuals(self, resids: ndarray) -> bool:
+        resid_ss = float(squeeze(resids.T @ resids))
+        wy = self.model._wy
+        y_ss = float(squeeze(wy.T @ wy))
+        return total_ss_is_zero(resid_ss, y_ss, resids.shape[0])
+
     @cached_property
     def sargan(self) -> InvalidTestStatistic | WaldTestStatistic:
         r"""
@@ -1539,7 +1664,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
             An InvalidTestStatistic is returned if the model does not have more
-            instruments than endogenous variables.
+            instruments than endogenous variables or if the model residuals are
+            zero.
 
         See Also
         --------
@@ -1583,6 +1709,8 @@ class IVResults(_CommonIVResults):
             )
 
         eps = self.wresids.to_numpy()[:, None]
+        if self._has_zero_residuals(eps):
+            return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
         u = annihilate(eps, self.model._wz, method=self._numerical_method)
         stat = nobs * (1 - (u.T @ u) / (eps.T @ eps)).squeeze()
         null = "The model is not overidentified."
@@ -1599,7 +1727,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
             An InvalidTestStatistic is returned if the model does not have more
-            instruments than endogenous variables.
+            instruments than endogenous variables or if the model residuals are
+            zero.
 
         See Also
         --------
@@ -1643,6 +1772,8 @@ class IVResults(_CommonIVResults):
                 name=name,
             )
         sargan_test = self.sargan
+        if isinstance(sargan_test, InvalidTestStatistic):
+            return InvalidTestStatistic(sargan_test._reason, name=name)
         s = sargan_test.stat
         stat = s * (nobs - nz) / (nobs - s)
         return WaldTestStatistic(stat, sargan_test.null, sargan_test.df, name=name)
@@ -1753,11 +1884,13 @@ class IVResults(_CommonIVResults):
 
         where :math:`q` is the number of variables tested.
         """
-        null = "All endogenous variables are exogenous"
-        if variables is not None:
-            null = "Variables {} are exogenous".format(", ".join(variables))
-
         e0, e1, e2, nobs, _, _, ntested = self._endogeneity_setup(variables)
+        if variables is None:
+            null = "All endogenous variables are exogenous"
+        else:
+            variable_lst = [variables] if isinstance(variables, str) else variables
+            null = "Variables {} are exogenous".format(", ".join(variable_lst))
+
         stat = e1.T @ e1 - e2.T @ e2
         stat /= (e0.T @ e0) / nobs
 
@@ -1830,11 +1963,12 @@ class IVResults(_CommonIVResults):
         :math:`v = n - n_{endog} - n_{exog} - q`. The test statistic has a
         :math:`F_{q, v}` distribution.
         """
-        null = "All endogenous variables are exogenous"
-        if variables is not None:
-            null = "Variables {} are exogenous".format(", ".join(variables))
-
         e0, e1, e2, nobs, nexog, nendog, ntested = self._endogeneity_setup(variables)
+        if variables is None:
+            null = "All endogenous variables are exogenous"
+        else:
+            variable_lst = [variables] if isinstance(variables, str) else variables
+            null = "Variables {} are exogenous".format(", ".join(variable_lst))
 
         df = ntested
         df_denom = nobs - nexog - nendog - ntested
@@ -1847,14 +1981,15 @@ class IVResults(_CommonIVResults):
         return WaldTestStatistic(stat, null, df, df_denom, name=name)
 
     @cached_property
-    def wooldridge_score(self) -> WaldTestStatistic:
+    def wooldridge_score(self) -> InvalidTestStatistic | WaldTestStatistic:
         r"""
         Wooldridge's score test of exogeneity.
 
         Returns
         -------
-        WaldTestStatistic
+        WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
+            An InvalidTestStatistic is returned if the model residuals are zero.
 
         Notes
         -----
@@ -1882,14 +2017,16 @@ class IVResults(_CommonIVResults):
         w = self.model._sqrt_weights
         method = self._numerical_method
         e = annihilate(self.model._wy, self.model._wx, method=method)
-        r = annihilate(self.model.endog.ndarray * w, self.model._wz, method=method)
         nobs = e.shape[0]
+        name = "Wooldridge's score test of exogeneity"
+        if self._has_zero_residuals(e):
+            return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
+        r = annihilate(self.model.endog.ndarray * w, self.model._wz, method=method)
         r = annihilate(r, self.model._wx, method=method)
         res = _OLS(ones((nobs, 1)), r * e).fit(cov_type="unadjusted", method=method)
         stat = res.nobs - res.resid_ss
         df = self.model.endog.shape[1]
         null = "Endogenous variables are exogenous"
-        name = "Wooldridge's score test of exogeneity"
         return WaldTestStatistic(stat, null, df, name=name)
 
     @cached_property
@@ -1951,7 +2088,8 @@ class IVResults(_CommonIVResults):
         WaldTestStatistic or InvalidTestStatistic
             Object containing test statistic, p-value, distribution and null.
             An InvalidTestStatistic is returned if the model does not have more
-            instruments than endogenous variables.
+            instruments than endogenous variables or if the model residuals are
+            zero.
 
         Notes
         -----
@@ -1985,12 +2123,16 @@ class IVResults(_CommonIVResults):
                 name=name,
             )
 
+        eps = self.wresids.to_numpy()[:, None]
+        if self._has_zero_residuals(eps):
+            return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
+
         w = self.model._sqrt_weights
         method = self._numerical_method
         endog_hat = proj(endog.ndarray * w, self.model._wz, method=method)
         q = instruments.ndarray[:, : (ninstr - nendog)] * w
         q_res = annihilate(q, c_[exog.ndarray * w, endog_hat], method=method)
-        test_functions = q_res * self.wresids.to_numpy()[:, None]
+        test_functions = q_res * eps
         res = _OLS(ones((nobs, 1)), test_functions).fit(
             cov_type="unadjusted", method=method
         )

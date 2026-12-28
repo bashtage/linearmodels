@@ -1,3 +1,4 @@
+from functools import partial
 from itertools import product
 
 import numpy as np
@@ -313,6 +314,26 @@ def test_kernel_equiv(data):
     assert_allclose(res.tstats, rob_res.tstats)
 
 
+@pytest.mark.parametrize(
+    ("path", "bandwidth"),
+    [
+        ("weight", np.nan),
+        ("weight", np.inf),
+        ("covariance", np.nan),
+        ("covariance", np.inf),
+    ],
+)
+def test_kernel_nonfinite_bandwidth(path, bandwidth):
+    eqns = generate_3sls_data_v2(k=2)
+    if path == "weight":
+        fit = partial(IVSystemGMM, eqns, weight_type="kernel", bandwidth=bandwidth)
+    else:
+        mod = IVSystemGMM(eqns, weight_type="robust")
+        fit = partial(mod.fit, cov_type="kernel", bandwidth=bandwidth)
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        fit()
+
+
 def test_kernel_optimal_bandwidth(data):
     # nobs - 2 was the default until 7.1, and is restored by optimal_bw=False
     mod = IVSystemGMM(data.eqns, weight_type="kernel", optimal_bw=False)
@@ -484,3 +505,35 @@ def test_singular_sigma_with_independent_moment_conditions():
         IVSystemGMM(
             eqs, sigma=np.array([[1.0, 2.0], [2.0, 1.0]]), weight_type="unadjusted"
         )
+
+
+def test_equation_summary_instruments_without_endog():
+    rng = np.random.default_rng(123)
+    nobs = 60
+    df = DataFrame(
+        rng.standard_normal((nobs, 7)),
+        columns=["y1", "y2", "x1", "x2", "e2", "z1", "z2"],
+    )
+    eqns = {
+        "eq1": {
+            "dependent": df[["y1"]],
+            "exog": df[["x1"]],
+            "endog": None,
+            "instruments": df[["z1"]],
+        },
+        "eq2": {
+            "dependent": df[["y2"]],
+            "exog": df[["x2"]],
+            "endog": df[["e2"]],
+            "instruments": df[["z2"]],
+        },
+    }
+    res = IVSystemGMM(eqns).fit()
+    eq1_summary = res.equations["eq1"].summary.as_text()
+    assert "Instruments: z1" in eq1_summary
+    assert "Endogenous:" not in eq1_summary
+    assert "Weight Estimator:" in eq1_summary
+
+    eq2_summary = res.equations["eq2"].summary.as_text()
+    assert "Endogenous: e2" in eq2_summary
+    assert "Instruments: z2" in eq2_summary

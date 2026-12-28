@@ -264,6 +264,13 @@ def test_weighted_covariance_is_covariance_of_scaled_data(method, cov_type):
     assert_allclose(res.cov, expected.cov)
 
 
+@pytest.mark.parametrize("bandwidth", [np.nan, np.inf])
+def test_kernel_nonfinite_bandwidth(bandwidth):
+    mod = IV3SLS(generate_3sls_data_v2(k=2))
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        mod.fit(cov_type="kernel", bandwidth=bandwidth)
+
+
 def test_weighted_just_identified_against_iv2sls():
     # With the same instruments in every equation and each equation exactly
     # identified, 3SLS reduces to equation-by-equation 2SLS, also with weights
@@ -582,3 +589,50 @@ def test_common_regressors_different_instruments():
     mod = IV3SLS(eqns)
     assert mod._common_exog
     assert mod.fit().method == "OLS"
+
+
+@pytest.mark.parametrize("empty_endog", [None, pd.DataFrame()])
+def test_equation_summary_instruments_without_endog(empty_endog):
+    rng = np.random.default_rng(123)
+    nobs = 60
+    df = DataFrame(
+        rng.standard_normal((nobs, 9)),
+        columns=["y1", "y2", "y3", "x1", "x2", "x3", "e2", "z1", "z2"],
+    )
+    endog_eq1 = (
+        DataFrame(index=df.index) if isinstance(empty_endog, DataFrame) else empty_endog
+    )
+    eqns = {
+        "eq1": {
+            "dependent": df[["y1"]],
+            "exog": df[["x1"]],
+            "endog": endog_eq1,
+            "instruments": df[["z1"]],
+        },
+        "eq2": {
+            "dependent": df[["y2"]],
+            "exog": df[["x2"]],
+            "endog": df[["e2"]],
+            "instruments": df[["z2"]],
+        },
+        "eq3": {
+            "dependent": df[["y3"]],
+            "exog": df[["x3"]],
+        },
+    }
+    res = IV3SLS(eqns).fit()
+    sys_summary = res.summary.as_text()
+    assert "Instruments" in sys_summary
+    assert "z1" in sys_summary
+
+    eq1_summary = res.equations["eq1"].summary.as_text()
+    assert "Instruments: z1" in eq1_summary
+    assert "Endogenous:" not in eq1_summary
+
+    eq2_summary = res.equations["eq2"].summary.as_text()
+    assert "Endogenous: e2" in eq2_summary
+    assert "Instruments: z2" in eq2_summary
+
+    eq3_summary = res.equations["eq3"].summary.as_text()
+    assert "Endogenous:" not in eq3_summary
+    assert "Instruments:" not in eq3_summary

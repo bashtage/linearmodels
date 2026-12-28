@@ -45,7 +45,7 @@ from linearmodels.shared.exceptions import (
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 from linearmodels.shared.inputs import as_array_like, as_float64
-from linearmodels.shared.linalg import has_constant
+from linearmodels.shared.linalg import _implicit_constant_restriction, has_constant
 from linearmodels.shared.rsquared import r_squared, total_ss_is_zero
 from linearmodels.shared.utility import AttrDict
 from linearmodels.shared.weights import check_weights, normalize_weights
@@ -333,13 +333,13 @@ class SystemFormulaParser:
                 if part == "":
                     continue
                 part = part.replace("{", "")
-                if ":" in part.split("~")[0]:
-                    base_key, part = part.split(":")
+                if ":" in part.split("~", 1)[0]:
+                    base_key, part = part.split(":", 1)
                     key = base_key = base_key.strip()
                     part = part.strip()
                 f = self._prevent_autoconst(part)
                 if base_key is None:
-                    base_key = key = f.split("~")[0].strip()
+                    base_key = key = f.split("~", 1)[0].strip()
                 count = 0
                 while key in parsers:
                     key = base_key + f".{count}"
@@ -490,6 +490,8 @@ class _SystemModelBase:
     ) -> None:
         if not isinstance(equations, Mapping):
             raise TypeError("equations must be a dictionary-like")
+        if len(equations) == 0:
+            raise ValueError("equations must contain at least one equation")
         for key in equations:
             if not isinstance(key, str):
                 raise ValueError("Equation labels (keys) must be strings")
@@ -666,7 +668,7 @@ class _SystemModelBase:
             self._wx.append(x * w_sqrt)
             self._wz.append(z * w_sqrt)
             cols = list(exog_ivd.cols) + list(endog.cols)
-            self._param_names.extend([label + "_" + col for col in cols])
+            self._param_names.extend([f"{label}_{col}" for col in cols])
             if y.shape[0] <= x.shape[1]:
                 raise ValueError(
                     "Fewer observations than variables in equation `{eq}`".format(
@@ -886,7 +888,7 @@ class _SystemModelBase:
                 f"Parameters must have {nx} elements; found {params.shape[0]}."
             )
         loc = 0
-        out = {}
+        frames = []
         for i, label in enumerate(self._eq_labels):
             kx = self._x[i].shape[1]
             if label in equations_d:
@@ -908,15 +910,19 @@ class _SystemModelBase:
 
                 fitted = np.asarray(exog_endog) @ b
                 fitted_df = DataFrame(fitted, index=exog_endog.index, columns=[label])
-                out[label] = fitted_df
+                frames.append(fitted_df)
             loc += kx
-        out_df = reduce(
+        if len(frames) > 1 and all(
+            frame.index.equals(frames[0].index) for frame in frames[1:]
+        ):
+            # A merge would pair each repeated label with every matching row.
+            return concat(frames, axis=1)
+        return reduce(
             lambda left, right: left.merge(
                 right, how="outer", left_index=True, right_index=True
             ),
-            [out[key] for key in out],
+            frames,
         )
-        return out_df
 
     def _multivariate_ls_fit(
         self,
@@ -1140,19 +1146,31 @@ class _SystemModelBase:
         return self._has_constant
 
     def _f_stat(
-        self, stats: AttrDict, debiased: bool
+        self,
+        stats: AttrDict,
+        x: linearmodels.typing.data.Float64Array,
+        debiased: bool,
     ) -> WaldTestStatistic | InvalidTestStatistic:
+        params = stats.params
         cov = stats.cov
-        k = cov.shape[0]
-        sel = list(range(k))
         if stats.has_constant:
-            sel.pop(stats.constant_loc)
-        cov = cov[sel][:, sel]
-        params = stats.params[sel]
+            if np.ptp(x[:, stats.constant_loc]) == 0:
+                sel = list(range(cov.shape[0]))
+                sel.pop(stats.constant_loc)
+                params = params[sel]
+                cov = cov[sel][:, sel]
+            else:
+                restriction = _implicit_constant_restriction(x)
+                params = restriction @ params
+                cov = restriction @ cov @ restriction.T
         df = params.shape[0]
         nobs = stats.nobs
         null = "All parameters ex. constant are zero"
         name = "Equation F-statistic"
+        if df == 0:
+            return InvalidTestStatistic(
+                "Model contains no non-constant regressors", name=name
+            )
         try:
             stat = float(np.squeeze(params.T @ inv(cov) @ params))
 
@@ -1260,7 +1278,7 @@ class _SystemModelBase:
         stats["param_names"] = [n[offset:] for n in names]
 
         # F-statistic
-        stats["f_stat"] = self._f_stat(stats, debiased)
+        stats["f_stat"] = self._f_stat(stats, self._x[i], debiased)
 
         return stats
 
@@ -2544,10 +2562,22 @@ class IVSystemGMM(_SystemModelBase):
         Parameters
         ----------
         iter_limit : int, optional
-            Maximum number of iterations for iterative GLS. The default is 2.
+            Maximum number of iterations for iterative GLS. The default is 2. 1
+            produces the one-step estimates.
+
+            .. versionchanged:: 7.2
+
+               A value less than 1 raises a ``ValueError``. Earlier versions
+               returned the one-step estimates.
         tol : float, optional
             Tolerance to use when checking for convergence in iterative GLS. The
-            default is 1e-6.
+            default is 1e-6. 0 iterates until the estimates do not change or
+            ``iter_limit`` is reached.
+
+            .. versionchanged:: 7.2
+
+               A negative, NaN or infinite value raises a ``ValueError``.
+               Earlier versions could return the one-step estimates.
         initial_weight : ndarray, optional
             Initial weighting matrix to use in the first step. If not
             specified, uses the average outer-product of the set containing
@@ -2587,6 +2617,8 @@ class IVSystemGMM(_SystemModelBase):
             for the Parzen kernel and 6 for the quadratic spectral kernel. It
             is also raised if the estimated bandwidth is not finite. Pass
             ``bandwidth`` to use the kernel with fewer observations.
+            ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``
+            also raise it.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
@@ -2604,6 +2636,12 @@ class IVSystemGMM(_SystemModelBase):
         :class:`~linearmodels.system.model.IVSystemGMM` for how to restore the
         previous bandwidth.
         """
+        if iter_limit < 1:
+            raise ValueError(
+                f"iter_limit must be a positive integer. Got {iter_limit}."
+            )
+        if not (np.isfinite(tol) and tol >= 0):
+            raise ValueError(f"tol must be non-negative and finite. Got {tol}.")
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
         if cov_type not in GMM_TYPES:

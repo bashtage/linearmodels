@@ -58,6 +58,44 @@ def test_dummy_last():
     assert_array_equal(np.squeeze(np.asarray(out.sum(0), dtype=np.int32)), expected)
 
 
+@pytest.mark.parametrize(
+    ("drop", "expected"),
+    [
+        (
+            "first",
+            [
+                [0, 0, 0],
+                [1, 0, 1],
+                [0, 1, 0],
+                [0, 0, 1],
+                [1, 0, 0],
+                [0, 1, 1],
+            ],
+        ),
+        (
+            "last",
+            [
+                [1, 0, 1],
+                [0, 1, 0],
+                [0, 0, 1],
+                [1, 0, 0],
+                [0, 1, 1],
+                [0, 0, 0],
+            ],
+        ),
+    ],
+)
+def test_dummy_drop_all(dummy_format, drop, expected):
+    code, expected_type = dummy_format
+    cats = np.array([[0, 0], [1, 1], [2, 0], [0, 1], [1, 0], [2, 1]])
+    out, cond = dummy_matrix(
+        cats, output_format=code, drop=drop, drop_all=True, precondition=False
+    )
+    assert isinstance(out, expected_type)
+    assert_array_equal(out.toarray(), expected)
+    assert_array_equal(cond, np.ones(3))
+
+
 def test_invalid_format():
     cats = np.zeros([10, 1], dtype=np.int8)
     cats[5:, 0] = 1
@@ -199,6 +237,77 @@ def test_preconditioner_sparse():
     assert_allclose(np.asarray(np.sqrt((values.multiply(values)).sum(0))).ravel(), cond)
     assert id(val_cond) != id(values)
     assert_array_equal(orig.toarray(), values.toarray())
+
+
+@pytest.mark.parametrize(
+    "arr",
+    [
+        np.array([[3.0, 0.0], [4.0, 0.0]]),
+        np.array([[3.0, 0.0, 0.0], [4.0, 0.0, 0.0]]),
+        np.array([[0.0, 3.0], [0.0, 4.0]]),
+        np.array([[0.0, 0.0, 3.0], [0.0, 0.0, 4.0]]),
+        np.array([[3.0, 0.0, 6.0, 5.0], [4.0, 0.0, 8.0, 12.0]]),
+        np.array([[3.0, 0.0, 0.0, 6.0, 5.0], [4.0, 0.0, 0.0, 8.0, 12.0]]),
+        np.zeros((4, 3)),
+    ],
+)
+@pytest.mark.parametrize("fmt", [None, csc_array, csr_array, coo_array])
+@pytest.mark.parametrize("copy", [True, False])
+def test_preconditioner_zero_columns(arr, fmt, copy):
+    orig = arr.copy()
+    values = arr.copy() if fmt is None else fmt(arr)
+    expected_cond = np.sqrt((orig**2).sum(0))
+    scale = expected_cond.copy()
+    scale[scale == 0] = 1.0
+    expected = orig / scale
+
+    val_cond, cond = preconditioner(values, copy=copy)
+    assert type(val_cond) is type(values)
+    assert_allclose(cond, expected_cond)
+    actual = val_cond if fmt is None else val_cond.toarray()
+    assert_allclose(actual, expected)
+    assert np.all(np.isfinite(actual))
+    if copy:
+        untouched = values if fmt is None else values.toarray()
+        assert_array_equal(untouched, orig)
+
+
+def test_preconditioner_sparse_explicit_zeros():
+    data = np.array([3.0, 4.0, 0.0, 6.0, 8.0])
+    indices = np.array([0, 1, 0, 0, 1])
+    indptr = np.array([0, 2, 3, 5])
+    values = csc_array((data, indices, indptr), shape=(2, 3))
+
+    val_cond, cond = preconditioner(values, copy=True)
+    assert isinstance(val_cond, csc_array)
+    assert_allclose(cond, np.array([5.0, 0.0, 10.0]))
+    assert_allclose(val_cond.toarray(), np.array([[0.6, 0.0, 0.6], [0.8, 0.0, 0.8]]))
+    assert np.all(np.isfinite(val_cond.data))
+
+
+@pytest.mark.parametrize("shape", [(0, 0), (0, 3), (3, 0)])
+@pytest.mark.parametrize("fmt", [None, csc_array, csr_array, coo_array])
+def test_preconditioner_empty(shape, fmt):
+    values = np.empty(shape, dtype=float) if fmt is None else fmt(shape, dtype=float)
+    val_cond, cond = preconditioner(values, copy=True)
+    assert type(val_cond) is type(values)
+    assert val_cond.shape == shape
+    assert cond.shape == (shape[1],)
+    assert_array_equal(cond, np.zeros(shape[1]))
+
+
+@pytest.mark.parametrize("fmt", [None, csc_array, csr_array, coo_array])
+def test_preconditioner_float32_zero_column(fmt):
+    arr = np.array([[3.0, 0.0, 6.0], [4.0, 0.0, 8.0]], dtype=np.float32)
+    values = arr.copy() if fmt is None else fmt(arr)
+    val_cond, cond = preconditioner(values, copy=True)
+    assert val_cond.dtype == np.float32
+    assert cond.dtype == np.float32
+    actual = val_cond if fmt is None else val_cond.toarray()
+    assert_allclose(
+        actual,
+        np.array([[0.6, 0.0, 0.6], [0.8, 0.0, 0.8]], dtype=np.float32),
+    )
 
 
 def test_preconditioner_subclass():

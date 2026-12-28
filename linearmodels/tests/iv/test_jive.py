@@ -24,8 +24,8 @@ import pytest
 from scipy import stats
 
 from linearmodels.datasets import card
-from linearmodels.iv import IV2SLS, IVJIVE, compare
-from linearmodels.iv.results import IVResults
+from linearmodels.iv import IV2SLS, IVJIVE, IVLIML, compare
+from linearmodels.iv.results import IVResults, OLSResults
 from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 from linearmodels.shared.hypotheses import InvalidTestStatistic
 
@@ -310,10 +310,28 @@ def test_without_endogenous_variables_jive_is_ols(cov_type, debiased, weighted):
     ols = IV2SLS(y, exog, None, None, weights=w).fit(
         cov_type=cov_type, debiased=debiased, **options
     )
+    assert type(jive) is OLSResults
+    assert type(jive) is type(ols)
+    assert not isinstance(jive, IVResults)
     assert_allclose(jive.params, ols.params, rtol=1e-10)
     assert_allclose(jive.cov, ols.cov, rtol=1e-8)
     assert_allclose(jive.rsquared, ols.rsquared, rtol=1e-10)
     assert_allclose(jive.f_statistic.stat, ols.f_statistic.stat, rtol=1e-8)
+
+
+def test_result_container_type_without_endogenous_variables():
+    y, exog, _, z = simulate(4)
+    jive_ols = IVJIVE(y, exog, None, None).fit()
+    tsls_ols = IV2SLS(y, exog, None, None).fit(method="qr")
+    liml_ols = IVLIML(y, exog, None, None).fit(method="qr")
+    assert type(jive_ols) is OLSResults
+    assert type(jive_ols) is type(tsls_ols) is type(liml_ols)
+
+    jive_iv = IVJIVE(y, exog, None, z).fit()
+    tsls_iv = IV2SLS(y, exog, None, z).fit(method="qr")
+    liml_iv = IVLIML(y, exog, None, z).fit(method="qr")
+    assert type(jive_iv) is IVResults
+    assert type(jive_iv) is type(tsls_iv) is type(liml_iv)
 
 
 # Properties that the estimator has to have
@@ -831,7 +849,11 @@ def test_results():
     # JIVE is not a k-class estimator
     assert res.kappa is None
     for attr in dir(res):
-        if attr.startswith("_") or attr in ("test_linear_constraint", "wald_test"):
+        if attr.startswith("_") or attr in (
+            "test_linear_constraint",
+            "wald_test",
+            "tf_conf_int",
+        ):
             continue
         value = getattr(res, attr)
         if callable(value):

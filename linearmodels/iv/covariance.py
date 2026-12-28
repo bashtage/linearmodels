@@ -65,8 +65,12 @@ clusters must be a 1-d array or a 2-d array with {0}, but its shape is {1}."""
 
 
 def _check_bandwidth(bandwidth: linearmodels.typing.OptionalNumeric) -> None:
-    if bandwidth is not None and float(bandwidth) < 0:
-        raise ValueError("bandwidth must be non-negative.")
+    if bandwidth is not None:
+        bandwidth = float(bandwidth)
+        if not isfinite(bandwidth):
+            raise ValueError("bandwidth must be finite.")
+        if bandwidth < 0:
+            raise ValueError("bandwidth must be non-negative.")
 
 
 def check_cluster_columns(
@@ -195,7 +199,7 @@ def kernel_weight_quadratic_spectral(
     """
     if bw == 0:  # Special handling of bw == 0 case
         w = zeros(n + 1)
-        w[0] = 0
+        w[0] = 1
         return w
 
     z = arange(n + 1).astype(float) / float(bw)
@@ -857,7 +861,7 @@ class KernelCovariance(HomoskedasticCovariance):
         If the number of rows of x, y and z differ, if x and params have
         incompatible dimensions or if ``debiased`` is True and there are no more
         observations than the columns of x plus ``extra_df``, or if ``bandwidth``
-        is negative.
+        is negative or not finite.
     UnknownOptionError
         If ``kernel`` is not one of the supported kernels. It is both a
         ``KeyError`` and a ``ValueError``.
@@ -1136,7 +1140,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
             self._num_clusters_str = ", ".join(map(str, self._num_clusters))
         if clusters is not None and clusters.shape[0] != nobs:
             raise ValueError(CLUSTER_ERR.format(nobs, clusters.shape[0]))
-        self._name = "Clustered Covariance (One-Way)"
+        label = "One-Way" if clusters.ndim == 1 else "Two-Way"
+        self._name = f"Clustered Covariance ({label})"
 
     def __str__(self) -> str:
         out = super().__str__()

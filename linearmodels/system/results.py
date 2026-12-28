@@ -330,12 +330,12 @@ class SystemResults(_CommonResults):
             self.params, equations=equations, data=data, eval_env=3
         )
         if dataframe:
-            if missing:
-                pred = pred.dropna(how="all", axis=1)
+            if not missing:
+                pred = pred.dropna(how="all", axis=0)
             return pred
 
         pred_dict = {str(col): pred[col] for col in pred}
-        if missing:
+        if not missing:
             for col, val in pred_dict.items():
                 pred_dict[col] = val.dropna()
 
@@ -377,7 +377,9 @@ class SystemResults(_CommonResults):
         missing : bool, optional
             Flag indicating to adjust for dropped observations.  If True, the
             values returned will have the same size as the original input data
-            before filtering missing values. The default is False.
+            before filtering missing values. The default is False. If it is False
+            and ``dataframe`` is True, an out-of-sample row is dropped only if the
+            predictions of all of the equations are missing.
         dataframe : bool, optional
             Flag indicating to return output as a dataframe. If False, a
             dictionary is returned using the equation labels as keys. The default
@@ -428,6 +430,12 @@ class SystemResults(_CommonResults):
            With ``data``, the regressors are built with the categories and the state of
            the stateful transforms, such as ``center``, of the estimation data. They
            were built from ``data`` alone.
+
+        .. versionchanged:: 7.2
+
+           Missing out-of-sample predictions are dropped if ``missing`` is False,
+           the default, and kept if it is True. Earlier versions kept them by
+           default and dropped them if ``missing`` was True.
         """
         if equations is not None or data is not None:
             return self._out_of_sample(equations, data, missing, dataframe)
@@ -618,7 +626,7 @@ class SystemResults(_CommonResults):
             pad_bottom = results.instruments is not None and not last_row
             smry.tables.append(param_table(results, title, pad_bottom=pad_bottom))
             if results.instruments:
-                formatted = format_wide(results.instruments, 80)
+                formatted = format_wide([str(inst) for inst in results.instruments], 80)
                 if not last_row:
                     formatted.append([" "])
                 smry.tables.append(SimpleTable(formatted, headers=["Instruments"]))
@@ -836,22 +844,21 @@ class SystemEquationResult(_CommonResults):
         smry.tables.append(table)
         smry.tables.append(param_table(self, "Parameter Estimates", pad_bottom=True))
 
-        extra_text = []
+        extra_text: list[str] = []
+        endog = self._endog
+        if endog:
+            extra_text.append("Endogenous: " + ", ".join(str(e) for e in endog))
         instruments = self._instruments
         if instruments:
-            endog = self._endog
-            extra_text = [
-                "Endogenous: " + ", ".join(endog),
-                "Instruments: " + ", ".join(instruments),
-            ]
+            extra_text.append(
+                "Instruments: " + ", ".join(str(inst) for inst in instruments)
+            )
 
         extra_text.append("Covariance Estimator:")
-        for line in str(self._cov_estimator).split("\n"):
-            extra_text.append(line)
+        extra_text.extend(str(self._cov_estimator).split("\n"))
         if self._weight_estimator:
             extra_text.append("Weight Estimator:")
-            for line in str(self._weight_estimator).split("\n"):
-                extra_text.append(line)
+            extra_text.extend(str(self._weight_estimator).split("\n"))
         smry.add_extra_txt(extra_text)
 
         return smry
@@ -876,6 +883,14 @@ class SystemEquationResult(_CommonResults):
 
         This version of the F-statistic directly uses the model covariance
         estimator and so is robust against the same specification issues.
+
+        If the regressors span a constant without a constant column, for example a
+        dummy for every group, the null is that the fitted values are constant: the
+        group coefficients are equal and all other coefficients are zero.
+
+        .. versionchanged:: 7.2
+           With an implicit constant, the test no longer drops one of the
+           regressors and tests that the others are zero.
         """
         return self._f_statistic
 

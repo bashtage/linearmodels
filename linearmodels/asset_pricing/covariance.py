@@ -4,7 +4,7 @@ Covariance estimators for linear factor models.
 
 from __future__ import annotations
 
-from numpy import empty, errstate, ndarray, zeros_like
+from numpy import empty, errstate, isfinite, ndarray, zeros_like
 from numpy.linalg import inv
 
 from linearmodels.iv.covariance import (
@@ -61,6 +61,8 @@ class _HACMixin:
                 bandwidth = float(bandwidth)
             except (TypeError, ValueError) as exc:
                 raise TypeError("bandwidth must be either None or a float") from exc
+            if not isfinite(bandwidth):
+                raise ValueError("bandwidth must be finite.")
             if bandwidth < 0:
                 raise ValueError("bandwidth must be non-negative.")
 
@@ -290,7 +292,7 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
     ------
     ValueError
         If both or neither of ``jacobian`` and ``inv_jacobian`` are provided, or
-        if ``bandwidth`` is negative.
+        if ``bandwidth`` is negative or not finite.
     TypeError
         If ``kernel`` is not a str, or ``bandwidth`` is not a number.
     UnknownOptionError
@@ -316,6 +318,11 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
        ``OverflowError``) or "cannot convert float NaN to integer" for some
        data, and used a bandwidth of nobs - 1, or another bandwidth, for other
        data.
+
+    .. versionchanged:: 7.2
+
+       ``center`` is used. Earlier versions ignored it and did not center the
+       scores.
     """
 
     def __init__(
@@ -364,6 +371,8 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
             Covariance of the scores or moment conditions.
         """
         xe = self._xe
+        if self._center:
+            xe = xe - xe.mean(0)[None, :]
         out = self._kernel_cov(xe)
 
         return (out + out.T) / 2

@@ -264,7 +264,7 @@ class KernelWeightMatrix(HomoskedasticWeightMatrix):
     Raises
     ------
     ValueError
-        If ``bandwidth`` is negative.
+        If ``bandwidth`` is negative or not finite.
 
     See Also
     --------
@@ -589,7 +589,7 @@ class IVGMMCovariance(HomoskedasticCovariance):
     ValueError
         If the number of rows of x, y and z differ, or if x and params have
         incompatible dimensions, or if ``cov_type`` is "kernel" and
-        ``bandwidth`` is negative.
+        ``bandwidth`` is negative or not finite.
     UnknownOptionError
         If ``cov_type`` is not supported. It is both a ``KeyError`` and a
         ``ValueError``.

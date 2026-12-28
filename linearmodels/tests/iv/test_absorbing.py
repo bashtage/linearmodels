@@ -503,14 +503,15 @@ def test_absorbing_regressors_hash(cat, cont, interact, weights):
         cat=cat, cont=cont, interactions=interact, weights=weights
     )
     # Build hash
-    hashes = [(hasher.single(cat[col].cat.codes.to_numpy().data),) for col in cat]
-    hashes.extend([(hasher.single(cont[col].to_numpy().data),) for col in cont])
-    hashes = sorted(hashes)
+    hashes = [("cat", hasher.single(cat[col].cat.codes.to_numpy().data)) for col in cat]
+    for col in cont:
+        values = cont[col].to_numpy()
+        hashes.append(("cont", values.dtype.str, hasher.single(values.data)))
     if interact is not None:
         for inter in interact:
             hashes.extend(inter.hash)
     if weights is not None:
-        hashes.append((hasher.single(weights.data),))
+        hashes.append(("weights", hasher.single(weights.data)))
     hashes = tuple(sorted(hashes))
     assert hashes == areg.hash
 
@@ -649,6 +650,61 @@ def assert_results_equal(
     assert a_res.absorbed_rsquared <= (a_res.rsquared + tol)
 
 
+@pytest.mark.parametrize("weighted", [False, True])
+@pytest.mark.parametrize("constant", [False, True])
+def test_categorical_interaction_rsquared(weighted, constant):
+    rng = np.random.default_rng(220)
+    a, b, c = np.indices((3, 4, 5)).reshape(3, -1)
+    x = rng.standard_normal(a.size) + b
+    y = 10 + 2 * x + 3 * b - 2 * c + rng.standard_normal(a.size)
+    cells = pd.DataFrame({"a": a, "c": c}).astype("category")
+    exog = np.column_stack([np.ones_like(x), x]) if constant else x[:, None]
+    weights = np.linspace(1, 3, a.size) if weighted else None
+    res = AbsorbingLS(y, exog, interactions=cells, weights=weights).fit(use_cache=False)
+
+    # All cell dummies together include the intercept, even without one in exog.
+    z = np.column_stack([x, np.eye(15)[5 * a + c]])
+    w = weights / weights.mean() if weighted else np.ones_like(x)
+    root_w = np.sqrt(w)
+    params = np.linalg.lstsq(root_w[:, None] * z, root_w * y, rcond=None)[0]
+    rss = w @ (y - z @ params) ** 2
+    tss = w @ (y - np.average(y, weights=w)) ** 2
+    assert res.has_constant
+    assert res.df_model == z.shape[1]
+    assert_allclose(res.params.iloc[-1], params[0], rtol=1e-12)
+    assert_allclose(res.resid_ss, rss, rtol=1e-12)
+    assert_allclose(res.total_ss, tss, rtol=1e-12)
+    assert_allclose(res.rsquared, 1 - rss / tss, rtol=1e-12)
+    adj = 1 - (rss / (y.size - z.shape[1])) / (tss / (y.size - 1))
+    assert_allclose(res.rsquared_adj, adj, rtol=1e-12)
+
+
+@pytest.mark.parametrize("add_effect", [False, True])
+def test_interaction_slopes_and_intercept(add_effect):
+    rng = np.random.default_rng(1)
+    x, slope, error = rng.standard_normal((3, 60))
+    y = 5 + x + slope + error
+    groups = pd.DataFrame({"g": pd.Categorical(np.arange(y.size) % 3)})
+    interactions = [Interaction(cat=groups, cont=slope)]
+    if add_effect:
+        interactions.append(Interaction(cat=groups))
+    res = AbsorbingLS(y, x[:, None], interactions=interactions).fit(use_cache=False)
+    # Group-specific slopes alone do not imply an intercept.
+    assert res.has_constant == add_effect
+    centered = y - y.mean() if add_effect else y
+    assert_allclose(res.total_ss, centered @ centered, rtol=1e-12)
+
+
+def test_categorical_interaction_constant_dependent():
+    x = np.arange(20.0)
+    groups = pd.DataFrame({"g": pd.Categorical(x % 4)})
+    res = AbsorbingLS(np.ones_like(x), x[:, None], interactions=groups).fit(
+        use_cache=False
+    )
+    assert np.isnan(res.rsquared)
+    assert np.isnan(res.rsquared_adj)
+
+
 def test_center_cov_arg():
     gen = generate_data(
         2, True, 2, factor_format="pandas", ncont=0, cont_interactions=1
@@ -717,6 +773,59 @@ def test_fully_absorb(random_gen):
     mod = AbsorbingLS(y, x, absorb=df[["c"]], drop_absorbed=True)
     with pytest.raises(ValueError, match=r"All columns in exog"):
         mod.fit()
+
+
+@pytest.mark.parametrize("method", ["hdfe", "lsmr"])
+@pytest.mark.parametrize("exog_kind", ["none", "empty_df"])
+def test_effects_only_drop_absorbed(method, exog_kind):
+    rng = np.random.default_rng(0)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    absorb = pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+    exog = None if exog_kind == "none" else pd.DataFrame(index=y.index)
+
+    mod_false = AbsorbingLS(y, exog, absorb=absorb, drop_absorbed=False)
+    mod_true = AbsorbingLS(y, exog, absorb=absorb, drop_absorbed=True)
+    res_false = mod_false.fit(method=method)
+    res_true = mod_true.fit(method=method)
+
+    assert_series_equal(res_true.params, res_false.params)
+    assert_series_equal(res_true.resids, res_false.resids)
+    assert_frame_equal(res_true.fitted_values, res_false.fitted_values)
+    assert_frame_equal(res_true.absorbed_effects, res_false.absorbed_effects)
+    assert_frame_equal(mod_true.absorbed_exog, mod_false.absorbed_exog)
+    assert_frame_equal(mod_true.absorbed_dependent, mod_false.absorbed_dependent)
+    assert_allclose(res_true.rsquared, res_false.rsquared)
+    assert_allclose(res_true.rsquared_adj, res_false.rsquared_adj)
+    assert res_true.df_model == res_false.df_model
+    assert res_true.df_resid == res_false.df_resid
+
+
+def test_effects_only_drop_absorbed_formula_and_no_absorb():
+    rng = np.random.default_rng(1)
+    nobs = 80
+    df = pd.DataFrame(
+        {
+            "y": rng.standard_normal(nobs),
+            "c": pd.Categorical(rng.integers(0, 4, size=nobs)),
+        }
+    )
+
+    res_formula_false = AbsorbingLS.from_formula(
+        "y ~ 0", df, absorb=df[["c"]], drop_absorbed=False
+    ).fit()
+    res_formula_true = AbsorbingLS.from_formula(
+        "y ~ 0", df, absorb=df[["c"]], drop_absorbed=True
+    ).fit()
+    assert_series_equal(res_formula_true.params, res_formula_false.params)
+    assert_series_equal(res_formula_true.resids, res_formula_false.resids)
+    assert_allclose(res_formula_true.rsquared, res_formula_false.rsquared)
+
+    res_empty_false = AbsorbingLS(df["y"], None, drop_absorbed=False).fit()
+    res_empty_true = AbsorbingLS(df["y"], None, drop_absorbed=True).fit()
+    assert_series_equal(res_empty_true.params, res_empty_false.params)
+    assert_series_equal(res_empty_true.resids, res_empty_false.resids)
+    assert_allclose(res_empty_true.rsquared, res_empty_false.rsquared)
 
 
 def test_lsmr_options(random_gen):
@@ -853,3 +962,101 @@ def test_interactions_without_labels(labels):
         ),
     ).fit()
     assert_allclose(res.params, raw.params)
+
+
+@pytest.mark.parametrize("method", ["hdfe", "lsmr"])
+def test_zero_column_not_treated_as_constant_with_absorb(method):
+    rng = np.random.default_rng(12345)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    x1 = rng.standard_normal(nobs)
+    x = pd.DataFrame({"zero": np.zeros(nobs), "x1": x1})
+    absorb = pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+
+    mod = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match="zero"):
+        res = mod.fit(method=method)
+
+    ref = AbsorbingLS(y, x[["x1"]], absorb=absorb).fit(method=method)
+    assert list(res.params.index) == ["x1"]
+    assert res.df_model == ref.df_model
+    assert res.df_resid == ref.df_resid
+    assert_series_equal(res.params, ref.params)
+    assert_series_equal(res.std_errors, ref.std_errors)
+    assert_allclose(res.rsquared, ref.rsquared)
+    assert_allclose(res.absorbed_rsquared, ref.absorbed_rsquared)
+    assert_allclose(res.f_statistic.stat, ref.f_statistic.stat)
+
+
+@pytest.mark.parametrize("with_absorb", [True, False])
+@pytest.mark.parametrize("const_val", [1.0, 2.5])
+def test_zero_column_before_constant(with_absorb, const_val):
+    rng = np.random.default_rng(12346)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    x = pd.DataFrame(
+        {
+            "zero": np.zeros(nobs),
+            "const": np.full(nobs, const_val),
+            "x1": rng.standard_normal(nobs),
+        }
+    )
+    absorb = (
+        pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+        if with_absorb
+        else None
+    )
+
+    mod = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match="zero"):
+        res = mod.fit()
+
+    ref = AbsorbingLS(y, x[["const", "x1"]], absorb=absorb).fit()
+    assert mod.has_constant
+    assert list(res.params.index) == ["const", "x1"]
+    assert res.df_model == ref.df_model
+    assert res.df_resid == ref.df_resid
+    assert_series_equal(res.params, ref.params)
+    assert_series_equal(res.std_errors, ref.std_errors)
+    assert_allclose(res.rsquared, ref.rsquared)
+    assert_allclose(res.absorbed_rsquared, ref.absorbed_rsquared)
+    assert_allclose(res.f_statistic.stat, ref.f_statistic.stat)
+
+
+def test_zero_column_without_absorb_has_no_constant():
+    rng = np.random.default_rng(12347)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs) + 2.0, name="y")
+    x = pd.DataFrame({"zero": np.zeros(nobs), "x1": rng.standard_normal(nobs)})
+
+    mod = AbsorbingLS(y, x, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match="zero"):
+        res = mod.fit()
+
+    ref = AbsorbingLS(y, x[["x1"]]).fit()
+    assert not mod.has_constant
+    assert list(res.params.index) == ["x1"]
+    assert_series_equal(res.params, ref.params)
+    assert_allclose(res.rsquared, ref.rsquared)
+    assert_allclose(res.f_statistic.stat, ref.f_statistic.stat)
+
+
+@pytest.mark.parametrize("with_absorb", [True, False])
+def test_only_zero_column_exog(with_absorb):
+    rng = np.random.default_rng(12348)
+    nobs = 100
+    y = pd.Series(rng.standard_normal(nobs), name="y")
+    x = pd.DataFrame({"zero": np.zeros(nobs)})
+    absorb = (
+        pd.DataFrame({"c": pd.Categorical(rng.integers(0, 5, size=nobs))})
+        if with_absorb
+        else None
+    )
+
+    mod_drop = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=True)
+    with pytest.raises(ValueError, match=r"All columns in exog"):
+        mod_drop.fit()
+
+    mod_nodrop = AbsorbingLS(y, x, absorb=absorb, drop_absorbed=False)
+    with pytest.raises(AbsorbingEffectError):
+        mod_nodrop.fit()

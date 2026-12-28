@@ -77,7 +77,7 @@ MODELS = {
 }
 
 
-@pytest.mark.parametrize("bandwidth", [NPERIOD, NPERIOD + 1, 50, np.inf])
+@pytest.mark.parametrize("bandwidth", [NPERIOD, NPERIOD + 1, 50])
 @pytest.mark.parametrize("kernel", KERNELS)
 @pytest.mark.parametrize("model", MODELS)
 def test_bandwidth_not_below_the_number_of_periods_raises(
@@ -88,6 +88,23 @@ def test_bandwidth_not_below_the_number_of_periods_raises(
     match += rf"number of time periods, {NPERIOD}\."
     with pytest.raises(ValueError, match=match):
         mod.fit(cov_type="kernel", kernel=kernel, bandwidth=bandwidth)
+
+
+@pytest.mark.parametrize(
+    ("cov_type", "bandwidth"),
+    [
+        ("kernel", np.nan),
+        ("kernel", np.inf),
+        ("driscoll-kraay", np.nan),
+        ("driscoll-kraay", np.inf),
+        ("ac", np.nan),
+        ("ac", np.inf),
+    ],
+)
+def test_nonfinite_bandwidth_raises(frame, cov_type, bandwidth):
+    mod = PanelOLS(frame["y"], frame[["x1", "x2"]], entity_effects=True)
+    with pytest.raises(ValueError, match=r"^bandwidth must be finite\.$"):
+        mod.fit(cov_type=cov_type, bandwidth=bandwidth)
 
 
 @pytest.mark.parametrize("cov_type", ["kernel", "driscoll-kraay", "dk"])

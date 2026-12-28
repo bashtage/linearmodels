@@ -88,9 +88,9 @@ def test_demean_without_variables(frame, empty, group, weighted):
     assert out.shape == (0, NPERIOD, NENTITY)
     assert out.dataframe.index.equals(empty.index)
     assert out.dataframe.shape == (empty.shape[0], 0)
-    if group != "both":
-        arr = pdata.demean(group, weights=weights, return_panel=False)
-        assert arr.shape == (empty.shape[0], 0)
+    arr = pdata.demean(group, weights=weights, return_panel=False)
+    assert isinstance(arr, np.ndarray)
+    assert arr.shape == (empty.shape[0], 0)
 
 
 @pytest.mark.parametrize("weighted", [False, True], ids=["unweighted", "weighted"])
@@ -99,6 +99,9 @@ def test_demean_both_without_the_dummy_variables(frame, empty, weighted):
     weights = PanelData(frame[["w"]]) if weighted else None
     out = pdata.demean("both", weights=weights, low_memory=True)
     assert out.dataframe.shape == (empty.shape[0], 0)
+    arr = pdata.demean("both", weights=weights, return_panel=False, low_memory=True)
+    assert isinstance(arr, np.ndarray)
+    assert arr.shape == (empty.shape[0], 0)
 
 
 @pytest.mark.parametrize("weighted", [False, True], ids=["unweighted", "weighted"])
