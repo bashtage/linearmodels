@@ -552,11 +552,15 @@ class HomoskedasticCovariance:
         self._z_basis: linearmodels.typing.data.Float64Array | None = None
         self._factors: KClassFactors | None = None
         nobs, nvar = x.shape
-        if self._debiased and extra_df > 0 and nobs - nvar - extra_df <= 0:
+        if self._debiased and nobs - nvar - extra_df <= 0:
+            extra = (
+                f" and the {extra_df} degrees of freedom that are used in addition"
+                if extra_df > 0
+                else ""
+            )
             raise ValueError(
                 "The small-sample adjustment of a debiased covariance needs more "
-                f"observations ({nobs}) than the {nvar} columns of x and the "
-                f"{extra_df} degrees of freedom that are used in addition."
+                f"observations ({nobs}) than the {nvar} columns of x{extra}."
             )
         self._scale: float = nobs / (nobs - nvar - extra_df) if self._debiased else 1.0
         self._name = "Unadjusted Covariance (Homoskedastic)"
