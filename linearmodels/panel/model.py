@@ -2723,6 +2723,8 @@ class PanelOLS(_PanelModelBase):
         self._other_effects_rows = None
 
         num_effects = effects.nvar
+        if num_effects == 0:
+            return False
         if num_effects + self.entity_effects + self.time_effects > 2:
             raise ValueError("At most two effects supported.")
         cats = {}
