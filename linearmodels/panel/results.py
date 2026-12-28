@@ -595,8 +595,9 @@ class PanelResults(_SummaryStr):
             Flag indicating whether to include the fitted values. The default
             is True. Only used for in-sample values.
         effects : bool, optional
-            Flag indicating whether to include estimated effects. The default
-            is False. Only used for in-sample values.
+            Include estimated effects as a separate ``estimated_effects``
+            column. This does not change the ``fitted_values`` column. The
+            default is False. Only available for in-sample predictions.
         idiosyncratic : bool, optional
             Flag indicating whether to include the estimated idiosyncratic
             shock. The default is False. Only used for in-sample values.
@@ -629,6 +630,11 @@ class PanelResults(_SummaryStr):
 
         Idiosyncratic errors and effects are not available for out-of-sample
         predictions.
+
+        For in-sample predictions from a model with effects, use
+        ``result.predict(effects=True)`` and add the ``fitted_values`` and
+        ``estimated_effects`` columns to include the effects in the fitted
+        outcome.
 
         .. versionchanged:: 7.2
 
