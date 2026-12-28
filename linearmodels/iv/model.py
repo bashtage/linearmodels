@@ -91,7 +91,11 @@ from linearmodels.shared.exceptions import (
     unknown_option_error,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
-from linearmodels.shared.linalg import has_constant, inv_sqrth
+from linearmodels.shared.linalg import (
+    _implicit_constant_restriction,
+    has_constant,
+    inv_sqrth,
+)
 from linearmodels.shared.rsquared import r_squared
 from linearmodels.shared.utility import DataFrameWrapper, SeriesWrapper
 from linearmodels.shared.weights import check_weights, normalize_weights
@@ -676,13 +680,7 @@ class _IVModelBase:
         const_loc = find_constant(self._x)
         nobs, nvar = self._x.shape
         if self.has_constant and const_loc is None:
-            # Under the null, the coefficients are proportional to the vector
-            # that produces an intercept. Test its orthogonal complement rather
-            # than dropping an arbitrary dummy or testing the intercept itself.
-            scale = abs(self._x).max(axis=0)
-            intercept = pinv(self._x / scale) @ ones((nobs, 1))
-            basis, _ = qr(intercept, mode="complete")
-            restriction = basis[:, 1:].T * scale
+            restriction = _implicit_constant_restriction(self._x)
             params = restriction @ params
             cov = restriction @ cov @ restriction.T
         return f_statistic(params, cov, debiased, nobs - nvar, const_loc)
@@ -2246,11 +2244,24 @@ class IVGMM(_IVGMMBase):
             Maximum number of iterations.  Default is 2, which produces
             two-step efficient GMM estimates.  Larger values can be used
             to iterate between parameter estimation and optimal weight
-            matrix estimation until convergence.
+            matrix estimation until convergence. 1 produces the one-step
+            estimates, which use ``initial_weight``.
+
+            .. versionchanged:: 7.2
+
+               A value less than 1 raises a ``ValueError``. Earlier versions
+               returned the one-step estimates.
         tol : float, optional
             Convergence criteria.  Measured as covariance normalized change in
             parameters across iterations where the covariance estimator is
             based on the first step parameter estimates. The default is 1e-4.
+            0 iterates until the estimates do not change or ``iter_limit`` is
+            reached.
+
+            .. versionchanged:: 7.2
+
+               A negative, NaN or infinite value raises a ``ValueError``.
+               Earlier versions could return the one-step estimates.
         initial_weight : array_like, optional
             Initial weighting matrix to use in the first step, with shape
             (nexog + ninstr, nexog + ninstr).  If not specified, uses the inverse of
@@ -2299,6 +2310,8 @@ class IVGMM(_IVGMMBase):
             kernel needs, or the estimated bandwidth is not finite, if
             ``initial_weight`` does not have the right shape, and if the labels
             of ``clusters`` do not match the labels of the other inputs.
+            ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``
+            also raise it.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
@@ -2331,6 +2344,12 @@ class IVGMM(_IVGMMBase):
         ``optimal_bw=False`` to use the kernel with fewer observations. See
         :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.
         """
+        if iter_limit < 1:
+            raise ValueError(
+                f"iter_limit must be a positive integer. Got {iter_limit}."
+            )
+        if not (isfinite(tol) and tol >= 0):
+            raise ValueError(f"tol must be non-negative and finite. Got {tol}.")
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
         self._check_clusters(cov_config)

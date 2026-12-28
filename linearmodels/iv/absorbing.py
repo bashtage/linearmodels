@@ -716,9 +716,9 @@ class Interaction:
         Returns
         -------
         list of tuple of str
-            The sorted hashes of the interactions of the categorical variables
-            with each continuous variable. Inputs that produce the same fit when
-            they are used as regressors have the same hash.
+            One key per continuous variable interacted with the categorical
+            variables, or one key for their joint categories when there are
+            no continuous variables.
         """
         # Sorted hashes of any categoricals
         hasher = Hasher()
@@ -734,9 +734,16 @@ class Interaction:
 
         hashes = []
         cont = self.cont
+        if sorted_hashes and not cont.shape[1]:
+            # Unlike an additional effect in absorb, even a single category
+            # here keeps all of its dummies.
+            return [("interaction", *sorted_hashes)]
         for col in cont:
-            hasher.update(memoryview(ascontiguousarray(cont[col].to_numpy()).data))
-            hashes.append((*sorted_hashes, hasher.hexdigest()))
+            values = ascontiguousarray(cont[col].to_numpy())
+            hasher.update(memoryview(values.data))
+            hashes.append(
+                ("cont", values.dtype.str, hasher.hexdigest(), *sorted_hashes)
+            )
             hasher.reset()
 
         return sorted(hashes)
@@ -846,7 +853,14 @@ class AbsorbingRegressor:
     @property
     def has_constant(self) -> bool:
         """Flag indicating whether the regressors have a constant equivalent."""
-        return self._cat is not None and self._cat.shape[1] > 0
+        if self._cat is not None and self._cat.shape[1] > 0:
+            return True
+        # With no continuous variables, the dummies for the observed cells
+        # of an interaction sum to one.
+        return any(
+            inter.cat.shape[1] > 0 and inter.cont.shape[1] == 0
+            for inter in self._interactions or []
+        )
 
     @property
     def approx_rank(self) -> int:
@@ -859,6 +873,7 @@ class AbsorbingRegressor:
     @property
     def hash(self) -> tuple[tuple[str, ...], ...]:
         """Return a hash of the regressors, which does not depend on their order."""
+        # The same bytes can represent category codes, continuous values or weights.
         hashes: list[tuple[str, ...]] = []
         hasher = Hasher()
         if self._cat is not None:
@@ -868,14 +883,13 @@ class AbsorbingRegressor:
                         ascontiguousarray(self._cat[col].cat.codes.to_numpy()).data
                     )
                 )
-                hashes.append((hasher.hexdigest(),))
+                hashes.append(("cat", hasher.hexdigest()))
                 hasher.reset()
         if self._cont is not None:
             for col in self._cont:
-                hasher.update(
-                    memoryview(ascontiguousarray(self._cont[col].to_numpy()).data)
-                )
-                hashes.append((hasher.hexdigest(),))
+                values = ascontiguousarray(self._cont[col].to_numpy())
+                hasher.update(memoryview(values.data))
+                hashes.append(("cont", values.dtype.str, hasher.hexdigest()))
                 hasher.reset()
         if self._interactions is not None:
             for interact in self._interactions:
@@ -884,7 +898,7 @@ class AbsorbingRegressor:
         if self._weights is not None:
             hasher = Hasher()
             hasher.update(memoryview(ascontiguousarray(self._weights.data)))
-            hashes.append((hasher.hexdigest(),))
+            hashes.append(("weights", hasher.hexdigest()))
         return tuple(sorted(hashes))
 
     @property
@@ -935,11 +949,17 @@ class AbsorbingLS:
         variables in the `cat` argument are treated as effects and variables in
         the `cont` argument are treated as continuous.
     interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional
-        Interactions containing both categorical and continuous variables.  Each
-        interaction is constructed using the Cartesian product of the categorical
-        variables to produce the dummy, which are then separately interacted with
-        each continuous variable. The columns of a DataFrame follow the rules of
-        ``absorb``.
+        A categorical interaction absorbs one dummy for each observed combination
+        of categories. These dummies span a constant, so the total sum of squares
+        is centered. If continuous variables are also given, each is multiplied
+        by the dummies to form group-specific slopes instead. The columns of a
+        DataFrame follow the rules of ``absorb``.
+
+        .. versionchanged:: 7.2
+
+           The constant that a categorical interaction spans is recognized. The total
+           sum of squares was not centered, and a constant in ``exog`` raised an
+           ``AbsorbingEffectError``.
     weights : array_like, optional
         Observation weights used in estimation. The weights must be strictly positive
         and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and
@@ -1136,11 +1156,11 @@ class AbsorbingLS:
             variables in the `cat` argument are treated as effects and variables in
             the `cont` argument are treated as continuous.
         interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional
-            Interactions containing both categorical and continuous variables.  Each
-            interaction is constructed using the Cartesian product of the categorical
-            variables to produce the dummy, which are then separately interacted with
-            each continuous variable. The columns of a DataFrame follow the rules of
-            ``absorb``.
+            A categorical interaction absorbs one dummy for each observed combination
+            of categories. These dummies span a constant, so the total sum of squares
+            is centered. If continuous variables are also given, each is multiplied
+            by the dummies to form group-specific slopes instead. The columns of a
+            DataFrame follow the rules of ``absorb``.
         weights : array_like, optional
             Observation weights used in estimation. The weights must be strictly positive
             and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and
@@ -1718,19 +1738,28 @@ class AbsorbingLS:
         dependent variable on ``exog`` and the dummy variables of the effects. It
         is also that of ``PanelOLS(debiased=True)`` with the same effects, using
         ``group_debias=True`` for the clustered covariance. The exception is a
-        clustered covariance when there is a single categorical effect and each of
-        its categories is in one cluster of every cluster variable: its degrees of
-        freedom are not counted, since the effect is nested in the clusters, as in
-        ``PanelOLS`` and Stata. Unlike ``PanelOLS``, nothing is adjusted if
-        ``debiased`` is False. The t and F distributions of the results use
-        ``df_resid`` whatever the covariance estimator. A ``ValueError`` is raised if
-        ``debiased`` is True and the model has no degrees of freedom left.
+        clustered covariance when some of the categorical effects are nested in the
+        clusters, that is each of their categories is in one cluster of every
+        cluster variable. Their degrees of freedom are not counted, nor is the
+        constant, which is in their span, and each of the other categorical effects
+        counts its number of categories less one, as in ``PanelOLS``. A single
+        nested effect is not counted, as in Stata. Unlike ``PanelOLS``, nothing is
+        adjusted if ``debiased`` is False. The t and F distributions of the results
+        use ``df_resid`` whatever the covariance estimator. A ``ValueError`` is
+        raised if ``debiased`` is True and the model has no degrees of freedom left.
 
         The variables are absorbed when fit is called for the first time. A
         later call uses the same absorbed variables if ``method``,
         ``absorb_options`` and ``use_cache`` have the same values, so that
         changing only the covariance estimator is fast. If any of them differs,
         the variables are absorbed again using the new values.
+
+        .. versionchanged:: 7.2
+
+           The categorical effects that are nested in the clusters are not counted
+           when there is more than one categorical effect. Earlier versions counted
+           every effect then, for example the entity effects when entity and time
+           effects are absorbed and the clusters are the entities.
         """
         check_cov_config(cov_config, cov_type, _LS_COV_KEYS, KERNEL_LOOKUP)
         method = _check_method(method)
@@ -1818,9 +1847,9 @@ class AbsorbingLS:
             The degrees of freedom of the absorbed terms: the dummy variables of the
             effects, the absorbed continuous variables and the interactions, less the
             overlap with a constant in exog. They are the same as df_absorbed, except
-            that a clustered covariance does not count the degrees of freedom of a
-            single categorical effect that is nested in all of the clusters, as
-            PanelOLS does.
+            that a clustered covariance does not count the categorical effects that
+            are nested in all of the clusters, nor the constant, which is in their
+            span, as PanelOLS does.
         """
         assert isinstance(self._absorbed_exog, DataFrame)
         absorbed = self._num_params - self._absorbed_exog.shape[1]
@@ -1828,19 +1857,27 @@ class AbsorbingLS:
         if (
             cov_estimator is not ClusteredCovariance
             or clusters is None
-            or cat.shape[1] != 1
+            or cat.shape[1] == 0
         ):
             return absorbed
         cluster_array = asarray(clusters).squeeze()
         if cluster_array.shape[0] != self._nobs:
             return absorbed  # The covariance estimator raises an error
         columns = [cluster_array] if cluster_array.ndim == 1 else list(cluster_array.T)
-        codes = asarray(cat.iloc[:, 0].cat.codes).astype(int64)
-        if not all(_is_nested(codes, column) for column in columns):
+        nested_df = 0
+        any_nested = False
+        for name in cat:
+            codes = asarray(cat[name].cat.codes).astype(int64)
+            if all(_is_nested(codes, column) for column in columns):
+                any_nested = True
+                nested_df += unique(codes).shape[0] - 1
+        if not any_nested:
             return absorbed
-        # The dummy variables of the effect, less one if the constant takes one
-        effect_df = unique(codes).shape[0] - int(self._has_constant_exog)
-        return absorbed - effect_df
+        # The dummy variables of the effects count each effect's categories, less
+        # one for each effect after the first and one if the constant takes one.
+        # Removing the nested effects and the constant in their span leaves each
+        # of the other effects with its number of categories less one
+        return absorbed - nested_df - (1 - int(self._has_constant_exog))
 
     def resids(
         self, params: linearmodels.typing.data.Float64Array

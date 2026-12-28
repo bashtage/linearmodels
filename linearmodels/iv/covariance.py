@@ -193,7 +193,7 @@ def kernel_weight_quadratic_spectral(
     """
     if bw == 0:  # Special handling of bw == 0 case
         w = zeros(n + 1)
-        w[0] = 0
+        w[0] = 1
         return w
 
     z = arange(n + 1).astype(float) / float(bw)
@@ -1107,7 +1107,8 @@ class ClusteredCovariance(HomoskedasticCovariance):
             self._num_clusters_str = ", ".join(map(str, self._num_clusters))
         if clusters is not None and clusters.shape[0] != nobs:
             raise ValueError(CLUSTER_ERR.format(nobs, clusters.shape[0]))
-        self._name = "Clustered Covariance (One-Way)"
+        label = "One-Way" if clusters.ndim == 1 else "Two-Way"
+        self._name = f"Clustered Covariance ({label})"
 
     def __str__(self) -> str:
         out = super().__str__()

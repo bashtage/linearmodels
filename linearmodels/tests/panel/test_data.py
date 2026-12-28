@@ -704,6 +704,68 @@ def test_mean_weighted(data):
     assert_allclose(time_mean, mu)
 
 
+@pytest.mark.parametrize("unit_weights", [True, False])
+def test_mean_weighted_missing(mi_df, unit_weights):
+    # A missing value has no weight in the mean of its group
+    values = np.require(mi_df, requirements="W")
+    values.flat[::13] = np.nan
+    mi_df.loc[:, :] = values
+    data = PanelData(mi_df)
+    rs = np.random.RandomState(0)
+    nobs = values.shape[0]
+    w = np.ones(nobs) if unit_weights else rs.uniform(0.5, 2.0, nobs)
+    weights = PanelData(DataFrame(w, index=mi_df.index, columns=["w"]))
+    for level, group in enumerate(("entity", "time")):
+        mean = data.mean(group, weights=weights)
+        codes = np.asarray(mi_df.index.codes[level])
+        labels = mi_df.index.levels[level][np.unique(codes)]
+        expected = np.empty((len(labels), values.shape[1]))
+        for i, code in enumerate(np.unique(codes)):
+            for j in range(values.shape[1]):
+                col = values[codes == code, j]
+                keep = np.isfinite(col)
+                expected[i, j] = np.average(col[keep], weights=w[codes == code][keep])
+        assert_allclose(mean.loc[labels], expected)
+        if unit_weights:
+            assert_allclose(mean, data.mean(group))
+
+
+@pytest.mark.parametrize("unit_weights", [True, False])
+def test_demean_weighted_missing(mi_df, unit_weights):
+    # A missing value has no weight in the mean that is removed from its group
+    values = np.require(mi_df, requirements="W")
+    values.flat[::13] = np.nan
+    mi_df.loc[:, :] = values
+    data = PanelData(mi_df)
+    rs = np.random.RandomState(0)
+    nobs = values.shape[0]
+    w = np.ones(nobs) if unit_weights else rs.uniform(0.5, 2.0, nobs)
+    weights = PanelData(DataFrame(w, index=mi_df.index, columns=["w"]))
+    for level, group in enumerate(("entity", "time")):
+        demeaned = data.demean(group, weights=weights)
+        codes = np.asarray(mi_df.index.codes[level])
+        expected = values.copy()
+        for code in np.unique(codes):
+            for j in range(values.shape[1]):
+                col = values[codes == code, j]
+                keep = np.isfinite(col)
+                mu = np.average(col[keep], weights=w[codes == code][keep])
+                expected[codes == code, j] = np.sqrt(w[codes == code]) * (col - mu)
+        assert_allclose(demeaned.values2d, expected)
+        if unit_weights:
+            assert_allclose(demeaned.values2d, data.demean(group).values2d)
+
+
+def test_mean_weighted_all_missing_group():
+    # The weighted mean of a group without observations of a variable is missing
+    index = MultiIndex.from_product([["a", "b"], [0, 1, 2]])
+    x = DataFrame({"x": [1.0, 2.0, 6.0, np.nan, np.nan, np.nan]}, index=index)
+    w = DataFrame({"w": [1.0, 1.0, 2.0, 1.0, 1.0, 1.0]}, index=index)
+    mean = PanelData(x).mean("entity", weights=PanelData(w))
+    assert_allclose(mean.loc["a", "x"], 3.75)
+    assert np.isnan(mean.loc["b", "x"])
+
+
 def test_categorical_conversion():
     t, n = 3, 1000
     string = np.random.choice(["a", "b", "c"], (t, n))
@@ -786,6 +848,75 @@ def test_repr_html(mi_df):
     assert "<br/>" in html
 
 
+@pytest.mark.parametrize("weighting", ["none", "weighted", "missing-weight"])
+@pytest.mark.parametrize("method", ["one-way", "two-way", "both", "low-memory"])
+def test_demean_observed_values(method, weighting):
+    # An unbalanced panel needs more than one pass to remove both effects.
+    index = MultiIndex.from_tuples(
+        [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (2, 1), (2, 2)]
+    )
+    frame = DataFrame(
+        {
+            "complete": [1, 2, 0, 1, -1, 2, 3],
+            "partial": [1, np.nan, 3, 4, 2, 1, 0],
+            "singleton": [np.nan] * 6 + [1],
+            "empty": np.nan,
+        },
+        index=index,
+    )
+    frame["same_sample"] = 2 * frame["partial"] - 1
+    data = PanelData(frame)
+    weights = None
+    w = np.ones(7)
+    if weighting != "none":
+        w = np.arange(1.0, 8.0)
+        if weighting == "missing-weight":
+            w[3] = np.nan
+        weights = PanelData(DataFrame({"w": w}, index=index))
+    groups = DataFrame({"entity": data.entity_ids.ravel()}, index=index)
+    if method != "one-way":
+        groups["time"] = data.time_ids.ravel()
+    if method in ("both", "low-memory"):
+        result = data.demean("both", weights, low_memory=method == "low-memory")
+    else:
+        result = data.general_demean(groups, weights)
+
+    # Regress each column on the group dummies over its own observed rows.
+    dummies = get_dummies(groups, columns=list(groups), dtype=float).to_numpy()
+    expected = DataFrame(np.nan, index=data.index, columns=frame.columns)
+    for col in frame:
+        valid = frame[col].notna().to_numpy() & ~np.isnan(w)
+        if not valid.any():
+            continue
+        root_w = np.sqrt(w[valid])
+        x = root_w[:, None] * dummies[valid]
+        y = root_w * frame.loc[valid, col].to_numpy()
+        expected.loc[valid, col] = y - x @ lstsq(x, y, rcond=None)[0]
+    # The iterative methods stop at a change of 1e-8 standard deviations.
+    assert_frame_equal(result.dataframe, expected, rtol=0, atol=1e-7)
+
+
+def test_demean_both_different_weights():
+    # The same observed rows do not imply the same weighted dummy regression.
+    rng = np.random.default_rng(220)
+    index = MultiIndex.from_product([range(3), range(3)])
+    frame = DataFrame(rng.standard_normal((9, 2)), index=index)
+    frame.iloc[0] = np.nan
+    weights = DataFrame(rng.uniform(0.5, 2, frame.shape), index=index)
+    result = PanelData(frame).demean("both", PanelData(weights))
+    for col in frame:
+        expected = PanelData(frame[[col]]).demean("both", PanelData(weights[[col]]))
+        assert_frame_equal(result.dataframe[[col]], expected.dataframe)
+
+    with pytest.raises(ValueError, match="one column per variable"):
+        PanelData(frame[[0]]).demean("both", PanelData(weights))
+
+
+def test_general_demean_empty_groups(mi_df):
+    with pytest.raises(ValueError, match="at least one variable"):
+        PanelData(mi_df).general_demean(DataFrame(index=mi_df.index))
+
+
 def test_general_demean_oneway(mi_df):
     y = PanelData(mi_df)
     dm1 = y.demean("entity")
@@ -804,6 +935,53 @@ def test_general_demean_oneway(mi_df):
     d = get_dummies(g)
     dm1 = y.values2d - d @ lstsq(d, y.values2d, rcond=None)[0]
     assert_allclose(dm1, dm2.values2d, atol=1e-10)
+
+
+def test_general_demean_fractional_groups():
+    index = MultiIndex.from_product(
+        [["entity.0", "entity.1"], [0, 1]], names=["entity", "time"]
+    )
+    frame = DataFrame({"value": [1.0, 3.0, 10.0, 14.0]}, index=index)
+    groups = DataFrame({"group": [1.2, 1.2, 1.7, 1.7]}, index=index)
+    expected = np.array([[-1.0], [1.0], [-2.0], [2.0]])
+
+    actual = PanelData(frame).general_demean(groups)
+
+    assert_allclose(actual.values2d, expected)
+
+
+def test_general_demean_fractional_groups_twoway():
+    index = MultiIndex.from_product(
+        [[f"entity.{i}" for i in range(4)], range(4)], names=["entity", "time"]
+    )
+    values = np.arange(16, dtype=np.float64) ** 2 + np.arange(16) % 3
+    frame = DataFrame({"value": values}, index=index)
+    groups = DataFrame(
+        {
+            "group.0": np.repeat([1.2, 1.2, 1.7, 1.7], 4),
+            "group.1": np.tile([-0.2, -0.2, 0.2, 0.2], 4),
+        },
+        index=index,
+    )
+    d1 = get_dummies(Categorical(groups.iloc[:, 0])).astype(np.float64)
+    d2 = get_dummies(Categorical(groups.iloc[:, 1]), drop_first=True).astype(np.float64)
+    dummies = np.c_[d1, d2]
+    expected = frame.values - dummies @ lstsq(dummies, frame.values, rcond=None)[0]
+
+    actual = PanelData(frame).general_demean(groups)
+
+    assert_allclose(actual.values2d, expected, rtol=1e-10)
+
+
+def test_general_demean_missing_groups():
+    index = MultiIndex.from_product(
+        [["entity.0", "entity.1"], [0, 1]], names=["entity", "time"]
+    )
+    frame = DataFrame({"value": [1.0, 3.0, 10.0, 14.0]}, index=index)
+    groups = DataFrame({"group": [1.2, np.nan, 1.7, 1.7]}, index=index)
+
+    with pytest.raises(ValueError, match="groups must not contain missing values"):
+        PanelData(frame).general_demean(groups)
 
 
 def test_general_demean_twoway(mi_df):

@@ -1,5 +1,6 @@
 """
-The degrees of freedom of the clustered covariance of PanelOLS with one effect
+The degrees of freedom of the clustered covariance of PanelOLS with one effect, and
+with several effects (at the end)
 
 The covariance does not count the degrees of freedom of an effect that is nested in
 the clusters, since an effect with the same groups as a cluster (e.g., entity effects
@@ -167,3 +168,113 @@ def test_nested_in_all_clusters_does_not_count_the_effects(data):
     )
     assert_allclose(res.cov, not_counted.cov)
     assert not np.allclose(res.cov, counted.cov)
+
+
+# Several effects. The effects that are nested in the clusters are not counted, nor is
+# the constant, which is in their span, and each of the other effects counts its number
+# of groups less one. If none is nested, all are counted.
+
+SEVERAL = [
+    # effects, clusters, the effects that are nested in the clusters
+    (("entity", "time"), ["entity"], {"entity"}),
+    (("entity", "time"), ["time"], {"time"}),
+    (("entity", "time"), ["entity", "time"], set()),
+    (("entity", "time"), ["industry", "entity"], {"entity"}),
+    (("entity", "group"), ["entity"], {"entity"}),
+    (("time", "group"), ["entity"], set()),
+    (("time", "group"), ["time"], {"time"}),
+    (("industry", "group"), ["industry"], {"industry"}),
+    (("group", "industry"), ["industry"], {"industry"}),
+]
+
+
+def build_several(data, effects):
+    options = {
+        "entity_effects": "entity" in effects,
+        "time_effects": "time" in effects,
+    }
+    other = [e for e in effects if e not in ("entity", "time")]
+    if other:
+        options["other_effects"] = data[other]
+    return PanelOLS(data["y"], data[["x1", "x2"]], **options)
+
+
+def dummy_covariance(data, effects, clusters, extra_df):
+    """Debiased covariance of the regression on x and the dummies of the effects"""
+    dummies = np.column_stack(
+        [pd.get_dummies(data[e].astype("category")).to_numpy(float) for e in effects]
+    )
+    xy = data[["x1", "x2", "y"]].to_numpy()
+    xy = xy - dummies @ np.linalg.lstsq(dummies, xy, rcond=None)[0]
+    x, y = xy[:, :2], xy[:, 2]
+    resid = y - x @ np.linalg.lstsq(x, y, rcond=None)[0]
+    scores = x * resid[:, None]
+    labels = [data[c].to_numpy() for c in clusters]
+    meat = sum_of_scores(scores, labels[0])
+    if len(labels) == 2:
+        pairs = pd.factorize(pd.Series(list(zip(*labels, strict=True))))[0]
+        meat = meat + sum_of_scores(scores, labels[1]) - sum_of_scores(scores, pairs)
+    nobs, nvar = x.shape
+    bread = np.linalg.inv(x.T @ x)
+    return bread @ meat @ bread * nobs / (nobs - extra_df - nvar)
+
+
+@pytest.mark.parametrize(("effects", "clusters", "nested"), SEVERAL)
+def test_several_effects_against_hand_computation(data, effects, clusters, nested):
+    assert {e for e in effects if is_nested(data, e, clusters)} == nested
+    groups = {e: data[e].nunique() for e in effects}
+    if nested:
+        extra_df = sum(groups[e] - 1 for e in effects if e not in nested)
+    else:
+        extra_df = sum(groups.values()) - (len(effects) - 1)
+    mod = build_several(data, effects)
+    res = mod.fit(cov_type="clustered", clusters=data[clusters])
+    expected = dummy_covariance(data, effects, clusters, extra_df)
+    assert_allclose(res.cov.to_numpy(), expected, rtol=1e-8)
+    # auto_df=False counts every effect, as earlier versions did with several effects
+    every = mod.fit(
+        cov_type="clustered",
+        clusters=data[clusters],
+        auto_df=False,
+        count_effects=True,
+    )
+    all_df = sum(groups.values()) - (len(effects) - 1)
+    expected = dummy_covariance(data, effects, clusters, all_df)
+    assert_allclose(every.cov.to_numpy(), expected, rtol=1e-8)
+
+
+def test_several_effects_with_cluster_entity(data):
+    # The entity effects are nested in the entity clusters, the time effects count
+    mod = build_several(data, ("entity", "time"))
+    res = mod.fit(cov_type="clustered", cluster_entity=True)
+    extra_df = data["time"].nunique() - 1
+    expected = dummy_covariance(data, ("entity", "time"), ["entity"], extra_df)
+    assert_allclose(res.cov.to_numpy(), expected, rtol=1e-8)
+
+
+def test_several_effects_do_not_depend_on_their_order(data):
+    # The constant is in the span of the nested effect, whichever is first
+    forward = build_several(data, ("industry", "group"))
+    backward = build_several(data, ("group", "industry"))
+    clusters = data[["industry"]]
+    assert_allclose(
+        forward.fit(cov_type="clustered", clusters=clusters).cov,
+        backward.fit(cov_type="clustered", clusters=clusters).cov,
+    )
+
+
+def test_several_effects_with_a_constant(data):
+    # The constant of exog is counted as a regressor, as with one effect
+    exog = data[["x1", "x2"]].assign(const=1.0)
+    mod = PanelOLS(data["y"], exog, entity_effects=True, time_effects=True)
+    res = mod.fit(cov_type="clustered", cluster_entity=True, debiased=False)
+    plain = mod.fit(
+        cov_type="clustered",
+        cluster_entity=True,
+        debiased=False,
+        auto_df=False,
+        count_effects=False,
+    )
+    nobs = data.shape[0]
+    extra_df = data["time"].nunique() - 1
+    assert_allclose(res.cov, plain.cov * nobs / (nobs - extra_df), rtol=1e-10)
