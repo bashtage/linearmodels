@@ -332,13 +332,13 @@ class SystemFormulaParser:
                 if part == "":
                     continue
                 part = part.replace("{", "")
-                if ":" in part.split("~")[0]:
-                    base_key, part = part.split(":")
+                if ":" in part.split("~", 1)[0]:
+                    base_key, part = part.split(":", 1)
                     key = base_key = base_key.strip()
                     part = part.strip()
                 f = self._prevent_autoconst(part)
                 if base_key is None:
-                    base_key = key = f.split("~")[0].strip()
+                    base_key = key = f.split("~", 1)[0].strip()
                 count = 0
                 while key in parsers:
                     key = base_key + f".{count}"
