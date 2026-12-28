@@ -106,9 +106,10 @@ be added to 7.1. 7.2 also contains the fixes below.
   an error, and new data whose levels differ in order or set were silently encoded with
   the wrong columns. New data with a level that is not in the estimation data raises a
   ``ValueError``. The IV, panel and system models are affected (:issue:`884`).
-- Out-of-sample predictions of system models preserve row order when the equations
-  share an index. Previously, repeated index labels produced extra rows that combined
-  predictions from different observations.
+- ``predict`` of the results of the system models keeps the rows of new data in their
+  order when the equations have the same index. 7.1 sorted the predictions by label,
+  and matched the equations by label when labels were repeated, which added rows that
+  combined the predictions of different observations (:issue:`924`).
 - The McElroy R-squared of the system models is computed when the residual variances of
   the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
   weighted residuals of GLS and the McElroy R-squared are more accurate when the
@@ -223,6 +224,9 @@ be added to 7.1. 7.2 also contains the fixes below.
 - ``summary`` of the panel models shows "--" for a robust F statistic that is not
   defined, for example that of ``FamaMacBeth`` with few time periods. 7.1 showed "None"
   as its distribution (:issue:`938`).
+- ``summary`` of ``IV2SLS`` and ``IVLIML`` describes a covariance with two cluster
+  variables as "Two-Way". 7.1 described it as "One-Way", although the standard errors
+  used both variables (:issue:`927`).
 - The null hypothesis of ``durbin`` and ``wu_hausman`` names the variable that is tested
   when ``variables`` is a string. 7.1 listed its letters (:issue:`937`).
 - ``PanelData.demean`` returns an array for ``group="both"`` if ``return_panel`` is
@@ -234,7 +238,7 @@ be added to 7.1. 7.2 also contains the fixes below.
   available for each variable. A missing value could stop the iterations after one
   pass, even for variables with no missing values, or make the entire variable
   missing when using explicit dummies. The panel models already drop observations
-  with missing values before demeaning (:issue:`922`).
+  with missing values before demeaning (:issue:`922`, :issue:`923`).
 - ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` raise a ``ValueError`` that says that the
   model needs at least one equation when ``equations`` is empty, for example when
   ``from_formula`` is given an empty dictionary or ``SUR.multivariate_ls`` a
@@ -314,14 +318,18 @@ be added to 7.1. 7.2 also contains the fixes below.
 .. rubric:: Contributors
 
 - Thanks to inchang-ing (:issue:`849`, :issue:`850`), jackiectl2 (:issue:`858`,
-  :issue:`877`), CodingSelim (:issue:`859`), DresdenGman (:issue:`862`), echuq
-  (:issue:`864`), AryanRG (:issue:`871`), soodoku (:issue:`878`, :issue:`879`,
-  :issue:`885`), WeiLiuu (:issue:`884`), leninworld (:issue:`887`, :issue:`889`,
-  :issue:`890`, :issue:`899`, :issue:`900`, :issue:`909`), MohamedO6 (:issue:`906`) and
-  yinbowen-dc (:issue:`926`, :issue:`928`, :issue:`929`, :issue:`930`, :issue:`932`,
-  :issue:`933`, :issue:`935`, :issue:`936`, :issue:`937`, :issue:`938`, :issue:`939`,
-  :issue:`940`, :issue:`941`, :issue:`942`, :issue:`950`, :issue:`951`, :issue:`952`,
-  :issue:`959`).
+  :issue:`877`, :issue:`927`), CodingSelim (:issue:`859`), DresdenGman (:issue:`862`),
+  echuq (:issue:`864`), AryanRG (:issue:`871`), soodoku (:issue:`860`, :issue:`878`,
+  :issue:`879`, :issue:`885`), WeiLiuu (:issue:`884`), leninworld (:issue:`887`,
+  :issue:`889`, :issue:`890`, :issue:`899`, :issue:`900`, :issue:`903`, :issue:`905`,
+  :issue:`909`), MohamedO6 (:issue:`906`, :issue:`907`), Swapnil-byte-798
+  (:issue:`876`), Cyber-Marty (:issue:`883`), mekala27-45 (:issue:`910`), gaetaniarthur
+  (:issue:`912`, :issue:`913`, :issue:`914`, :issue:`923`), cgn2shs (:issue:`917`),
+  charlescoverdale (:issue:`919`), Egbertjing (:issue:`921`), yqia03 (:issue:`924`),
+  HRtech-lab (:issue:`949`) and yinbowen-dc (:issue:`926`, :issue:`928`, :issue:`929`,
+  :issue:`930`, :issue:`932`, :issue:`933`, :issue:`935`, :issue:`936`, :issue:`937`,
+  :issue:`938`, :issue:`939`, :issue:`940`, :issue:`941`, :issue:`942`, :issue:`950`,
+  :issue:`951`, :issue:`952`, :issue:`959`).
 
 Version 7.1
 -----------
