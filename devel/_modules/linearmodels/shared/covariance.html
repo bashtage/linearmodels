@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.shared.covariance - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.shared.covariance - linearmodels v7.2 (+262)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -531,18 +531,25 @@
 <span class="sd">Core covariance estimators that the models share.</span>
 <span class="sd">"""</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedTuple</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">add</span><span class="p">,</span>
     <span class="nb">any</span> <span class="k">as</span> <span class="n">npany</span><span class="p">,</span>
     <span class="n">arange</span><span class="p">,</span>
     <span class="n">argsort</span><span class="p">,</span>
     <span class="n">cumsum</span><span class="p">,</span>
+    <span class="n">diag</span><span class="p">,</span>
+    <span class="n">finfo</span><span class="p">,</span>
     <span class="n">float64</span><span class="p">,</span>
     <span class="n">lexsort</span><span class="p">,</span>
+    <span class="n">maximum</span><span class="p">,</span>
     <span class="n">r_</span><span class="p">,</span>
+    <span class="n">sqrt</span><span class="p">,</span>
     <span class="n">unique</span><span class="p">,</span>
     <span class="n">where</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">eigh</span><span class="p">,</span> <span class="n">eigvalsh</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="kn">import</span> <span class="n">isnull</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels.typing.data</span>
@@ -607,6 +614,135 @@
     <span class="n">union</span> <span class="o">=</span> <span class="n">cumsum</span><span class="p">(</span><span class="n">r_</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">diff</span><span class="p">])</span>
     <span class="n">resort_locs</span> <span class="o">=</span> <span class="n">argsort</span><span class="p">(</span><span class="n">sorted_locs</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">union</span><span class="p">[</span><span class="n">resort_locs</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="clip_negative_eigenvalues">
+<a class="viewcode-back" href="../../../utility/linearmodels.shared.covariance.clip_negative_eigenvalues.html#linearmodels.shared.covariance.clip_negative_eigenvalues">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">clip_negative_eigenvalues</span><span class="p">(</span>
+    <span class="n">cov</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Make a symmetric covariance positive semi-definite.</span>
+
+<span class="sd">    .. versionadded:: 7.2</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    cov : ndarray</span>
+<span class="sd">        Symmetric covariance with shape (k, k).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ndarray</span>
+<span class="sd">        The covariance with its negative eigenvalues set to zero. It is `cov`</span>
+<span class="sd">        if `cov` has no negative eigenvalues.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The covariance is decomposed as :math:`V = U \Lambda U'` and is replaced by</span>
+<span class="sd">    :math:`U \Lambda_+ U'`, where :math:`\Lambda_+` sets the negative</span>
+<span class="sd">    eigenvalues to zero, as in Cameron, Gelbach and Miller (2011).</span>
+
+<span class="sd">    References</span>
+<span class="sd">    ----------</span>
+<span class="sd">    .. [*] Cameron, A. C., Gelbach, J. B. and Miller, D. L. (2011). "Robust</span>
+<span class="sd">       Inference With Multiway Clustering". Journal of Business &amp; Economic</span>
+<span class="sd">       Statistics, 29(2), 238-249.</span>
+<span class="sd">    """</span>
+    <span class="n">eigenvalues</span><span class="p">,</span> <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">eigh</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">npany</span><span class="p">(</span><span class="n">eigenvalues</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cov</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">eigenvectors</span> <span class="o">*</span> <span class="n">maximum</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span> <span class="o">@</span> <span class="n">eigenvectors</span><span class="o">.</span><span class="n">T</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">out</span> <span class="o">+</span> <span class="n">out</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unit_diagonal</span><span class="p">(</span>
+    <span class="n">cov</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Scale a symmetric covariance so that its eigenvalues do not depend on units.</span>
+
+<span class="sd">    The rows and columns are divided by the square roots of the absolute variances,</span>
+<span class="sd">    so the diagonal of the result is 1, -1 or 0. It is the correlation matrix if all</span>
+<span class="sd">    variances are positive.</span>
+<span class="sd">    """</span>
+    <span class="n">variances</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="n">cov</span><span class="p">))</span>
+    <span class="c1"># The row and column of a parameter with a zero variance are not scaled</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">where</span><span class="p">(</span><span class="n">variances</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">variances</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">scale</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">cov</span> <span class="o">*</span> <span class="n">scale</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_psd</span><span class="p">(</span><span class="n">cov</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Test whether a symmetric covariance is positive semi-definite.</span>
+
+<span class="sd">    The eigenvalues are those of the covariance scaled by ``_unit_diagonal``, so the</span>
+<span class="sd">    test does not depend on the units of the parameters. A negative variance is -1</span>
+<span class="sd">    on the diagonal of the scaled covariance, so its smallest eigenvalue is at most</span>
+<span class="sd">    -1. An eigenvalue above -sqrt(eps) is a rounding error of a singular covariance.</span>
+<span class="sd">    """</span>
+    <span class="c1"># initial handles a model without parameters, whose covariance is empty</span>
+    <span class="n">eigenvalues</span> <span class="o">=</span> <span class="n">eigvalsh</span><span class="p">(</span><span class="n">_unit_diagonal</span><span class="p">(</span><span class="n">cov</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">eigenvalues</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">initial</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">sqrt</span><span class="p">(</span><span class="n">finfo</span><span class="p">(</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_singular</span><span class="p">(</span><span class="n">cov</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Test whether a symmetric covariance is singular.</span>
+
+<span class="sd">    The eigenvalues are those of the covariance scaled by ``_unit_diagonal``, so the</span>
+<span class="sd">    test does not depend on the units of the parameters. An eigenvalue within</span>
+<span class="sd">    sqrt(eps) of zero is a rounding error of a zero eigenvalue, which is what a</span>
+<span class="sd">    covariance whose negative eigenvalues were set to zero has. Whether ``inv``</span>
+<span class="sd">    raises for such a covariance depends on the LAPACK library.</span>
+<span class="sd">    """</span>
+    <span class="n">eigenvalues</span> <span class="o">=</span> <span class="n">eigvalsh</span><span class="p">(</span><span class="n">_unit_diagonal</span><span class="p">(</span><span class="n">cov</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">finfo</span><span class="p">(</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">))</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_PSDCheck</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    A two-way clustered covariance that is not positive semi-definite.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    fixed : bool</span>
+<span class="sd">        Flag indicating whether its negative eigenvalues were set to zero.</span>
+<span class="sd">    negative : ndarray</span>
+<span class="sd">        Boolean array that is True for the parameters whose variances were</span>
+<span class="sd">        negative before any negative eigenvalues were set to zero.</span>
+<span class="sd">    """</span>
+
+    <span class="n">fixed</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">negative</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">BoolArray</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_two_way_psd</span><span class="p">(</span>
+    <span class="n">cov</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span> <span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span> <span class="n">_PSDCheck</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Make, or check, a two-way clustered covariance positive semi-definite.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    cov : ndarray</span>
+<span class="sd">        Two-way clustered covariance of the parameters.</span>
+<span class="sd">    fix_psd : bool</span>
+<span class="sd">        Flag indicating whether to set the negative eigenvalues of ``cov`` to zero.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    cov : ndarray</span>
+<span class="sd">        The covariance, with its negative eigenvalues set to zero if ``fix_psd``.</span>
+<span class="sd">    check : _PSDCheck or None</span>
+<span class="sd">        None if ``cov`` is positive semi-definite. The models report the check in a</span>
+<span class="sd">        ``NegativeVarianceWarning``.</span>
+<span class="sd">    """</span>
+    <span class="n">check</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">_is_psd</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span> <span class="k">else</span> <span class="n">_PSDCheck</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">,</span> <span class="n">diag</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">fix_psd</span><span class="p">:</span>
+        <span class="n">cov</span> <span class="o">=</span> <span class="n">clip_negative_eigenvalues</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">cov</span><span class="p">,</span> <span class="n">check</span>
 
 
 <div class="viewcode-block" id="cov_cluster">

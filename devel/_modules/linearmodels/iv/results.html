@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.results - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.iv.results - linearmodels v7.2 (+262)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -539,6 +539,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached_property</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">array</span><span class="p">,</span>
@@ -546,9 +547,11 @@
     <span class="n">c_</span><span class="p">,</span>
     <span class="n">diag</span><span class="p">,</span>
     <span class="n">empty</span><span class="p">,</span>
+    <span class="n">errstate</span><span class="p">,</span>
     <span class="n">isfinite</span><span class="p">,</span>
     <span class="n">isnan</span><span class="p">,</span>
     <span class="n">log</span><span class="p">,</span>
+    <span class="n">nan</span><span class="p">,</span>
     <span class="n">ndarray</span><span class="p">,</span>
     <span class="n">ones</span><span class="p">,</span>
     <span class="n">outer</span><span class="p">,</span>
@@ -574,6 +577,8 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">IVData</span><span class="p">,</span> <span class="n">IVDataLike</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_ModelComparison</span><span class="p">,</span> <span class="n">_SummaryStr</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_singular</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">NegativeVarianceWarning</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.hypotheses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">InvalidTestStatistic</span><span class="p">,</span>
     <span class="n">WaldTestStatistic</span><span class="p">,</span>
@@ -816,7 +821,9 @@
     <span class="nd">@cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">std_errors</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Series</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Estimated parameter standard errors."""</span>
-        <span class="n">std_errors</span> <span class="o">=</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cov</span><span class="p">))</span>
+        <span class="c1"># A negative variance has already been reported by fit</span>
+        <span class="k">with</span> <span class="n">errstate</span><span class="p">(</span><span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+            <span class="n">std_errors</span> <span class="o">=</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cov</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">Series</span><span class="p">(</span><span class="n">std_errors</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_vars</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"stderr"</span><span class="p">)</span>
 
     <span class="nd">@cached_property</span>
@@ -1727,8 +1734,12 @@
             <span class="n">params</span> <span class="o">=</span> <span class="n">full</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="o">-</span><span class="n">nz</span><span class="p">:]</span>
             <span class="n">params</span> <span class="o">=</span> <span class="n">params</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
             <span class="n">c</span> <span class="o">=</span> <span class="n">asarray</span><span class="p">(</span><span class="n">full</span><span class="o">.</span><span class="n">cov</span><span class="p">)[</span><span class="o">-</span><span class="n">nz</span><span class="p">:,</span> <span class="o">-</span><span class="n">nz</span><span class="p">:]</span>
-            <span class="n">stat</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">inv</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">@</span> <span class="n">params</span>
-            <span class="n">stat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">stat</span><span class="o">.</span><span class="n">squeeze</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">_is_singular</span><span class="p">(</span><span class="n">c</span><span class="p">):</span>
+                <span class="c1"># A two-way clustered covariance whose negative eigenvalues were</span>
+                <span class="c1"># set to zero (fix_psd=True) can be singular</span>
+                <span class="n">stat</span> <span class="o">=</span> <span class="n">nan</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">stat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">params</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">inv</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">@</span> <span class="n">params</span><span class="p">)</span><span class="o">.</span><span class="n">squeeze</span><span class="p">())</span>
             <span class="k">if</span> <span class="n">full</span><span class="o">.</span><span class="n">cov_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"homoskedastic"</span><span class="p">,</span> <span class="s2">"unadjusted"</span><span class="p">):</span>
                 <span class="n">df_denom</span> <span class="o">=</span> <span class="n">full</span><span class="o">.</span><span class="n">df_resid</span>
                 <span class="n">stat</span> <span class="o">/=</span> <span class="n">params</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -1970,6 +1981,9 @@
 <span class="sd">            regressor and one excluded instrument, or the level is unsupported.</span>
 <span class="sd">            The covariance must be unadjusted, heteroskedasticity-robust,</span>
 <span class="sd">            clustered or kernel (HAC), with ``debiased=False``.</span>
+<span class="sd">            It is also raised if the first-stage variance of the instrument is</span>
+<span class="sd">            negative, which is possible with two-way clusters, whether or not</span>
+<span class="sd">            ``fix_psd`` is True.</span>
 
 <span class="sd">        See Also</span>
 <span class="sd">        --------</span>
@@ -2036,6 +2050,13 @@
 
         <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">cols</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">first_stage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">first_stage</span><span class="o">.</span><span class="n">individual</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span>
+        <span class="n">check</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">first_stage</span><span class="o">.</span><span class="n">_cov_estimator</span><span class="p">,</span> <span class="s2">"_psd_check"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">check</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">check</span><span class="o">.</span><span class="n">negative</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="c1"># Setting the negative eigenvalues to zero makes F arbitrarily large</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"tF inference requires a positive first-stage variance of the "</span>
+                <span class="s2">"instrument, but its two-way clustered estimate is negative."</span>
+            <span class="p">)</span>
         <span class="n">estimate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
         <span class="n">first_t</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">first_stage</span><span class="o">.</span><span class="n">tstats</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
         <span class="n">critical</span> <span class="o">=</span> <span class="n">_tf_critical_value</span><span class="p">(</span><span class="n">first_t</span> <span class="o">*</span> <span class="n">first_t</span><span class="p">,</span> <span class="n">level</span><span class="p">)</span>
@@ -2162,11 +2183,15 @@
             <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">mod</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">y0</span><span class="p">,</span> <span class="n">exog_instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
-        <span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
-            <span class="n">cov_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_type</span><span class="p">,</span>
-            <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">,</span>
-            <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_config</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
+            <span class="c1"># A two-way clustered covariance that is not positive semi-definite</span>
+            <span class="c1"># makes the test invalid below, which says so</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">NegativeVarianceWarning</span><span class="p">)</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="n">cov_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_type</span><span class="p">,</span>
+                <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">,</span>
+                <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_config</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="n">ninstr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">asarray</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="o">-</span><span class="n">ninstr</span><span class="p">:],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">cov</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">cov</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="o">-</span><span class="n">ninstr</span><span class="p">:,</span> <span class="o">-</span><span class="n">ninstr</span><span class="p">:]</span>

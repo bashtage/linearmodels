@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.model - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.iv.model - linearmodels v7.2 (+262)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -617,6 +617,7 @@
     <span class="n">lookup_option</span><span class="p">,</span>
     <span class="n">lower_option</span><span class="p">,</span>
     <span class="n">missing_warning</span><span class="p">,</span>
+    <span class="n">negative_variance_warning</span><span class="p">,</span>
     <span class="n">unknown_option_error</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.hypotheses</span><span class="w"> </span><span class="kn">import</span> <span class="n">InvalidTestStatistic</span><span class="p">,</span> <span class="n">WaldTestStatistic</span>
@@ -654,7 +655,7 @@
     <span class="n">HomoskedasticCovariance</span><span class="p">:</span> <span class="n">_LS_KEYS</span><span class="p">,</span>
     <span class="n">HeteroskedasticCovariance</span><span class="p">:</span> <span class="n">_LS_KEYS</span><span class="p">,</span>
     <span class="n">KernelCovariance</span><span class="p">:</span> <span class="p">(</span><span class="o">*</span><span class="n">_LS_KEYS</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">,</span> <span class="s2">"bandwidth"</span><span class="p">),</span>
-    <span class="n">ClusteredCovariance</span><span class="p">:</span> <span class="p">(</span><span class="o">*</span><span class="n">_LS_KEYS</span><span class="p">,</span> <span class="s2">"clusters"</span><span class="p">),</span>
+    <span class="n">ClusteredCovariance</span><span class="p">:</span> <span class="p">(</span><span class="o">*</span><span class="n">_LS_KEYS</span><span class="p">,</span> <span class="s2">"clusters"</span><span class="p">,</span> <span class="s2">"fix_psd"</span><span class="p">),</span>
 <span class="p">}</span>
 <span class="c1"># The keys of the covariance estimators of GMM models, which also select the</span>
 <span class="c1"># bandwidth from the data</span>
@@ -1345,6 +1346,10 @@
         <span class="p">)</span>
         <span class="n">weps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wresids</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
         <span class="n">cov</span> <span class="o">=</span> <span class="n">cov_estimator</span><span class="o">.</span><span class="n">cov</span>
+        <span class="c1"># Reported to the caller of fit</span>
+        <span class="n">negative_variance_warning</span><span class="p">(</span>
+            <span class="n">columns</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cov_estimator</span><span class="p">,</span> <span class="s2">"_psd_check"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span>
+        <span class="p">)</span>
         <span class="n">debiased</span> <span class="o">=</span> <span class="n">cov_estimator</span><span class="o">.</span><span class="n">debiased</span>
 
         <span class="n">residual_ss</span> <span class="o">=</span> <span class="n">squeeze</span><span class="p">(</span><span class="n">weps</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">weps</span><span class="p">)</span>
@@ -1571,7 +1576,9 @@
 <span class="sd">            if it is not provided, and ``bandwidth`` (int), which is selected from the</span>
 <span class="sd">            data if it is not provided. The names of the kernels are not case</span>
 <span class="sd">            sensitive. "clustered" uses ``clusters`` (array_like), the cluster</span>
-<span class="sd">            assignment of each observation, with one or two columns. Every</span>
+<span class="sd">            assignment of each observation, with one or two columns, and</span>
+<span class="sd">            ``fix_psd`` (bool), which sets the negative eigenvalues of a two-way</span>
+<span class="sd">            clustered covariance to zero. It is False if it is not provided. Every</span>
 <span class="sd">            covariance estimator accepts ``extra_df`` (int), the number of degrees of</span>
 <span class="sd">            freedom that the model uses in addition to its regressors. It is 0 if it is</span>
 <span class="sd">            not provided, and it is only used if ``debiased`` is True, when the</span>

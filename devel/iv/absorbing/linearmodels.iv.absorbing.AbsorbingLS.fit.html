@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.iv.absorbing.AbsorbingLS.fit - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.iv.absorbing.AbsorbingLS.fit - linearmodels v7.2 (+262)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -1886,8 +1886,10 @@ are used depend on <code class="docutils literal notranslate"><span class="pre">
 if it is not provided, and <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> (int), which is selected from the
 data if it is not provided. The names of the kernels are not case
 sensitive. “clustered” uses <code class="docutils literal notranslate"><span class="pre">clusters</span></code> (array_like), the cluster
-assignment of each observation, with one or two columns. The keys
-<code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">kappa</span></code> and <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> are accepted and ignored: the
+assignment of each observation, with one or two columns, and
+<code class="docutils literal notranslate"><span class="pre">fix_psd</span></code> (bool), which sets the negative eigenvalues of a two-way
+clustered covariance to zero. It is False if it is not provided. The
+keys <code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">kappa</span></code> and <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> are accepted and ignored: the
 absorbed effects set the degrees of freedom. See
 <a class="reference internal" href="../iv/linearmodels.iv.covariance.HomoskedasticCovariance.html#linearmodels.iv.covariance.HomoskedasticCovariance" title="linearmodels.iv.covariance.HomoskedasticCovariance (Python class) — Covariance estimation for homoskedastic data."><code class="xref py py-class docutils literal notranslate"><span class="pre">HomoskedasticCovariance</span></code></a>,
 <a class="reference internal" href="../iv/linearmodels.iv.covariance.HeteroskedasticCovariance.html#linearmodels.iv.covariance.HeteroskedasticCovariance" title="linearmodels.iv.covariance.HeteroskedasticCovariance (Python class) — Covariance estimation for heteroskedastic data."><code class="xref py py-class docutils literal notranslate"><span class="pre">HeteroskedasticCovariance</span></code></a>,

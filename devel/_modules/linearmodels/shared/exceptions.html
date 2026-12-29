@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.shared.exceptions - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.shared.exceptions - linearmodels v7.2 (+262)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -533,12 +533,15 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">difflib</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">TypeVar</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">TypeVar</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoolArray</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">_PSDCheck</span>
 
 <span class="n">_T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"_T"</span><span class="p">)</span>
 
@@ -602,6 +605,34 @@
 <span class="sd">    """</span>
 
 
+<div class="viewcode-block" id="NegativeVarianceWarning">
+<a class="viewcode-back" href="../../../utility.html#linearmodels.shared.exceptions.NegativeVarianceWarning">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">NegativeVarianceWarning</span><span class="p">(</span><span class="ne">RuntimeWarning</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Warning that an estimated variance is, or can be, negative.</span>
+
+<span class="sd">    It is issued when a two-way clustered covariance of the parameters is not</span>
+<span class="sd">    positive semi-definite, so the variance of a parameter, or of a linear</span>
+<span class="sd">    combination of the parameters, can be negative. The panel models</span>
+<span class="sd">    (when the covariance is computed), and ``IV2SLS``, ``IVLIML``, ``OLS``,</span>
+<span class="sd">    ``AbsorbingLS``, ``SUR`` and ``IV3SLS`` (in ``fit``) issue it once.</span>
+
+<span class="sd">    * With ``fix_psd=False``, the default, it names the parameters whose</span>
+<span class="sd">      variances are negative, if any. Their standard errors, t-statistics and</span>
+<span class="sd">      p-values are NaN. Fitting with ``fix_psd=True`` sets the negative</span>
+<span class="sd">      eigenvalues of the covariance to zero.</span>
+<span class="sd">    * With ``fix_psd=True``, it says that the negative eigenvalues were set to</span>
+<span class="sd">      zero, and names the parameters whose variances were negative, if any.</span>
+<span class="sd">      Their standard errors can be zero.</span>
+
+<span class="sd">    It is a ``RuntimeWarning``, the class of the warning that NumPy issues when it</span>
+<span class="sd">    takes the square root of a negative number.</span>
+
+<span class="sd">    .. versionadded:: 7.2</span>
+<span class="sd">    """</span></div>
+
+
+
 <span class="k">class</span><span class="w"> </span><span class="nc">DefaultBandwidthWarning</span><span class="p">(</span><span class="ne">UserWarning</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Warning that a kernel estimator uses the bandwidth that it selects by default.</span>
@@ -656,6 +687,71 @@
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
             <span class="n">missing_value_warning_msg</span><span class="p">,</span> <span class="n">MissingValueWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="n">stacklevel</span>
         <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">negative_variance_warning</span><span class="p">(</span>
+    <span class="n">names</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span> <span class="n">psd_check</span><span class="p">:</span> <span class="s2">"_PSDCheck | None"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Warn if a two-way clustered covariance is not positive semi-definite.</span>
+
+<span class="sd">    Only a two-way clustered covariance can have a negative variance, since the</span>
+<span class="sd">    other covariance estimators are positive semi-definite.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    names : sequence of str</span>
+<span class="sd">        Names of the parameters, in the order of the covariance.</span>
+<span class="sd">    psd_check : _PSDCheck or None</span>
+<span class="sd">        The check of a two-way clustered covariance that is not positive</span>
+<span class="sd">        semi-definite, or None if there is nothing to report.</span>
+<span class="sd">    stacklevel : int, optional</span>
+<span class="sd">        Stack level of the warning, counted from the caller of this function. The</span>
+<span class="sd">        default is 2.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">psd_check</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">neg</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">psd_check</span><span class="o">.</span><span class="n">negative</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">neg</span>
+    <span class="p">]</span>
+    <span class="n">one</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
+    <span class="n">listed</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">one</span> <span class="k">else</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">psd_check</span><span class="o">.</span><span class="n">fixed</span><span class="p">:</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"The two-way clustered covariance of the parameters was not positive "</span>
+            <span class="s2">"semi-definite, and its negative eigenvalues were set to zero "</span>
+            <span class="s2">"(fix_psd=True)."</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">+=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">" The estimated variance</span><span class="si">{</span><span class="s1">''</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'s'</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">listed</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'was'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'were'</span><span class="si">}</span><span class="s2"> negative before, so "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'its standard error'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'their standard errors'</span><span class="si">}</span><span class="s2"> can "</span>
+                <span class="s2">"be zero."</span>
+            <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"The two-way clustered covariance of the parameters is not positive "</span>
+            <span class="s2">"semi-definite, "</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">+=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"and the estimated variance of </span><span class="si">{</span><span class="n">listed</span><span class="si">}</span><span class="s2"> is negative, so its standard "</span>
+                <span class="s2">"error, t-statistic and p-value are NaN. "</span>
+                <span class="k">if</span> <span class="n">one</span>
+                <span class="k">else</span> <span class="sa">f</span><span class="s2">"and the estimated variances of </span><span class="si">{</span><span class="n">listed</span><span class="si">}</span><span class="s2"> are negative, so their "</span>
+                <span class="s2">"standard errors, t-statistics and p-values are NaN. "</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">+=</span> <span class="p">(</span>
+                <span class="s2">"so the estimated variance of a linear combination of the "</span>
+                <span class="s2">"parameters can be negative. "</span>
+            <span class="p">)</span>
+        <span class="n">msg</span> <span class="o">+=</span> <span class="p">(</span>
+            <span class="s2">"Fit with fix_psd=True to set its negative eigenvalues to zero (Cameron, "</span>
+            <span class="s2">"Gelbach and Miller, 2011)."</span>
+        <span class="p">)</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">NegativeVarianceWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="n">stacklevel</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="UnknownOptionError">
@@ -849,6 +945,7 @@
     <span class="s2">"InferenceUnavailableWarning"</span><span class="p">,</span>
     <span class="s2">"MemoryWarning"</span><span class="p">,</span>
     <span class="s2">"MissingValueWarning"</span><span class="p">,</span>
+    <span class="s2">"NegativeVarianceWarning"</span><span class="p">,</span>
     <span class="s2">"SingletonWarning"</span><span class="p">,</span>
     <span class="s2">"UnknownOptionError"</span><span class="p">,</span>
     <span class="s2">"check_cov_config"</span><span class="p">,</span>
@@ -856,6 +953,7 @@
     <span class="s2">"lower_option"</span><span class="p">,</span>
     <span class="s2">"missing_value_warning_msg"</span><span class="p">,</span>
     <span class="s2">"missing_warning"</span><span class="p">,</span>
+    <span class="s2">"negative_variance_warning"</span><span class="p">,</span>
     <span class="s2">"unknown_option_error"</span><span class="p">,</span>
 <span class="p">]</span>
 </code></pre></div>

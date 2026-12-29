@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.system.model.SUR.fit - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.system.model.SUR.fit - linearmodels v7.2 (+262)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -1788,7 +1788,7 @@ covariance estimator</p></li>
 </ul>
 </p>
 </dd>
-<dt id="linearmodels.system.model.SUR.fit.cov_config"><span class="o">**</span><span class="n sig-name">cov_config</span><span class="p">:</span><span class="w"> </span><span class="n"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></span></span><a class="headerlink" href="#linearmodels.system.model.SUR.fit.cov_config" title="Permalink to this definition">¶</a></dt><dd><p>Additional parameters to pass to the covariance estimator. The keys
+<dt id="linearmodels.system.model.SUR.fit.cov_config"><span class="o">**</span><span class="n sig-name">cov_config</span><span class="p">:</span><span class="w"> </span><span class="n"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></span></span><a class="headerlink" href="#linearmodels.system.model.SUR.fit.cov_config" title="Permalink to this definition">¶</a></dt><dd><p><p>Additional parameters to pass to the covariance estimator. The keys
 that are used depend on <code class="docutils literal notranslate"><span class="pre">cov_type</span></code>. All estimators accept <code class="docutils literal notranslate"><span class="pre">debiased</span></code>
 (bool), which employs a small-sample adjustment and is False by
 default. “kernel” also accepts <code class="docutils literal notranslate"><span class="pre">kernel</span></code> (str), the name of the kernel,
@@ -1796,9 +1796,15 @@ which is “bartlett” if it is not provided, and <code class="docutils literal
 which is estimated from the data if it is not provided. The names of the
 kernels are not case sensitive. “clustered” also
 accepts <code class="docutils literal notranslate"><span class="pre">clusters</span></code> (array_like), the cluster assignment of each
-observation with one or two columns, and <code class="docutils literal notranslate"><span class="pre">group_debias</span></code> (bool), which
-debiases by the number of groups and is False by default. “unadjusted”
+observation with one or two columns, <code class="docutils literal notranslate"><span class="pre">group_debias</span></code> (bool), which
+debiases by the number of groups and is False by default, and
+<code class="docutils literal notranslate"><span class="pre">fix_psd</span></code> (bool), which sets the negative eigenvalues of a two-way
+clustered covariance to zero and is False by default. “unadjusted”
 and “robust” accept only <code class="docutils literal notranslate"><span class="pre">debiased</span></code>.</p>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>“clustered” accepts <code class="docutils literal notranslate"><span class="pre">fix_psd</span></code>.</p>
+</div>
+</p>
 </dd>
 </dl>
 </dd>

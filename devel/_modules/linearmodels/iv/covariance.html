@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.covariance - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.iv.covariance - linearmodels v7.2 (+262)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -540,6 +540,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">arange</span><span class="p">,</span>
     <span class="n">asarray</span><span class="p">,</span>
+    <span class="n">bool_</span><span class="p">,</span>
     <span class="n">ceil</span><span class="p">,</span>
     <span class="n">cos</span><span class="p">,</span>
     <span class="n">empty</span><span class="p">,</span>
@@ -563,7 +564,12 @@
     <span class="n">orthonormal_basis</span><span class="p">,</span>
     <span class="n">resolve_method</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">cluster_union</span><span class="p">,</span> <span class="n">cov_cluster</span><span class="p">,</span> <span class="n">cov_kernel</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_two_way_psd</span><span class="p">,</span>
+    <span class="n">cluster_union</span><span class="p">,</span>
+    <span class="n">cov_cluster</span><span class="p">,</span>
+    <span class="n">cov_kernel</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">lower_option</span><span class="p">,</span> <span class="n">unknown_option_error</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_ndarray</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_constant</span>
@@ -1585,6 +1591,12 @@
 <span class="sd">        8.0.</span>
 
 <span class="sd">        .. versionadded:: 7.2</span>
+<span class="sd">    fix_psd : bool, optional</span>
+<span class="sd">        Flag indicating whether to set the negative eigenvalues of a two-way</span>
+<span class="sd">        clustered covariance to zero, so that it is positive semi-definite. It</span>
+<span class="sd">        has no effect with one-way clustering. The default is False.</span>
+
+<span class="sd">        .. versionadded:: 7.2</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -1593,6 +1605,8 @@
 <span class="sd">        incompatible dimensions, if clusters does not have one row for each</span>
 <span class="sd">        observation or has more than 2 columns, or if ``debiased`` is True and</span>
 <span class="sd">        there are no more observations than the columns of x plus ``extra_df``.</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If ``fix_psd`` is not a bool.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -1621,6 +1635,21 @@
 
 <span class="sd">    where :math:`X` is the matrix of variables included in the model and</span>
 <span class="sd">    :math:`Z` is the matrix of instruments, including exogenous regressors.</span>
+
+<span class="sd">    With two-way clustering, :math:`\hat{S}` is the sum of the estimates</span>
+<span class="sd">    clustered by each of the two variables minus the estimate clustered by</span>
+<span class="sd">    their intersection (Cameron, Gelbach and Miller, 2011). The covariance is</span>
+<span class="sd">    then not guaranteed to be positive semi-definite, and in small samples a</span>
+<span class="sd">    variance can be negative. ``fix_psd=True`` replaces the covariance</span>
+<span class="sd">    :math:`C = U \Lambda U'` with :math:`U \Lambda_+ U'`, where</span>
+<span class="sd">    :math:`\Lambda_+` sets the negative eigenvalues to zero. The covariance is</span>
+<span class="sd">    not changed if it has no negative eigenvalues.</span>
+
+<span class="sd">    References</span>
+<span class="sd">    ----------</span>
+<span class="sd">    .. [*] Cameron, A. C., Gelbach, J. B. and Miller, D. L. (2011). "Robust</span>
+<span class="sd">       Inference With Multiway Clustering". Journal of Business &amp; Economic</span>
+<span class="sd">       Statistics, 29(2), 238-249.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1635,8 +1664,12 @@
         <span class="n">extra_df</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"pinv"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">debiased</span><span class="p">,</span> <span class="n">kappa</span><span class="p">,</span> <span class="n">extra_df</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">bool_</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fix_psd must be a bool, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span>
 
         <span class="n">nobs</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">clusters</span> <span class="o">=</span> <span class="n">arange</span><span class="p">(</span><span class="n">nobs</span><span class="p">)</span> <span class="k">if</span> <span class="n">clusters</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">clusters</span>
@@ -1710,12 +1743,22 @@
         <span class="k">return</span> <span class="n">s</span>
 
     <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">cov</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the covariance of the estimated parameters."""</span>
+        <span class="n">cov</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">cov</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="c1"># The model reports the check when it reads cov in _post_estimation</span>
+            <span class="n">cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_psd_check</span> <span class="o">=</span> <span class="n">_two_way_psd</span><span class="p">(</span><span class="n">cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">cov</span>
+
+    <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Return the options of the covariance estimator as a dict."""</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"debiased"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">debiased</span><span class="p">,</span>
             <span class="s2">"clusters"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">,</span>
             <span class="s2">"kappa"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kappa</span><span class="p">,</span>
+            <span class="s2">"fix_psd"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span><span class="p">,</span>
         <span class="p">}</span></div>
 
 </code></pre></div>

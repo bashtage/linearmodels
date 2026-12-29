@@ -1,0 +1,6 @@
+﻿linearmodels.shared.covariance.clip\_negative\_eigenvalues
+==========================================================
+
+.. currentmodule:: linearmodels.shared.covariance
+
+.. autofunction:: clip_negative_eigenvalues

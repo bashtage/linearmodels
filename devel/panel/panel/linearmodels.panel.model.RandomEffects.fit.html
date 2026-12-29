@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.model.RandomEffects.fit - linearmodels v7.2 (+246)</title>
+        <title>linearmodels.panel.model.RandomEffects.fit - linearmodels v7.2 (+262)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -1667,7 +1667,7 @@ estimator does not support raises a <code class="docutils literal notranslate"><
 </dl>
 <p class="rubric">Notes</p>
 <p>Five covariance estimators are supported:</p>
-<ul class="simple">
+<ul>
 <li><p>“unadjusted”, “conventional”, “homoskedastic” - Assume the residuals are
 homoskedastic</p></li>
 <li><p>“robust”, “heteroskedastic” - Control for heteroskedasticity using
@@ -1697,11 +1697,21 @@ covariance by g / (g - 1) * (n - 1) / n, where g is the number
 of distinct clusters and n is the number of observations. With
 two-way clustering, it is applied to each of the three one-way
 covariances that are combined. The default is False.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fix_psd</span></code> - Boolean flag indicating whether to make a two-way
+clustered covariance positive semi-definite by setting its negative
+eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The
+two-way clustered covariance can have a negative variance in small
+samples. It has no effect with one-way clustering. The default is
+False.</p>
+<div class="admonition versionadded">
+<p class="admonition-title"><span class="versionmodified added">Added in version 7.2.</span></p>
+</div>
+</li>
 </ul>
 </li>
 <li><p>“kernel”, “driscoll-kraay”, “dk” - Driscoll-Kraay HAC estimator. The
 configuration options are:</p>
-<ul>
+<ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">kernel</span></code> - One of the supported kernels: “bartlett”, “newey-west”,
 “parzen”, “gallant”, “qs”, “quadratic-spectral” or “andrews”. The names
 are not case sensitive. The default is “newey-west”, which is

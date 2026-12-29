@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+246)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+262)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+246)
+            linearmodels v7.2 (+262)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+246)
+    linearmodels v7.2 (+262)
   </label>
   
     <div class="md-nav__source">
@@ -566,6 +566,17 @@ and <code class="docutils literal notranslate"><span class="pre">debiased=False<
 below the squared normal critical value. The critical values are computed from the
 construction in the paper’s Appendix B.3 at 18 confidence levels from 0.75 to 0.9999
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/860">GH860</a>).</p></li>
+<li><p>The two-way clustered covariance of the panel models, of <code class="docutils literal notranslate"><span class="pre">IV2SLS</span></code>, <code class="docutils literal notranslate"><span class="pre">IVLIML</span></code>,
+<code class="docutils literal notranslate"><span class="pre">OLS</span></code> and <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code>, and of <code class="docutils literal notranslate"><span class="pre">SUR</span></code> and <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> accepts <code class="docutils literal notranslate"><span class="pre">fix_psd=True</span></code>,
+which sets its negative eigenvalues to zero so that it is positive semi-definite
+(Cameron, Gelbach and Miller, 2011). The two-way clustered covariance is not
+guaranteed to be positive semi-definite, and in small samples a variance can be
+negative. If it is not positive semi-definite, one <code class="docutils literal notranslate"><span class="pre">NegativeVarianceWarning</span></code> is
+issued when it is estimated. It suggests <code class="docutils literal notranslate"><span class="pre">fix_psd=True</span></code> and names the parameters
+whose variances are negative, instead of the <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> of NumPy’s <code class="docutils literal notranslate"><span class="pre">sqrt</span></code>,
+and their standard errors are NaN, as in 7.1. With <code class="docutils literal notranslate"><span class="pre">fix_psd=True</span></code> the warning says
+that the negative eigenvalues were set to zero. <code class="docutils literal notranslate"><span class="pre">fix_psd</span></code> is False by default, so
+results do not change (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/831">GH831</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/863">GH863</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/901">GH901</a>).</p></li>
 </ul>
 <p class="rubric">Changes that alter results</p>
 <ul class="simple">
@@ -839,17 +850,17 @@ if <code class="docutils literal notranslate"><span class="pre">method</span></c
 <ul class="simple">
 <li><p>Thanks to inchang-ing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/849">GH849</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/850">GH850</a>), jackiectl2 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/858">GH858</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/877">GH877</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/927">GH927</a>), CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>), DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>),
-echuq (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/860">GH860</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>), leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/899">GH899</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/900">GH900</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/903">GH903</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/905">GH905</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>), MohamedO6 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/907">GH907</a>), Swapnil-byte-798
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/876">GH876</a>), Cyber-Marty (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/883">GH883</a>), mekala27-45 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/910">GH910</a>), gaetaniarthur
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/912">GH912</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>), cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>),
-charlescoverdale (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>), Egbertjing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>),
-HRtech-lab (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>) and yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
+echuq (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/863">GH863</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/860">GH860</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>), leninworld
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/899">GH899</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/900">GH900</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/903">GH903</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/905">GH905</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>), CustomBooch (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/901">GH901</a>), MohamedO6 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/907">GH907</a>), Swapnil-byte-798 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/876">GH876</a>), Cyber-Marty (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/883">GH883</a>),
+mekala27-45 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/910">GH910</a>), gaetaniarthur (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/912">GH912</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>), cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>), charlescoverdale (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>), Egbertjing
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>), HRtech-lab (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>) and yinbowen-dc
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
 </ul>
 <h1 id="version-7-1">Version 7.1<a class="headerlink" href="#version-7-1" title="Link to this heading">¶</a></h1>
 <p>Released on 2026-10-16.</p>
