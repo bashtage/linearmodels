@@ -119,6 +119,21 @@ def test_symmetric_up_to_rounding(data):
     assert np.all(np.isfinite(res.cov))
 
 
+def test_gls_uses_validated_symmetric_sigma(data):
+    portfolios, factors = data
+    sigma = np.eye(NPORTFOLIO)
+    # The symmetric part is positive definite, but the lower triangle alone
+    # implies a correlation above one.
+    sigma[0, 1] = 1 - 7e-9
+    sigma[1, 0] = 1 + 1e-9
+    symmetric = (sigma + sigma.T) / 2
+    expected = LinearFactorModel(portfolios, factors, sigma=symmetric).fit()
+    with np.errstate(invalid="raise"):
+        actual = LinearFactorModel(portfolios, factors, sigma=sigma).fit()
+    assert_allclose(actual.risk_premia, expected.risk_premia)
+    assert_allclose(actual.cov, expected.cov)
+
+
 def test_from_formula_validates_sigma(data):
     portfolios, factors = data
     frame = pd.DataFrame(
