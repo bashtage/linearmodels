@@ -18,6 +18,7 @@ from pandas import (
     MultiIndex,
     Series,
     concat,
+    factorize,
     get_dummies,
 )
 from pandas.api.types import is_datetime64_any_dtype, is_numeric_dtype, is_string_dtype
@@ -586,10 +587,17 @@ class PanelData:
         Returns
         -------
         ndarray
-            2d array containing time ids corresponding to the dataframe view.
+            2d array containing time ids corresponding to the dataframe view. The
+            ids are in the order of time.
+
+            .. versionchanged:: 7.2
+
+               The ids were in the order in which the index stores the time labels,
+               which is not always the order of time.
         """
         self._check_index(1)
-        return np.asarray(self.index.codes[1])[:, None]
+        # The codes of the index can't be used, since its levels may not be sorted
+        return factorize(self.index.get_level_values(1), sort=True)[0][:, None]
 
     def _demean_by_sample(
         self,
