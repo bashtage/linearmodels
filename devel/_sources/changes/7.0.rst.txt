@@ -238,6 +238,8 @@ be added to 7.1. 7.2 also contains the fixes below.
   equation with a label. 7.1 raised a ``ValueError`` (:issue:`939`).
 - ``predict`` with ``data`` works for a ``PanelOLS`` model from ``from_formula`` that
   dropped absorbed variables. 7.1 raised a ``ValueError`` (:issue:`942`).
+- The panel models accept data whose two index levels have the same name when a value is
+  missing, and drop the observation. 7.1 raised a ``ValueError`` (:issue:`953`).
 - ``summary`` of a system equation without endogenous variables no longer raises a
   ``TypeError`` when the equation has instruments (:issue:`959`).
 - ``summary`` of the panel models shows "--" for a robust F statistic that is not
@@ -348,7 +350,8 @@ be added to 7.1. 7.2 also contains the fixes below.
   (:issue:`921`), yqia03 (:issue:`924`), HRtech-lab (:issue:`949`) and yinbowen-dc
   (:issue:`926`, :issue:`928`, :issue:`929`, :issue:`930`, :issue:`932`, :issue:`933`,
   :issue:`935`, :issue:`936`, :issue:`937`, :issue:`938`, :issue:`939`, :issue:`940`,
-  :issue:`941`, :issue:`942`, :issue:`950`, :issue:`951`, :issue:`952`, :issue:`959`).
+  :issue:`941`, :issue:`942`, :issue:`950`, :issue:`951`, :issue:`952`, :issue:`953`,
+  :issue:`959`).
 
 Version 7.1
 -----------
