@@ -10,7 +10,7 @@ import pytest
 from linearmodels.iv.covariance import kernel_weight_parzen
 from linearmodels.shared.exceptions import DefaultBandwidthWarning
 from linearmodels.shared.utility import AttrDict
-from linearmodels.system import IV3SLS, IVSystemGMM
+from linearmodels.system import IV3SLS, SUR, IVSystemGMM
 from linearmodels.system.gmm import (
     HeteroskedasticWeightMatrix,
     HomoskedasticWeightMatrix,
@@ -505,6 +505,88 @@ def test_singular_sigma_with_independent_moment_conditions():
         IVSystemGMM(
             eqs, sigma=np.array([[1.0, 2.0], [2.0, 1.0]]), weight_type="unadjusted"
         )
+
+
+def test_system_r2_zero_residual_equation():
+    rng = np.random.default_rng(123)
+    nobs = 30
+    x1 = np.arange(nobs, dtype=float)
+    x2 = rng.normal(size=nobs)
+    y2 = 2.0 * x2 + rng.normal(size=nobs)
+
+    # One equation has an all-zero dependent variable
+    eqs_zero = {
+        "eq1": {"dependent": np.zeros(nobs), "exog": x1},
+        "eq2": {"dependent": y2, "exog": x2},
+    }
+    res_zero = IVSystemGMM(eqs_zero).fit(iter_limit=1)
+    ols_zero = SUR(eqs_zero).fit(method="ols")
+    assert res_zero.sigma.iloc[0, 0] == 0.0
+    assert np.isnan(res_zero.system_rsquared["mcelroy"])
+    assert np.isnan(res_zero.system_rsquared["berndt"])
+    assert np.isfinite(res_zero.system_rsquared["judge"])
+    assert_allclose(
+        res_zero.system_rsquared["dhrymes"], res_zero.equations["eq2"].rsquared
+    )
+    assert_series_equal(res_zero.system_rsquared, ols_zero.system_rsquared)
+
+    # All dependent variables are constant zero
+    eqs_all_zero = {
+        "eq1": {"dependent": np.zeros(nobs), "exog": x1},
+        "eq2": {"dependent": np.zeros(nobs), "exog": x2},
+    }
+    res_all_zero = IVSystemGMM(eqs_all_zero).fit(iter_limit=1)
+    assert res_all_zero.system_rsquared.isna().all()
+
+    # One equation fits a varying dependent variable exactly
+    eqs_exact = {
+        "eq1": {"dependent": 2.0 * x1, "exog": x1},
+        "eq2": {"dependent": y2, "exog": x2},
+    }
+    res_exact = IVSystemGMM(eqs_exact).fit(iter_limit=1)
+    ols_exact = SUR(eqs_exact).fit(method="ols")
+    assert res_exact.sigma.iloc[0, 0] == 0.0
+    assert np.isnan(res_exact.system_rsquared["mcelroy"])
+    assert_allclose(res_exact.system_rsquared["berndt"], 1.0)
+    assert np.isfinite(res_exact.system_rsquared["judge"])
+    assert np.isfinite(res_exact.system_rsquared["dhrymes"])
+    assert_series_equal(res_exact.system_rsquared, ols_exact.system_rsquared)
+
+
+def test_system_r2_singular_user_sigma():
+    rng = np.random.default_rng(456)
+    nobs = 30
+    x1 = rng.normal(size=nobs)
+    x2 = rng.normal(size=nobs)
+    y1 = 1.5 * x1 + rng.normal(size=nobs)
+    y2 = 2.0 * x2 + rng.normal(size=nobs)
+    eqs = {
+        "eq1": {"dependent": y1, "exog": x1},
+        "eq2": {"dependent": y2, "exog": x2},
+    }
+    singular_diag = np.diag([0.0, 1.0])
+
+    res_unadj = IVSystemGMM(eqs, sigma=singular_diag, weight_type="unadjusted").fit(
+        iter_limit=1
+    )
+    assert np.isnan(res_unadj.system_rsquared["mcelroy"])
+    assert np.isfinite(res_unadj.system_rsquared["judge"])
+    assert np.isfinite(res_unadj.system_rsquared["dhrymes"])
+
+    with pytest.warns(UserWarning, match="sigma has been provided"):
+        mod_robust = IVSystemGMM(eqs, sigma=singular_diag, weight_type="robust")
+    res_robust = mod_robust.fit(iter_limit=2)
+    assert np.isnan(res_robust.system_rsquared["mcelroy"])
+    assert np.isfinite(res_robust.system_rsquared["judge"])
+    assert np.isfinite(res_robust.system_rsquared["dhrymes"])
+
+    # Direct full_cov=True call with a singular sigma returns all-NaN system_r2
+    r2s = [res_unadj.equations[eq].rsquared for eq in res_unadj.equations]
+    eps = res_unadj.resids.to_numpy()
+    for bad_sigma in (singular_diag, np.ones((2, 2))):
+        r2 = mod_robust._system_r2(eps, bad_sigma, "gls", True, False, r2s)
+        assert list(r2.index) == ["mcelroy", "berndt", "judge", "dhrymes"]
+        assert r2.isna().all()
 
 
 def test_equation_summary_instruments_without_endog():
