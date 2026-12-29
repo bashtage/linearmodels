@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Log - linearmodels v7.2 (+185)</title>
+        <title>Change Log - linearmodels v7.2 (+246)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1238,9 +1238,25 @@ times (<a class="extlink-issue reference external" href="https://github.com/bash
 <li><p>The clustered covariances of the panel, IV and system models sum the scores of all
 of the clusters at once instead of in a loop over the clusters, which is much faster
 when there are many clusters. The results only change by rounding (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">IVResults.tf_conf_int</span></code> returns the tF confidence interval of Lee, McCrary, Moreira
+and Porter (2022) for the coefficient of the endogenous regressor of an <code class="docutils literal notranslate"><span class="pre">IV2SLS</span></code>
+model with one endogenous regressor and one excluded instrument. It supports
+unadjusted, robust, clustered and kernel (HAC) covariance with constant weights
+and <code class="docutils literal notranslate"><span class="pre">debiased=False</span></code>. The interval is unbounded when the first-stage F is at or
+below the squared normal critical value. The critical values are computed from the
+construction in the paper’s Appendix B.3 at 18 confidence levels from 0.75 to 0.9999
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/860">GH860</a>).</p></li>
 </ul>
 <p class="rubric">Changes that alter results</p>
 <ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code>, with <code class="docutils literal notranslate"><span class="pre">auto_df=True</span></code>, and <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code>, with <code class="docutils literal notranslate"><span class="pre">debiased=True</span></code>, do
+not count the effects that are nested in the clusters of a clustered covariance when
+the model has more than one effect, and each of the other effects counts its number of
+groups less one. 7.1 counted every effect of such a model, for example the entity
+effects of a model with entity and time effects and <code class="docutils literal notranslate"><span class="pre">cluster_entity=True</span></code>, which
+gave larger standard errors, by about 12% with 200 entities and 5 periods.
+<code class="docutils literal notranslate"><span class="pre">auto_df=False</span></code> and <code class="docutils literal notranslate"><span class="pre">count_effects=True</span></code> give the earlier standard errors in
+<code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/918">GH918</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>).</p></li>
 <li><p>The panel models place an unlabelled grid of <code class="docutils literal notranslate"><span class="pre">dependent</span></code> or <code class="docutils literal notranslate"><span class="pre">exog</span></code> values, given
 for each time period and entity, on the observations by time period and entity, as
 they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
@@ -1270,6 +1286,14 @@ observation, in the first category when <code class="docutils literal notranslat
 variables imply, such as dummies that sum to one in a model without a constant. 7.1
 also tested the implied intercept, with one more degree of freedom (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/780">GH780</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/866">GH866</a>).</p></li>
+<li><p>The robust model F statistic of the panel models (<code class="docutils literal notranslate"><span class="pre">f_statistic_robust</span></code>) and the
+equation F statistics of <code class="docutils literal notranslate"><span class="pre">SUR</span></code>, <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> and <code class="docutils literal notranslate"><span class="pre">IVSystemGMM</span></code> leave out an
+intercept that the regressors imply, such as dummies that sum to one in a model
+without a constant. They test that the group effects are equal and the other
+coefficients are zero. 7.1 dropped one regressor from the test instead, which could
+be one of the dummies or another variable. The classical F statistic of <code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code>
+is also correct when <code class="docutils literal notranslate"><span class="pre">drop_absorbed=True</span></code> drops dummies that imply the intercept,
+for example a dummy for every period with time effects (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/780">GH780</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/876">GH876</a>).</p></li>
 <li><p>With <code class="docutils literal notranslate"><span class="pre">weights</span></code>, the IV models test the rank of the weighted regressors and
 instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
 number can differ greatly, so that a model whose weighted instruments are nearly
@@ -1283,6 +1307,10 @@ transform were wrong, new data without every level of a categorical variable rai
 an error, and new data whose levels differ in order or set were silently encoded with
 the wrong columns. New data with a level that is not in the estimation data raises a
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. The IV, panel and system models are affected (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">predict</span></code> of the results of the system models keeps the rows of new data in their
+order when the equations have the same index. 7.1 sorted the predictions by label,
+and matched the equations by label when labels were repeated, which added rows that
+combined the predictions of different observations (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>).</p></li>
 <li><p>The McElroy R-squared of the system models is computed when the residual variances of
 the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. The
 weighted residuals of GLS and the McElroy R-squared are more accurate when the
@@ -1316,9 +1344,44 @@ tests of endogeneity and of the instruments are not defined for this model
 missing or infinite values or is not symmetric and positive semidefinite. 7.1 accepted
 it, also when it was not used, as with <code class="docutils literal notranslate"><span class="pre">method=&quot;ols&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">full_cov=False</span></code> or a GMM
 weight type other than “unadjusted” (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">FamaMacBeth.fit</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when only one cross-sectional regression
+can be estimated and <code class="docutils literal notranslate"><span class="pre">debiased</span></code> is True, since the covariance then has no residual
+degrees of freedom. 7.1 returned NaN standard errors with a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>. Pass
+<code class="docutils literal notranslate"><span class="pre">debiased=False</span></code> to get the coefficient estimates. Inference is unavailable with one
+estimable period, and standard errors are zero (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/882">GH882</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/883">GH883</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">PanelData.general_demean</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if <code class="docutils literal notranslate"><span class="pre">groups</span></code> has a missing
+value. 7.1 converted a missing label to an arbitrary integer, with a
+<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>, and demeaned the observations with a missing label as one group
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/903">GH903</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">IVGMM.fit</span></code> and <code class="docutils literal notranslate"><span class="pre">IVSystemGMM.fit</span></code> raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if <code class="docutils literal notranslate"><span class="pre">iter_limit</span></code> is less
+than 1 or <code class="docutils literal notranslate"><span class="pre">tol</span></code> is negative, NaN or infinite. 7.1 returned the one-step estimates,
+as with <code class="docutils literal notranslate"><span class="pre">iter_limit=1</span></code>, for an <code class="docutils literal notranslate"><span class="pre">iter_limit</span></code> less than 1, and also for a NaN,
+infinite or large negative <code class="docutils literal notranslate"><span class="pre">tol</span></code>, even when more steps were requested. A small
+negative <code class="docutils literal notranslate"><span class="pre">tol</span></code> turned off the convergence test (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/907">GH907</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LinearFactorModel.fit</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the risk premia are not
+identified, because the estimated loadings, with the constant if <code class="docutils literal notranslate"><span class="pre">risk_free=True</span></code>,
+do not have full column rank. Examples are portfolios that were hedged to one of the
+factors in the same sample, or scaled to a beta of 1 with <code class="docutils literal notranslate"><span class="pre">risk_free=True</span></code>.
+<code class="docutils literal notranslate"><span class="pre">LinearFactorModelGMM.fit</span></code> raises it if <code class="docutils literal notranslate"><span class="pre">starting</span></code> is not given. 7.1 returned
+arbitrary risk premia, usually with standard errors that were NaN or very large
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> recognizes the constant that an interaction without continuous
+variables spans, as it does for the effects in <code class="docutils literal notranslate"><span class="pre">absorb</span></code>. This changes models that
+have no categorical variables in <code class="docutils literal notranslate"><span class="pre">absorb</span></code>. If <code class="docutils literal notranslate"><span class="pre">exog</span></code> has no constant, the total
+sum of squares is centered, which changes <code class="docutils literal notranslate"><span class="pre">rsquared</span></code> and <code class="docutils literal notranslate"><span class="pre">rsquared_adj</span></code> but not
+the estimates or their standard errors. 7.1 did not center it, which overstated the
+R-squared. If <code class="docutils literal notranslate"><span class="pre">exog</span></code> has a constant, the model is estimated, where 7.1 raised an
+<code class="docutils literal notranslate"><span class="pre">AbsorbingEffectError</span></code>, or dropped the constant if <code class="docutils literal notranslate"><span class="pre">drop_absorbed</span></code> is True
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>).</p></li>
 </ul>
 <p class="rubric">Bug fixes</p>
 <ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">dummy_matrix</span></code> with <code class="docutils literal notranslate"><span class="pre">drop_all=True</span></code> excludes one category of every set of
+categories and returns a row for each observation. 7.1 kept an all-zero column for
+the excluded category of the first set and omitted the last rows when they only
+contained excluded categories. With <code class="docutils literal notranslate"><span class="pre">drop=&quot;last&quot;</span></code> and the default
+<code class="docutils literal notranslate"><span class="pre">precondition=True</span></code>, it could also divide a column by zero, which gave <code class="docutils literal notranslate"><span class="pre">inf</span></code>
+values. The models do not use <code class="docutils literal notranslate"><span class="pre">drop_all</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/904">GH904</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/905">GH905</a>).</p></li>
 <li><p>A string column with missing values (<code class="docutils literal notranslate"><span class="pre">None</span></code> or <code class="docutils literal notranslate"><span class="pre">NaN</span></code>) is treated as a categorical
 column in <code class="docutils literal notranslate"><span class="pre">IVData</span></code> and <code class="docutils literal notranslate"><span class="pre">PanelData</span></code>, so that the observations with a missing value
 are dropped with a <code class="docutils literal notranslate"><span class="pre">MissingValueWarning</span></code>. 7.1 raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in the IV models
@@ -1361,10 +1424,21 @@ dropped absorbed variables. 7.1 raised a <code class="docutils literal notransla
 <li><p><code class="docutils literal notranslate"><span class="pre">summary</span></code> of the panel models shows “–” for a robust F statistic that is not
 defined, for example that of <code class="docutils literal notranslate"><span class="pre">FamaMacBeth</span></code> with few time periods. 7.1 showed “None”
 as its distribution (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">summary</span></code> of <code class="docutils literal notranslate"><span class="pre">IV2SLS</span></code> and <code class="docutils literal notranslate"><span class="pre">IVLIML</span></code> describes a covariance with two cluster
+variables as “Two-Way”. 7.1 described it as “One-Way”, although the standard errors
+used both variables (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/927">GH927</a>).</p></li>
 <li><p>The null hypothesis of <code class="docutils literal notranslate"><span class="pre">durbin</span></code> and <code class="docutils literal notranslate"><span class="pre">wu_hausman</span></code> names the variable that is tested
 when <code class="docutils literal notranslate"><span class="pre">variables</span></code> is a string. 7.1 listed its letters (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PanelData.demean</span></code> returns an array for <code class="docutils literal notranslate"><span class="pre">group=&quot;both&quot;</span></code> if <code class="docutils literal notranslate"><span class="pre">return_panel</span></code> is
 False. 7.1 ignored the option (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">kernel_weight_quadratic_spectral</span></code> returns a weight of 1 at lag 0 when the
+bandwidth is 0. 7.1 returned 0. The estimators are not affected, since they always
+give the contemporaneous term a weight of 1 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">PanelData.general_demean</span></code> and <code class="docutils literal notranslate"><span class="pre">PanelData.demean(&quot;both&quot;)</span></code> use the observations
+available for each variable. A missing value could stop the iterations after one
+pass, even for variables with no missing values, or make the entire variable
+missing when using explicit dummies. The panel models already drop observations
+with missing values before demeaning (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/922">GH922</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">SUR</span></code>, <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> and <code class="docutils literal notranslate"><span class="pre">IVSystemGMM</span></code> raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that says that the
 model needs at least one equation when <code class="docutils literal notranslate"><span class="pre">equations</span></code> is empty, for example when
 <code class="docutils literal notranslate"><span class="pre">from_formula</span></code> is given an empty dictionary or <code class="docutils literal notranslate"><span class="pre">SUR.multivariate_ls</span></code> a
@@ -1373,6 +1447,12 @@ model needs at least one equation when <code class="docutils literal notranslate
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/865">GH865</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> no longer reuses the absorbed variables of a model with other
+interactions. The key of its cache in 7.1 left out the interactions that have no
+continuous variables, so that a model could silently use the residuals of an earlier
+model of the same data in the same process, for example those of the model without the
+interaction, and report its estimates. The first model that was fit and models fit
+with <code class="docutils literal notranslate"><span class="pre">use_cache=False</span></code> were not affected (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/912">GH912</a>).</p></li>
 <li><p>GLS estimation of <code class="docutils literal notranslate"><span class="pre">SUR</span></code> and <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code> raises a <code class="docutils literal notranslate"><span class="pre">LinAlgError</span></code> when the residual
 covariance that it inverts is singular, as it is when there are more equations than
 observations or when the residuals of some equations are linearly dependent, for
@@ -1385,11 +1465,32 @@ share both labels. 7.1 encoded each pair of labels as an integer, so that float
 labels, such as 0.1 and 0.2, were truncated and distinct groups were merged, which
 gave wrong standard errors without a warning, and string labels raised an error
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">PanelData.general_demean</span></code> uses the group labels as they are. 7.1 converted them to
+integers, so that labels with the same integer part, such as 1.2 and 1.7, were merged
+into one group and the data were demeaned within the wrong groups without a warning.
+The panel models are not affected, since they pass integer codes of the groups
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/902">GH902</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/903">GH903</a>).</p></li>
+<li><p>The clustered covariance of <code class="docutils literal notranslate"><span class="pre">BetweenOLS</span></code> and <code class="docutils literal notranslate"><span class="pre">FirstDifferenceOLS</span></code> treats numeric
+<code class="docutils literal notranslate"><span class="pre">clusters</span></code> as labels, as the other panel models do. 7.1 converted them to integers,
+so that labels that are not whole numbers, such as 0.5 and 1.5, were truncated and
+distinct clusters were merged, which gave wrong standard errors without a warning.
+The results with integer, text or categorical clusters do not change (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/910">GH910</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">RandomEffects.fit</span></code> returns the pooled estimates, with <code class="docutils literal notranslate"><span class="pre">theta</span></code> and the share of the
 variance due to the effects set to 0, when both estimated variance components are 0,
 which happens when the regressors fit the dependent variable exactly. 7.1 divided 0
 by 0 and raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> or a <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code>, depending on the platform
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LinearFactorModel</span></code> estimates the loadings and risk premia of a factor with very
+large values, such as the money supply in dollars (about 1e13), correctly. 7.1 left
+the intercept or a factor out of the regressions because of the units, which gave
+wrong estimates without a warning (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">PanelData.mean</span></code> and <code class="docutils literal notranslate"><span class="pre">PanelData.demean</span></code>, with the group “entity” or “time”,
+exclude the weight of a missing value from the sum of the weights when <code class="docutils literal notranslate"><span class="pre">weights</span></code> is
+used, so that the weighted mean of a group is the mean of its observed values, as it
+is without weights. 7.1 divided by the sum of the weights of every observation of the
+group, which pulled the mean of a variable with missing values towards 0, and returned
+0 instead of NaN for a group without observed values. The models are not affected,
+since they drop the observations with missing values before estimation (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>).</p></li>
 </ul>
 <p class="rubric">Documentation and maintenance</p>
 <ul class="simple">
@@ -1417,14 +1518,18 @@ if <code class="docutils literal notranslate"><span class="pre">method</span></c
 <p class="rubric">Contributors</p>
 <ul class="simple">
 <li><p>Thanks to inchang-ing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/849">GH849</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/850">GH850</a>), jackiectl2 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/858">GH858</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/877">GH877</a>), CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>), DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>), echuq
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>), leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/899">GH899</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/900">GH900</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>), MohamedO6 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>) and
-yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/877">GH877</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/927">GH927</a>), CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/859">GH859</a>), DresdenGman (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>),
+echuq (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/864">GH864</a>), AryanRG (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/871">GH871</a>), soodoku (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/860">GH860</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/878">GH878</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/879">GH879</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>), WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/884">GH884</a>), leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/887">GH887</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/889">GH889</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/890">GH890</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/899">GH899</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/900">GH900</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/903">GH903</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/905">GH905</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>), MohamedO6 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/907">GH907</a>), Swapnil-byte-798
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/876">GH876</a>), Cyber-Marty (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/883">GH883</a>), mekala27-45 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/910">GH910</a>), gaetaniarthur
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/912">GH912</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>), cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>),
+charlescoverdale (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>), Egbertjing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>),
+HRtech-lab (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>) and yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
 </ul>
 <h2 id="version-7-1">Version 7.1<a class="headerlink" href="#version-7-1" title="Link to this heading">¶</a></h2>
 <p>Released on 2026-10-16.</p>

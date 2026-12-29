@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.model.BetweenOLS.fit - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.panel.model.BetweenOLS.fit - linearmodels v7.2 (+246)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1725,6 +1725,12 @@ had a cluster, and reported the other cases as clusters that vary within
 an entity. The clusters of the observations that are dropped because a
 value of <code class="docutils literal notranslate"><span class="pre">dependent</span></code>, <code class="docutils literal notranslate"><span class="pre">exog</span></code> or <code class="docutils literal notranslate"><span class="pre">weights</span></code> is missing are not used,
 and can be missing.</p>
+</div>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>Numeric <code class="docutils literal notranslate"><span class="pre">clusters</span></code> are labels, so that values that are not whole
+numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+converted them to integers, which merged such clusters and gave wrong
+standard errors without a warning.</p>
 </div>
 <p class="example rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels</span><span class="w"> </span><span class="kn">import</span> <span class="n">BetweenOLS</span>

@@ -1,0 +1,8 @@
+:orphan:
+
+linearmodels.iv.results.IVResults.tf\_conf\_int
+===============================================
+
+.. currentmodule:: linearmodels.iv.results
+
+.. automethod:: IVResults.tf_conf_int

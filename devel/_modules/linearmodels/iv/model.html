@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.model - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.iv.model - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -620,7 +620,11 @@
     <span class="n">unknown_option_error</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.hypotheses</span><span class="w"> </span><span class="kn">import</span> <span class="n">InvalidTestStatistic</span><span class="p">,</span> <span class="n">WaldTestStatistic</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_constant</span><span class="p">,</span> <span class="n">inv_sqrth</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_implicit_constant_restriction</span><span class="p">,</span>
+    <span class="n">has_constant</span><span class="p">,</span>
+    <span class="n">inv_sqrth</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.rsquared</span><span class="w"> </span><span class="kn">import</span> <span class="n">r_squared</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataFrameWrapper</span><span class="p">,</span> <span class="n">SeriesWrapper</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_weights</span><span class="p">,</span> <span class="n">normalize_weights</span>
@@ -1205,13 +1209,7 @@
         <span class="n">const_loc</span> <span class="o">=</span> <span class="n">find_constant</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="p">)</span>
         <span class="n">nobs</span><span class="p">,</span> <span class="n">nvar</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="o">.</span><span class="n">shape</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_constant</span> <span class="ow">and</span> <span class="n">const_loc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="c1"># Under the null, the coefficients are proportional to the vector</span>
-            <span class="c1"># that produces an intercept. Test its orthogonal complement rather</span>
-            <span class="c1"># than dropping an arbitrary dummy or testing the intercept itself.</span>
-            <span class="n">scale</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-            <span class="n">intercept</span> <span class="o">=</span> <span class="n">pinv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_x</span> <span class="o">/</span> <span class="n">scale</span><span class="p">)</span> <span class="o">@</span> <span class="n">ones</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
-            <span class="n">basis</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">qr</span><span class="p">(</span><span class="n">intercept</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"complete"</span><span class="p">)</span>
-            <span class="n">restriction</span> <span class="o">=</span> <span class="n">basis</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">T</span> <span class="o">*</span> <span class="n">scale</span>
+            <span class="n">restriction</span> <span class="o">=</span> <span class="n">_implicit_constant_restriction</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="p">)</span>
             <span class="n">params</span> <span class="o">=</span> <span class="n">restriction</span> <span class="o">@</span> <span class="n">params</span>
             <span class="n">cov</span> <span class="o">=</span> <span class="n">restriction</span> <span class="o">@</span> <span class="n">cov</span> <span class="o">@</span> <span class="n">restriction</span><span class="o">.</span><span class="n">T</span>
         <span class="k">return</span> <span class="n">f_statistic</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">debiased</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">-</span> <span class="n">nvar</span><span class="p">,</span> <span class="n">const_loc</span><span class="p">)</span>
@@ -2797,11 +2795,24 @@
 <span class="sd">            Maximum number of iterations.  Default is 2, which produces</span>
 <span class="sd">            two-step efficient GMM estimates.  Larger values can be used</span>
 <span class="sd">            to iterate between parameter estimation and optimal weight</span>
-<span class="sd">            matrix estimation until convergence.</span>
+<span class="sd">            matrix estimation until convergence. 1 produces the one-step</span>
+<span class="sd">            estimates, which use ``initial_weight``.</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               A value less than 1 raises a ``ValueError``. Earlier versions</span>
+<span class="sd">               returned the one-step estimates.</span>
 <span class="sd">        tol : float, optional</span>
 <span class="sd">            Convergence criteria.  Measured as covariance normalized change in</span>
 <span class="sd">            parameters across iterations where the covariance estimator is</span>
 <span class="sd">            based on the first step parameter estimates. The default is 1e-4.</span>
+<span class="sd">            0 iterates until the estimates do not change or ``iter_limit`` is</span>
+<span class="sd">            reached.</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               A negative, NaN or infinite value raises a ``ValueError``.</span>
+<span class="sd">               Earlier versions could return the one-step estimates.</span>
 <span class="sd">        initial_weight : array_like, optional</span>
 <span class="sd">            Initial weighting matrix to use in the first step, with shape</span>
 <span class="sd">            (nexog + ninstr, nexog + ninstr).  If not specified, uses the inverse of</span>
@@ -2850,6 +2861,8 @@
 <span class="sd">            kernel needs, or the estimated bandwidth is not finite, if</span>
 <span class="sd">            ``initial_weight`` does not have the right shape, and if the labels</span>
 <span class="sd">            of ``clusters`` do not match the labels of the other inputs.</span>
+<span class="sd">            ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``</span>
+<span class="sd">            also raise it.</span>
 <span class="sd">            A key of ``cov_config`` that the covariance estimator that ``cov_type``</span>
 <span class="sd">            selects does not accept also raises it. The message names the key and lists</span>
 <span class="sd">            the accepted keys. This is checked before the model is estimated. Releases</span>
@@ -2882,6 +2895,12 @@
 <span class="sd">        ``optimal_bw=False`` to use the kernel with fewer observations. See</span>
 <span class="sd">        :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">iter_limit</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"iter_limit must be a positive integer. Got </span><span class="si">{</span><span class="n">iter_limit</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">isfinite</span><span class="p">(</span><span class="n">tol</span><span class="p">)</span> <span class="ow">and</span> <span class="n">tol</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tol must be non-negative and finite. Got </span><span class="si">{</span><span class="n">tol</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">cov_type</span><span class="p">)</span>
         <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_GMM_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_clusters</span><span class="p">(</span><span class="n">cov_config</span><span class="p">)</span>

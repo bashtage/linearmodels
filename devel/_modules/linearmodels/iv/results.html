@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.results - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.iv.results - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -563,8 +563,15 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">statsmodels.iolib.table</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_txt_fmt</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv._tf</span><span class="w"> </span><span class="kn">import</span> <span class="n">_tf_critical_value</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv._utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">annihilate</span><span class="p">,</span> <span class="n">proj</span><span class="p">,</span> <span class="n">resolve_method</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.common</span><span class="w"> </span><span class="kn">import</span> <span class="n">_kleibergen_paap</span><span class="p">,</span> <span class="n">cragg_donald</span><span class="p">,</span> <span class="n">cragg_donald_f</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ClusteredCovariance</span><span class="p">,</span>
+    <span class="n">HeteroskedasticCovariance</span><span class="p">,</span>
+    <span class="n">HomoskedasticCovariance</span><span class="p">,</span>
+    <span class="n">KernelCovariance</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">IVData</span><span class="p">,</span> <span class="n">IVDataLike</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_ModelComparison</span><span class="p">,</span> <span class="n">_SummaryStr</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.hypotheses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1934,6 +1941,111 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">model</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kappa</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kappa"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+<div class="viewcode-block" id="IVResults.tf_conf_int">
+<a class="viewcode-back" href="../../../iv/iv/linearmodels.iv.results.IVResults.tf_conf_int.html#linearmodels.iv.absorbing.IVResults.tf_conf_int">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">tf_conf_int</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.95</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Construct a tF confidence interval for the endogenous coefficient.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        level : float, optional</span>
+<span class="sd">            Confidence level. The default is 0.95. The supported levels are 0.75,</span>
+<span class="sd">            0.8, 0.85, 0.875, 0.9, 0.925, 0.94, 0.95, 0.96, 0.97, 0.975, 0.98,</span>
+<span class="sd">            0.99, 0.995, 0.998, 0.999, 0.9995 and 0.9999.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        DataFrame</span>
+<span class="sd">            Lower and upper bounds for the endogenous regressor's coefficient.</span>
+<span class="sd">            The columns are ``lower`` and ``upper``. When the first-stage</span>
+<span class="sd">            statistic is at or below the squared normal critical value for</span>
+<span class="sd">            the requested level, the bounds are negative and positive infinity.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the model is not IV2SLS with constant weights, one endogenous</span>
+<span class="sd">            regressor and one excluded instrument, or the level is unsupported.</span>
+<span class="sd">            The covariance must be unadjusted, heteroskedasticity-robust,</span>
+<span class="sd">            clustered or kernel (HAC), with ``debiased=False``.</span>
+
+<span class="sd">        See Also</span>
+<span class="sd">        --------</span>
+<span class="sd">        conf_int</span>
+<span class="sd">            Construct conventional confidence intervals for all coefficients.</span>
+<span class="sd">        first_stage</span>
+<span class="sd">            Access first-stage regressions and diagnostics.</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        The tF procedure of Lee et al. [1]_ adjusts the critical value using</span>
+<span class="sd">        the squared first-stage t statistic. It provides asymptotic inference</span>
+<span class="sd">        robust to weak identification under the single-instrument IV model's</span>
+<span class="sd">        assumptions. It does not address invalid instruments or guarantee</span>
+<span class="sd">        finite-sample coverage.</span>
+
+<span class="sd">        The critical values are computed from the construction in Appendix B.3</span>
+<span class="sd">        of [1]_, not interpolated from its rounded printed tables. At 95%, the</span>
+<span class="sd">        interval is finite for F above the squared normal critical value,</span>
+<span class="sd">        about 3.8415, so also for F between it and 4, where the printed table</span>
+<span class="sd">        starts.</span>
+
+<span class="sd">        The critical value stops falling at the F where it reaches the normal</span>
+<span class="sd">        critical value (levels through 0.95) or the largest F that Property (C)</span>
+<span class="sd">        of [1]_ allows (levels from 0.97). At 0.96 a numerical search determined</span>
+<span class="sd">        the cutoff. Numerical integration checked the rejection probability</span>
+<span class="sd">        over a grid of nuisance parameters. This does not prove a uniform size</span>
+<span class="sd">        bound.</span>
+
+<span class="sd">        This method does not define p-values. The coefficient</span>
+<span class="sd">        estimate, reported standard error and conventional inference are not</span>
+<span class="sd">        changed.</span>
+
+<span class="sd">        .. versionadded:: 7.2</span>
+
+<span class="sd">        References</span>
+<span class="sd">        ----------</span>
+<span class="sd">        .. [1] Lee, D. S., J. McCrary, M. J. Moreira, and J. Porter (2022).</span>
+<span class="sd">           "Valid t-Ratio Inference for IV." American Economic Review,</span>
+<span class="sd">           112(10), 3260-3290. https://doi.org/10.1257/aer.20211063.</span>
+<span class="sd">           Author version: https://eml.berkeley.edu/~jmccrary/LMMP_2_15_22.pdf.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">method</span> <span class="o">!=</span> <span class="s2">"IV-2SLS"</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">1</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">1</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"tF inference requires IV2SLS with one endogenous regressor "</span>
+                <span class="s2">"and one excluded instrument."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">debiased</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_estimator</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="n">HomoskedasticCovariance</span><span class="p">,</span>
+            <span class="n">HeteroskedasticCovariance</span><span class="p">,</span>
+            <span class="n">ClusteredCovariance</span><span class="p">,</span>
+            <span class="n">KernelCovariance</span><span class="p">,</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"tF inference requires unadjusted, robust, clustered or kernel covariance "</span>
+                <span class="s2">"with debiased=False."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"tF inference does not support nonconstant weights."</span><span class="p">)</span>
+
+        <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">cols</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">first_stage</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">first_stage</span><span class="o">.</span><span class="n">individual</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span>
+        <span class="n">estimate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">first_t</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">first_stage</span><span class="o">.</span><span class="n">tstats</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">critical</span> <span class="o">=</span> <span class="n">_tf_critical_value</span><span class="p">(</span><span class="n">first_t</span> <span class="o">*</span> <span class="n">first_t</span><span class="p">,</span> <span class="n">level</span><span class="p">)</span>
+        <span class="n">half_width</span> <span class="o">=</span> <span class="n">critical</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">std_errors</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">DataFrame</span><span class="p">(</span>
+            <span class="p">[[</span><span class="n">estimate</span> <span class="o">-</span> <span class="n">half_width</span><span class="p">,</span> <span class="n">estimate</span> <span class="o">+</span> <span class="n">half_width</span><span class="p">]],</span>
+            <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">:],</span>
+            <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"lower"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">],</span>
+        <span class="p">)</span></div>
+
 
 <div class="viewcode-block" id="IVResults.anderson_rubin_wald">
 <a class="viewcode-back" href="../../../iv/iv/linearmodels.iv.results.IVResults.anderson_rubin_wald.html#linearmodels.iv.absorbing.IVResults.anderson_rubin_wald">[docs]</a>

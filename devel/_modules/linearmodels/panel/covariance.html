@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.covariance - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.panel.covariance - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1456,10 +1456,13 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If the bandwidth is negative or is not below the number of time periods</span>
-<span class="sd">        that are used. It is also raised if the bandwidth is not provided and</span>
-<span class="sd">        there are fewer time periods than the kernel needs to compute it, or if</span>
-<span class="sd">        the bandwidth that is computed is not finite.</span>
+<span class="sd">        If there are no residual degrees of freedom, which occurs when at most</span>
+<span class="sd">        one cross-sectional estimate is available and ``debiased`` is True, or</span>
+<span class="sd">        if no finite cross-sectional estimates are available. It is also raised</span>
+<span class="sd">        if the bandwidth is negative, not finite or not below the number of time</span>
+<span class="sd">        periods that are used, if the bandwidth is not provided and there are</span>
+<span class="sd">        fewer time periods than the kernel needs to compute it, or if the</span>
+<span class="sd">        bandwidth that is computed is not finite.</span>
 <span class="sd">    UnknownOptionError</span>
 <span class="sd">        If ``kernel`` is not one of the supported names, whether or not the</span>
 <span class="sd">        covariance is a kernel covariance. It is both a ``ValueError`` and a</span>
@@ -1474,6 +1477,16 @@
 <span class="sd">    below :math:`T`. The bandwidth is checked, or computed if it is not</span>
 <span class="sd">    provided, when the estimator is created, so that the ``fit`` method of the</span>
 <span class="sd">    model raises the error.</span>
+
+<span class="sd">    .. versionchanged:: 7.2</span>
+
+<span class="sd">       A ``ValueError`` is raised when the estimator is created if there are no</span>
+<span class="sd">       residual degrees of freedom, which occurs when at most one</span>
+<span class="sd">       cross-sectional estimate is available and ``debiased`` is True, or if no</span>
+<span class="sd">       finite cross-sectional estimates are available. With one estimate and</span>
+<span class="sd">       ``debiased`` True, earlier versions divided by zero when the covariance</span>
+<span class="sd">       was first used and returned NaN standard errors with a</span>
+<span class="sd">       ``RuntimeWarning``.</span>
 
 <span class="sd">    .. versionchanged:: 7.1</span>
 
@@ -1530,10 +1543,17 @@
         <span class="c1"># Checked here, also if the bandwidth is selected from the data, so that fit</span>
         <span class="c1"># raises and not the first use of the covariance</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_weights</span> <span class="o">=</span> <span class="n">lookup_option</span><span class="p">(</span><span class="n">KERNEL_LOOKUP</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kernel</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">)</span>
+        <span class="n">deviations</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">all_params</span><span class="p">)</span> <span class="o">-</span> <span class="n">params</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">nperiods</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">deviations</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">nperiods</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="n">debiased</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">period_word</span> <span class="o">=</span> <span class="s2">"period"</span> <span class="k">if</span> <span class="n">nperiods</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"periods"</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The covariance of the model cannot be estimated since the model has "</span>
+                <span class="sa">f</span><span class="s2">"no residual degrees of freedom. It uses </span><span class="si">{</span><span class="n">nperiods</span><span class="si">}</span><span class="s2"> cross-sectional "</span>
+                <span class="sa">f</span><span class="s2">"time </span><span class="si">{</span><span class="n">period_word</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">bandwidth</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="c1"># Checked here so that fit raises, and not the first use of the covariance</span>
-            <span class="n">deviations</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">all_params</span><span class="p">)</span> <span class="o">-</span> <span class="n">params</span><span class="o">.</span><span class="n">T</span>
-            <span class="n">nperiods</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">deviations</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
             <span class="k">if</span> <span class="n">bandwidth</span> <span class="o">&gt;=</span> <span class="n">nperiods</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                     <span class="s2">"The bandwidth of the Fama-MacBeth kernel covariance, "</span>

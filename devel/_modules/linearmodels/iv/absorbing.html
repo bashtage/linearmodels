@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.absorbing - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.iv.absorbing - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1250,9 +1250,9 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        list of tuple of str</span>
-<span class="sd">            The sorted hashes of the interactions of the categorical variables</span>
-<span class="sd">            with each continuous variable. Inputs that produce the same fit when</span>
-<span class="sd">            they are used as regressors have the same hash.</span>
+<span class="sd">            One key per continuous variable interacted with the categorical</span>
+<span class="sd">            variables, or one key for their joint categories when there are</span>
+<span class="sd">            no continuous variables.</span>
 <span class="sd">        """</span>
         <span class="c1"># Sorted hashes of any categoricals</span>
         <span class="n">hasher</span> <span class="o">=</span> <span class="n">Hasher</span><span class="p">()</span>
@@ -1268,9 +1268,16 @@
 
         <span class="n">hashes</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">cont</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cont</span>
+        <span class="k">if</span> <span class="n">sorted_hashes</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">cont</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="c1"># Unlike an additional effect in absorb, even a single category</span>
+            <span class="c1"># here keeps all of its dummies.</span>
+            <span class="k">return</span> <span class="p">[(</span><span class="s2">"interaction"</span><span class="p">,</span> <span class="o">*</span><span class="n">sorted_hashes</span><span class="p">)]</span>
         <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">cont</span><span class="p">:</span>
-            <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">cont</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="o">.</span><span class="n">data</span><span class="p">))</span>
-            <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="o">*</span><span class="n">sorted_hashes</span><span class="p">,</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()))</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">cont</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
+            <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">data</span><span class="p">))</span>
+            <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span><span class="s2">"cont"</span><span class="p">,</span> <span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">str</span><span class="p">,</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span> <span class="o">*</span><span class="n">sorted_hashes</span><span class="p">)</span>
+            <span class="p">)</span>
             <span class="n">hasher</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">hashes</span><span class="p">)</span>
@@ -1386,7 +1393,14 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">has_constant</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Flag indicating whether the regressors have a constant equivalent."""</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cat</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cat</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="c1"># With no continuous variables, the dummies for the observed cells</span>
+        <span class="c1"># of an interaction sum to one.</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">inter</span><span class="o">.</span><span class="n">cat</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">inter</span><span class="o">.</span><span class="n">cont</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
+            <span class="k">for</span> <span class="n">inter</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interactions</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">approx_rank</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1399,6 +1413,7 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">hash</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Return a hash of the regressors, which does not depend on their order."""</span>
+        <span class="c1"># The same bytes can represent category codes, continuous values or weights.</span>
         <span class="n">hashes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">hasher</span> <span class="o">=</span> <span class="n">Hasher</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1408,14 +1423,13 @@
                         <span class="n">ascontiguousarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cat</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">cat</span><span class="o">.</span><span class="n">codes</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="o">.</span><span class="n">data</span>
                     <span class="p">)</span>
                 <span class="p">)</span>
-                <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),))</span>
+                <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"cat"</span><span class="p">,</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()))</span>
                 <span class="n">hasher</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">:</span>
-                <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-                    <span class="nb">memoryview</span><span class="p">(</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
-                <span class="p">)</span>
-                <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),))</span>
+                <span class="n">values</span> <span class="o">=</span> <span class="n">ascontiguousarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_cont</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
+                <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">data</span><span class="p">))</span>
+                <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"cont"</span><span class="p">,</span> <span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">str</span><span class="p">,</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()))</span>
                 <span class="n">hasher</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interactions</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">interact</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interactions</span><span class="p">:</span>
@@ -1424,7 +1438,7 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">hasher</span> <span class="o">=</span> <span class="n">Hasher</span><span class="p">()</span>
             <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_weights</span><span class="o">.</span><span class="n">data</span><span class="p">)))</span>
-            <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),))</span>
+            <span class="n">hashes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"weights"</span><span class="p">,</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()))</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">hashes</span><span class="p">))</span>
 
     <span class="nd">@property</span>
@@ -1478,11 +1492,17 @@
 <span class="sd">        variables in the `cat` argument are treated as effects and variables in</span>
 <span class="sd">        the `cont` argument are treated as continuous.</span>
 <span class="sd">    interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional</span>
-<span class="sd">        Interactions containing both categorical and continuous variables.  Each</span>
-<span class="sd">        interaction is constructed using the Cartesian product of the categorical</span>
-<span class="sd">        variables to produce the dummy, which are then separately interacted with</span>
-<span class="sd">        each continuous variable. The columns of a DataFrame follow the rules of</span>
-<span class="sd">        ``absorb``.</span>
+<span class="sd">        A categorical interaction absorbs one dummy for each observed combination</span>
+<span class="sd">        of categories. These dummies span a constant, so the total sum of squares</span>
+<span class="sd">        is centered. If continuous variables are also given, each is multiplied</span>
+<span class="sd">        by the dummies to form group-specific slopes instead. The columns of a</span>
+<span class="sd">        DataFrame follow the rules of ``absorb``.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           The constant that a categorical interaction spans is recognized. The total</span>
+<span class="sd">           sum of squares was not centered, and a constant in ``exog`` raised an</span>
+<span class="sd">           ``AbsorbingEffectError``.</span>
 <span class="sd">    weights : array_like, optional</span>
 <span class="sd">        Observation weights used in estimation. The weights must be strictly positive</span>
 <span class="sd">        and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and</span>
@@ -1681,11 +1701,11 @@
 <span class="sd">            variables in the `cat` argument are treated as effects and variables in</span>
 <span class="sd">            the `cont` argument are treated as continuous.</span>
 <span class="sd">        interactions : DataFrame, Interaction or list of DataFrame or Interaction, optional</span>
-<span class="sd">            Interactions containing both categorical and continuous variables.  Each</span>
-<span class="sd">            interaction is constructed using the Cartesian product of the categorical</span>
-<span class="sd">            variables to produce the dummy, which are then separately interacted with</span>
-<span class="sd">            each continuous variable. The columns of a DataFrame follow the rules of</span>
-<span class="sd">            ``absorb``.</span>
+<span class="sd">            A categorical interaction absorbs one dummy for each observed combination</span>
+<span class="sd">            of categories. These dummies span a constant, so the total sum of squares</span>
+<span class="sd">            is centered. If continuous variables are also given, each is multiplied</span>
+<span class="sd">            by the dummies to form group-specific slopes instead. The columns of a</span>
+<span class="sd">            DataFrame follow the rules of ``absorb``.</span>
 <span class="sd">        weights : array_like, optional</span>
 <span class="sd">            Observation weights used in estimation. The weights must be strictly positive</span>
 <span class="sd">            and finite. They are rescaled to have a mean of 1. A NaN weight is missing, and</span>
@@ -2266,19 +2286,28 @@
 <span class="sd">        dependent variable on ``exog`` and the dummy variables of the effects. It</span>
 <span class="sd">        is also that of ``PanelOLS(debiased=True)`` with the same effects, using</span>
 <span class="sd">        ``group_debias=True`` for the clustered covariance. The exception is a</span>
-<span class="sd">        clustered covariance when there is a single categorical effect and each of</span>
-<span class="sd">        its categories is in one cluster of every cluster variable: its degrees of</span>
-<span class="sd">        freedom are not counted, since the effect is nested in the clusters, as in</span>
-<span class="sd">        ``PanelOLS`` and Stata. Unlike ``PanelOLS``, nothing is adjusted if</span>
-<span class="sd">        ``debiased`` is False. The t and F distributions of the results use</span>
-<span class="sd">        ``df_resid`` whatever the covariance estimator. A ``ValueError`` is raised if</span>
-<span class="sd">        ``debiased`` is True and the model has no degrees of freedom left.</span>
+<span class="sd">        clustered covariance when some of the categorical effects are nested in the</span>
+<span class="sd">        clusters, that is each of their categories is in one cluster of every</span>
+<span class="sd">        cluster variable. Their degrees of freedom are not counted, nor is the</span>
+<span class="sd">        constant, which is in their span, and each of the other categorical effects</span>
+<span class="sd">        counts its number of categories less one, as in ``PanelOLS``. A single</span>
+<span class="sd">        nested effect is not counted, as in Stata. Unlike ``PanelOLS``, nothing is</span>
+<span class="sd">        adjusted if ``debiased`` is False. The t and F distributions of the results</span>
+<span class="sd">        use ``df_resid`` whatever the covariance estimator. A ``ValueError`` is</span>
+<span class="sd">        raised if ``debiased`` is True and the model has no degrees of freedom left.</span>
 
 <span class="sd">        The variables are absorbed when fit is called for the first time. A</span>
 <span class="sd">        later call uses the same absorbed variables if ``method``,</span>
 <span class="sd">        ``absorb_options`` and ``use_cache`` have the same values, so that</span>
 <span class="sd">        changing only the covariance estimator is fast. If any of them differs,</span>
 <span class="sd">        the variables are absorbed again using the new values.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           The categorical effects that are nested in the clusters are not counted</span>
+<span class="sd">           when there is more than one categorical effect. Earlier versions counted</span>
+<span class="sd">           every effect then, for example the entity effects when entity and time</span>
+<span class="sd">           effects are absorbed and the clusters are the entities.</span>
 <span class="sd">        """</span>
         <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_LS_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
         <span class="n">method</span> <span class="o">=</span> <span class="n">_check_method</span><span class="p">(</span><span class="n">method</span><span class="p">)</span>
@@ -2367,9 +2396,9 @@
 <span class="sd">            The degrees of freedom of the absorbed terms: the dummy variables of the</span>
 <span class="sd">            effects, the absorbed continuous variables and the interactions, less the</span>
 <span class="sd">            overlap with a constant in exog. They are the same as df_absorbed, except</span>
-<span class="sd">            that a clustered covariance does not count the degrees of freedom of a</span>
-<span class="sd">            single categorical effect that is nested in all of the clusters, as</span>
-<span class="sd">            PanelOLS does.</span>
+<span class="sd">            that a clustered covariance does not count the categorical effects that</span>
+<span class="sd">            are nested in all of the clusters, nor the constant, which is in their</span>
+<span class="sd">            span, as PanelOLS does.</span>
 <span class="sd">        """</span>
         <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_absorbed_exog</span><span class="p">,</span> <span class="n">DataFrame</span><span class="p">)</span>
         <span class="n">absorbed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_num_params</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_absorbed_exog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
@@ -2377,19 +2406,27 @@
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">cov_estimator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">ClusteredCovariance</span>
             <span class="ow">or</span> <span class="n">clusters</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="ow">or</span> <span class="n">cat</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">1</span>
+            <span class="ow">or</span> <span class="n">cat</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="n">absorbed</span>
         <span class="n">cluster_array</span> <span class="o">=</span> <span class="n">asarray</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span><span class="o">.</span><span class="n">squeeze</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">cluster_array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nobs</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">absorbed</span>  <span class="c1"># The covariance estimator raises an error</span>
         <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">cluster_array</span><span class="p">]</span> <span class="k">if</span> <span class="n">cluster_array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">cluster_array</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
-        <span class="n">codes</span> <span class="o">=</span> <span class="n">asarray</span><span class="p">(</span><span class="n">cat</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">cat</span><span class="o">.</span><span class="n">codes</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">int64</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">_is_nested</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">):</span>
+        <span class="n">nested_df</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">any_nested</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">cat</span><span class="p">:</span>
+            <span class="n">codes</span> <span class="o">=</span> <span class="n">asarray</span><span class="p">(</span><span class="n">cat</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">cat</span><span class="o">.</span><span class="n">codes</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">int64</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">_is_nested</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">):</span>
+                <span class="n">any_nested</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">nested_df</span> <span class="o">+=</span> <span class="n">unique</span><span class="p">(</span><span class="n">codes</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">any_nested</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">absorbed</span>
-        <span class="c1"># The dummy variables of the effect, less one if the constant takes one</span>
-        <span class="n">effect_df</span> <span class="o">=</span> <span class="n">unique</span><span class="p">(</span><span class="n">codes</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_has_constant_exog</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">absorbed</span> <span class="o">-</span> <span class="n">effect_df</span>
+        <span class="c1"># The dummy variables of the effects count each effect's categories, less</span>
+        <span class="c1"># one for each effect after the first and one if the constant takes one.</span>
+        <span class="c1"># Removing the nested effects and the constant in their span leaves each</span>
+        <span class="c1"># of the other effects with its number of categories less one</span>
+        <span class="k">return</span> <span class="n">absorbed</span> <span class="o">-</span> <span class="n">nested_df</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_has_constant_exog</span><span class="p">))</span>
 
 <div class="viewcode-block" id="AbsorbingLS.resids">
 <a class="viewcode-back" href="../../../iv/absorbing/linearmodels.iv.absorbing.AbsorbingLS.resids.html#linearmodels.iv.absorbing.AbsorbingLS.resids">[docs]</a>

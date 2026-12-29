@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.model - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.panel.model - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -607,7 +607,7 @@
     <span class="n">WaldTestStatistic</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_array_like</span><span class="p">,</span> <span class="n">as_float64</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_constant</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">_implicit_constant_restriction</span><span class="p">,</span> <span class="n">has_constant</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.rsquared</span><span class="w"> </span><span class="kn">import</span> <span class="n">r_squared</span><span class="p">,</span> <span class="n">total_ss_is_zero</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.typed_getters</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_panel_data_like</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.utility</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -713,16 +713,34 @@
 <span class="sd">        The test statistic to return if the test cannot be computed, or None.</span>
 <span class="sd">    is_invalid : bool</span>
 <span class="sd">        Flag indicating that the test cannot be computed.</span>
+<span class="sd">    restriction : ndarray or None, optional</span>
+<span class="sd">        Matrix of Wald restrictions if the regressors jointly span a constant.</span>
+<span class="sd">        Otherwise the Boolean array selects the parameters directly.</span>
 <span class="sd">    """</span>
 
     <span class="n">sel</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">BoolArray</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">invalid_test_stat</span><span class="p">:</span> <span class="n">InvalidTestStatistic</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">is_invalid</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">restriction</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 
 <span class="c1"># The model fits exactly, e.g., the dependent variable is all zero</span>
 <span class="n">_SINGULAR_COVARIANCE</span> <span class="o">=</span> <span class="s2">"The covariance of the parameters is singular"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_f_test_data</span><span class="p">(</span>
+    <span class="n">params</span><span class="p">:</span> <span class="n">Series</span><span class="p">,</span> <span class="n">cov</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span> <span class="n">f_info</span><span class="p">:</span> <span class="n">FInfo</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span>
+    <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span>
+<span class="p">]:</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
+    <span class="n">covariance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cov</span><span class="p">)</span>
+    <span class="n">restriction</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">restriction</span>
+    <span class="k">if</span> <span class="n">restriction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">restriction</span> <span class="o">@</span> <span class="n">values</span><span class="p">,</span> <span class="n">restriction</span> <span class="o">@</span> <span class="n">covariance</span> <span class="o">@</span> <span class="n">restriction</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">sel</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">sel</span>
+    <span class="k">return</span> <span class="n">values</span><span class="p">[</span><span class="n">sel</span><span class="p">],</span> <span class="n">covariance</span><span class="p">[</span><span class="n">sel</span><span class="p">][:,</span> <span class="n">sel</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_hotelling_f</span><span class="p">(</span>
@@ -747,9 +765,9 @@
     <span class="k">if</span> <span class="n">f_info</span><span class="o">.</span><span class="n">is_invalid</span><span class="p">:</span>
         <span class="k">assert</span> <span class="n">f_info</span><span class="o">.</span><span class="n">invalid_test_stat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">f_info</span><span class="o">.</span><span class="n">invalid_test_stat</span>
-    <span class="n">sel</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">sel</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">name</span>
-    <span class="n">df</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">sel</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+    <span class="n">restriction</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">restriction</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">f_info</span><span class="o">.</span><span class="n">sel</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span> <span class="k">if</span> <span class="n">restriction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">restriction</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">null</span> <span class="o">=</span> <span class="s2">"All parameters ex. constant are zero"</span>
     <span class="k">if</span> <span class="n">nperiod</span> <span class="o">&lt;=</span> <span class="n">df</span><span class="p">:</span>
         <span class="n">reason</span> <span class="o">=</span> <span class="p">(</span>
@@ -758,8 +776,7 @@
             <span class="sa">f</span><span class="s2">"so that their covariance has rank at most </span><span class="si">{</span><span class="n">nperiod</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
-    <span class="n">test_params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="n">sel</span><span class="p">]</span>
-    <span class="n">test_cov</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cov</span><span class="p">)[</span><span class="n">sel</span><span class="p">][:,</span> <span class="n">sel</span><span class="p">]</span>
+    <span class="n">test_params</span><span class="p">,</span> <span class="n">test_cov</span> <span class="o">=</span> <span class="n">_f_test_data</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">f_info</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">inv_test_cov</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">test_cov</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">:</span>
@@ -781,17 +798,14 @@
     <span class="k">if</span> <span class="n">f_info</span><span class="o">.</span><span class="n">is_invalid</span><span class="p">:</span>
         <span class="k">assert</span> <span class="n">f_info</span><span class="o">.</span><span class="n">invalid_test_stat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">f_info</span><span class="o">.</span><span class="n">invalid_test_stat</span>
-    <span class="n">sel</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">sel</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">f_info</span><span class="o">.</span><span class="n">name</span>
-    <span class="n">test_params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">params</span><span class="p">)[</span><span class="n">sel</span><span class="p">]</span>
-    <span class="n">test_cov</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cov</span><span class="p">)[</span><span class="n">sel</span><span class="p">][:,</span> <span class="n">sel</span><span class="p">]</span>
+    <span class="n">test_params</span><span class="p">,</span> <span class="n">test_cov</span> <span class="o">=</span> <span class="n">_f_test_data</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">f_info</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">inv_test_cov</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">test_cov</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">_SINGULAR_COVARIANCE</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
-    <span class="n">test_stat</span> <span class="o">=</span> <span class="n">test_params</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">inv_test_cov</span> <span class="o">@</span> <span class="n">test_params</span>
-    <span class="n">test_stat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">test_stat</span><span class="p">)</span>
-    <span class="n">df</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">sel</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+    <span class="n">test_stat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">test_params</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">inv_test_cov</span> <span class="o">@</span> <span class="n">test_params</span><span class="p">)</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">test_params</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">null</span> <span class="o">=</span> <span class="s2">"All parameters ex. constant are zero"</span>
 
     <span class="k">if</span> <span class="n">debiased</span><span class="p">:</span>
@@ -1125,6 +1139,16 @@
     <span class="n">entities</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">get_level_values</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">times</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">get_level_values</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">entities</span><span class="p">,</span> <span class="n">times</span><span class="p">),</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">entities</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cluster_codes</span><span class="p">(</span><span class="n">clusters</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The codes of the categories of each column of clusters.</span>
+
+<span class="sd">    The values of clusters are labels. Casting them to integers would merge labels</span>
+<span class="sd">    that are not whole numbers, such as 1.2 and 1.7, into one cluster.</span>
+<span class="sd">    """</span>
+    <span class="n">codes</span> <span class="o">=</span> <span class="p">{</span><span class="n">col</span><span class="p">:</span> <span class="n">Categorical</span><span class="p">(</span><span class="n">clusters</span><span class="p">[</span><span class="n">col</span><span class="p">])</span><span class="o">.</span><span class="n">codes</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">clusters</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">clusters</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PanelModelBase</span><span class="p">:</span>
@@ -1896,6 +1920,8 @@
         <span class="n">y</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
         <span class="n">x</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
         <span class="n">df_resid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">transformed_constant</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WaldTestStatistic</span> <span class="o">|</span> <span class="n">InvalidTestStatistic</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Compute model F-statistic"""</span>
         <span class="n">weps_const</span> <span class="o">=</span> <span class="n">y</span>
@@ -1913,7 +1939,9 @@
 
             <span class="n">num_df</span> <span class="o">-=</span> <span class="mi">1</span>
             <span class="c1"># The restricted model only has the transformed constant</span>
-            <span class="n">const</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constant_loadings</span><span class="p">()</span>
+            <span class="n">const</span> <span class="o">=</span> <span class="n">transformed_constant</span>
+            <span class="k">if</span> <span class="n">const</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">const</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constant_loadings</span><span class="p">()</span>
             <span class="n">mean</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">((</span><span class="n">const</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">y</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">const</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">const</span><span class="p">)))</span>
             <span class="n">weps_const</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">y</span> <span class="o">-</span> <span class="n">const</span> <span class="o">*</span> <span class="n">mean</span><span class="p">)</span>
 
@@ -1932,10 +1960,12 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_f_statistic_robust</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">params</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+        <span class="n">x</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">transformed_constant</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FInfo</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Compute Wald test that all parameters are 0, ex. constant"""</span>
-        <span class="n">sel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">params</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">sel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="s2">"Model F-statistic (robust)"</span>
 
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sel</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
@@ -1954,6 +1984,15 @@
                     <span class="kc">True</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_constant_index</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+            <span class="n">exog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">values2d</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">exog</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constant_index</span><span class="p">])</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">transformed_constant</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">restriction</span> <span class="o">=</span> <span class="n">_implicit_constant_restriction</span><span class="p">(</span><span class="n">exog</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">restriction</span> <span class="o">=</span> <span class="n">_implicit_constant_restriction</span><span class="p">(</span>
+                        <span class="n">x</span><span class="p">,</span> <span class="n">transformed_constant</span>
+                    <span class="p">)</span>
+                <span class="k">return</span> <span class="n">FInfo</span><span class="p">(</span><span class="n">sel</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">restriction</span><span class="p">)</span>
             <span class="n">sel</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_constant_index</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
 
         <span class="k">return</span> <span class="n">FInfo</span><span class="p">(</span><span class="n">sel</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
@@ -2085,6 +2124,8 @@
         <span class="n">y</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
         <span class="n">x</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
         <span class="n">weights</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">transformed_constant</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AttrDict</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Common post-estimation values</span>
@@ -2095,8 +2136,10 @@
 <span class="sd">        is ``weights``, the weight of each of the observations of the regression.</span>
 <span class="sd">        There are no weights, or unit weights, if ``weights`` is None.</span>
 <span class="sd">        """</span>
-        <span class="n">f_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_f_statistic_robust</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
-        <span class="n">f_stat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_f_statistic</span><span class="p">(</span><span class="n">weps</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">)</span>
+        <span class="n">f_info</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_f_statistic_robust</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">transformed_constant</span><span class="o">=</span><span class="n">transformed_constant</span><span class="p">)</span>
+        <span class="n">f_stat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_f_statistic</span><span class="p">(</span>
+            <span class="n">weps</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">,</span> <span class="n">transformed_constant</span><span class="o">=</span><span class="n">transformed_constant</span>
+        <span class="p">)</span>
         <span class="n">r2o</span><span class="p">,</span> <span class="n">r2w</span><span class="p">,</span> <span class="n">r2b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rsquared</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
         <span class="n">c2o</span><span class="p">,</span> <span class="n">c2w</span><span class="p">,</span> <span class="n">c2b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rsquared_corr</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
         <span class="n">f_pooled</span> <span class="o">=</span> <span class="n">InapplicableTestStatistic</span><span class="p">(</span>
@@ -3755,8 +3798,10 @@
                     <span class="k">return</span> <span class="kc">False</span>
         <span class="k">return</span> <span class="kc">True</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_determine_df_adjustment</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_determine_extra_df</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
+        <span class="n">neffects</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">effect_groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
         <span class="n">cov_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="o">**</span><span class="n">cov_config</span><span class="p">:</span> <span class="p">(</span>
             <span class="nb">bool</span>
@@ -3766,24 +3811,49 @@
             <span class="o">|</span> <span class="n">DataFrame</span>
             <span class="o">|</span> <span class="n">PanelData</span>
         <span class="p">),</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">cov_type</span> <span class="o">!=</span> <span class="s2">"clustered"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_effect</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">True</span>
-        <span class="n">num_effects</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity_effects</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_effects</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_effects</span><span class="p">:</span>
-            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="n">num_effects</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        The degrees of freedom of the effects that the covariance counts</span>
 
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        neffects : int</span>
+<span class="sd">            The degrees of freedom of all of the effects.</span>
+<span class="sd">        effect_groups : list[int]</span>
+<span class="sd">            The number of groups of each effect, in the order of _collect_effects.</span>
+<span class="sd">        cov_type : str</span>
+<span class="sd">            The covariance estimator.</span>
+<span class="sd">        **cov_config</span>
+<span class="sd">            The options of the covariance estimator, with the clusters set up.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        int</span>
+<span class="sd">            neffects, unless the covariance is clustered and some of the effects</span>
+<span class="sd">            are nested in the clusters. The nested effects are not counted, since</span>
+<span class="sd">            they are purged from the scores of the clusters, and nor is the constant,</span>
+<span class="sd">            which is in their span. Each of the other effects counts its number of</span>
+<span class="sd">            groups less one, so that the result does not depend on the order of</span>
+<span class="sd">            the effects. A single nested effect counts nothing.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">cov_type</span> <span class="o">!=</span> <span class="s2">"clustered"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_effect</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">neffects</span>
         <span class="n">clusters</span> <span class="o">=</span> <span class="n">cov_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"clusters"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">clusters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># No clusters</span>
-            <span class="k">return</span> <span class="kc">True</span>
-
+            <span class="k">return</span> <span class="n">neffects</span>
+        <span class="n">clusters</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.IntArray"</span><span class="p">,</span> <span class="n">clusters</span><span class="p">)</span>
         <span class="n">effects</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_effects</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">num_effects</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">return</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_effect_nested</span><span class="p">(</span>
-                <span class="n">effects</span><span class="p">,</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.IntArray"</span><span class="p">,</span> <span class="n">clusters</span><span class="p">)</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># Default case for 2-way -- not completely clear</span>
+        <span class="n">nested</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_effect_nested</span><span class="p">(</span><span class="n">effects</span><span class="p">[:,</span> <span class="p">[</span><span class="n">i</span><span class="p">]],</span> <span class="n">clusters</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">effects</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">nested</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">neffects</span>
+        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span>
+            <span class="n">groups</span> <span class="o">-</span> <span class="mi">1</span>
+            <span class="k">for</span> <span class="n">groups</span><span class="p">,</span> <span class="n">is_nested</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">effect_groups</span><span class="p">,</span> <span class="n">nested</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">is_nested</span>
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="PanelOLS.fit">
 <a class="viewcode-back" href="../../../panel/panel/linearmodels.panel.model.PanelOLS.fit.html#linearmodels.panel.model.PanelOLS.fit">[docs]</a>
@@ -3960,10 +4030,11 @@
 <span class="sd">        freedom, which is ``extra_df`` of the covariance estimator. If d is</span>
 <span class="sd">        the number of effects, the covariance is scaled by n / (n - d - k)</span>
 <span class="sd">        if ``debiased`` is True and by n / (n - d) if it is False. If</span>
-<span class="sd">        ``auto_df`` is True, the effects are not counted when the model has</span>
-<span class="sd">        a single effect that is nested in the clusters. Use ``auto_df=False``</span>
-<span class="sd">        and ``count_effects`` to choose. Since ``extra_df`` is set from the</span>
-<span class="sd">        effects, it is not a keyword argument of ``fit``.</span>
+<span class="sd">        ``auto_df`` is True, the effects that are nested in the clusters are</span>
+<span class="sd">        not counted, and if some are, each of the other effects counts its</span>
+<span class="sd">        number of groups less one. Use ``auto_df=False`` and ``count_effects``</span>
+<span class="sd">        to choose. Since ``extra_df`` is set from the effects, it is not a</span>
+<span class="sd">        keyword argument of ``fit``.</span>
 
 <span class="sd">        .. versionchanged:: 7.1</span>
 
@@ -3979,9 +4050,18 @@
 <span class="sd">        two-way clusters (entity, industry) if every entity is in one industry,</span>
 <span class="sd">        and they are not nested in the clusters (entity, time), as an entity has</span>
 <span class="sd">        observations in several periods. They are counted in the degrees of</span>
-<span class="sd">        freedom then. The effects are always counted if the model has more than</span>
-<span class="sd">        one effect or the covariance is not clustered. See</span>
-<span class="sd">        :ref:`panel-small-sample`.</span>
+<span class="sd">        freedom then. With entity and time effects and ``cluster_entity=True``,</span>
+<span class="sd">        the entity effects are not counted and the time effects count the number</span>
+<span class="sd">        of periods less one. The effects are always counted if the covariance is</span>
+<span class="sd">        not clustered. See :ref:`panel-small-sample`.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           The effects that are nested in the clusters are not counted when the</span>
+<span class="sd">           model has more than one effect. Earlier versions counted every effect</span>
+<span class="sd">           of such a model, for example the entity effects of a model with entity</span>
+<span class="sd">           and time effects and ``cluster_entity=True``, which gave larger standard</span>
+<span class="sd">           errors. ``auto_df=False`` and ``count_effects=True`` count every effect.</span>
 
 <span class="sd">        .. versionchanged:: 7.1</span>
 
@@ -4059,18 +4139,23 @@
                 <span class="p">)</span>
 
         <span class="n">neffects</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="c1"># The number of groups of each effect, in the order of _collect_effects</span>
+        <span class="n">effect_groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">drop_first</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_constant</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity_effects</span><span class="p">:</span>
             <span class="n">neffects</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nentity</span> <span class="o">-</span> <span class="n">drop_first</span>
+            <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nentity</span><span class="p">)</span>
             <span class="n">drop_first</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_effects</span><span class="p">:</span>
             <span class="n">neffects</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">drop_first</span>
+            <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nobs</span><span class="p">)</span>
             <span class="n">drop_first</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_effects</span><span class="p">:</span>
             <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="n">oe</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span><span class="o">.</span><span class="n">dataframe</span>
             <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">oe</span><span class="p">:</span>
                 <span class="n">neffects</span> <span class="o">+=</span> <span class="n">oe</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="o">-</span> <span class="n">drop_first</span>
+                <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">oe</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">())</span>
                 <span class="n">drop_first</span> <span class="o">=</span> <span class="kc">True</span>
 
         <span class="n">has_effects</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity_effects</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_effects</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_effects</span>
@@ -4117,8 +4202,11 @@
         <span class="n">df_model</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">neffects</span>
         <span class="n">df_resid</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">-</span> <span class="n">df_model</span>
         <span class="k">if</span> <span class="n">auto_df</span><span class="p">:</span>
-            <span class="n">count_effects</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_determine_df_adjustment</span><span class="p">(</span><span class="n">cov_type</span><span class="p">,</span> <span class="o">**</span><span class="n">cov_config</span><span class="p">)</span>
-        <span class="n">extra_df</span> <span class="o">=</span> <span class="n">neffects</span> <span class="k">if</span> <span class="n">count_effects</span> <span class="k">else</span> <span class="mi">0</span>
+            <span class="n">extra_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_determine_extra_df</span><span class="p">(</span>
+                <span class="n">neffects</span><span class="p">,</span> <span class="n">effect_groups</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="o">**</span><span class="n">cov_config</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">extra_df</span> <span class="o">=</span> <span class="n">neffects</span> <span class="k">if</span> <span class="n">count_effects</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="n">cov</span> <span class="o">=</span> <span class="n">setup_covariance_estimator</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_cov_estimators</span><span class="p">,</span>
             <span class="n">cov_type</span><span class="p">,</span>
@@ -4178,7 +4266,15 @@
         <span class="n">r2_ex_effects</span> <span class="o">=</span> <span class="n">r_squared</span><span class="p">(</span><span class="n">resid_ss</span><span class="p">,</span> <span class="n">total_ss_ex_effect</span><span class="p">,</span> <span class="n">y_ss</span><span class="p">,</span> <span class="n">nobs</span><span class="p">)</span>
 
         <span class="n">res</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postestimation</span><span class="p">(</span>
-            <span class="n">params</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">debiased</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">,</span> <span class="n">weps</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">values2d</span>
+            <span class="n">params</span><span class="p">,</span>
+            <span class="n">cov</span><span class="p">,</span>
+            <span class="n">debiased</span><span class="p">,</span>
+            <span class="n">df_resid</span><span class="p">,</span>
+            <span class="n">weps</span><span class="p">,</span>
+            <span class="n">y</span><span class="p">,</span>
+            <span class="n">x</span><span class="p">,</span>
+            <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">values2d</span><span class="p">,</span>
+            <span class="n">transformed_constant</span><span class="o">=</span><span class="n">root_w</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_constant</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="c1">######################################</span>
         <span class="c1"># Pooled f-stat</span>
@@ -4429,7 +4525,7 @@
                 <span class="n">cluster_max</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">clusters_panel</span><span class="o">.</span><span class="n">vars</span>
             <span class="p">)</span>
             <span class="c1"># TODO: Bug in pandas-stubs prevents using Hashable | None</span>
-            <span class="n">clusters_frame</span> <span class="o">=</span> <span class="n">clusters_frame</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">reindex</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">clusters_frame</span> <span class="o">=</span> <span class="n">_cluster_codes</span><span class="p">(</span><span class="n">clusters_frame</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">reindex</span><span class="p">])</span>
             <span class="n">cov_config_upd</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span> <span class="o">=</span> <span class="n">clusters_frame</span>
 
         <span class="k">return</span> <span class="n">cov_config_upd</span>
@@ -4567,6 +4663,13 @@
 <span class="sd">           an entity. The clusters of the observations that are dropped because a</span>
 <span class="sd">           value of ``dependent``, ``exog`` or ``weights`` is missing are not used,</span>
 <span class="sd">           and can be missing.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           Numeric ``clusters`` are labels, so that values that are not whole</span>
+<span class="sd">           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions</span>
+<span class="sd">           converted them to integers, which merged such clusters and gave wrong</span>
+<span class="sd">           standard errors without a warning.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -4959,7 +5062,7 @@
         <span class="p">)</span>
         <span class="n">cluster_frame</span> <span class="o">=</span> <span class="n">PanelData</span><span class="p">(</span><span class="n">cluster_frame</span><span class="p">)</span><span class="o">.</span><span class="n">dataframe</span>
         <span class="n">cluster_frame</span> <span class="o">=</span> <span class="n">cluster_frame</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">first_difference</span><span class="p">()</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
-        <span class="n">cluster_frame</span> <span class="o">=</span> <span class="n">cluster_frame</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="n">cluster_frame</span> <span class="o">=</span> <span class="n">_cluster_codes</span><span class="p">(</span><span class="n">cluster_frame</span><span class="p">)</span>
 
         <span class="n">cov_config_upd</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">cluster_frame</span><span class="o">.</span><span class="n">values</span> <span class="k">if</span> <span class="n">cluster_frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
@@ -5136,6 +5239,13 @@
 <span class="sd">           the conversion of NaN to an integer. The clusters of the observations</span>
 <span class="sd">           that are dropped because a value of ``dependent``, ``exog`` or</span>
 <span class="sd">           ``weights`` is missing are not used, and can be missing.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           Numeric ``clusters`` are labels, so that values that are not whole</span>
+<span class="sd">           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions</span>
+<span class="sd">           converted them to integers, which merged such clusters and gave wrong</span>
+<span class="sd">           standard errors without a warning.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -6203,8 +6313,10 @@
 <span class="sd">            not one of the supported names, whether or not ``bandwidth`` is</span>
 <span class="sd">            given. It is both a ``ValueError`` and a ``KeyError``.</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If ``cov_type`` is "kernel" and ``bandwidth`` is not below T, the</span>
-<span class="sd">            number of periods that are used. It is also raised if it is "kernel",</span>
+<span class="sd">            If ``debiased`` is True and only one cross-sectional regression can be</span>
+<span class="sd">            estimated, so that the model has no residual degrees of freedom. It is</span>
+<span class="sd">            also raised if ``cov_type`` is "kernel" and ``bandwidth`` is not below</span>
+<span class="sd">            T, the number of periods that are used, or if it is "kernel",</span>
 <span class="sd">            ``bandwidth`` is not provided and T is below the number that the</span>
 <span class="sd">            automatic bandwidth needs, or the automatic bandwidth is not finite.</span>
 
@@ -6247,6 +6359,14 @@
 <span class="sd">        is False, the statistic is compared with a chi-squared distribution with</span>
 <span class="sd">        k degrees of freedom. See</span>
 <span class="sd">        :attr:`~linearmodels.panel.results.FamaMacBethResults.f_statistic_robust`.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           A ``ValueError`` is raised if ``debiased`` is True and only one</span>
+<span class="sd">           cross-sectional regression can be estimated, since the covariance then</span>
+<span class="sd">           has no residual degrees of freedom. Earlier versions returned NaN</span>
+<span class="sd">           standard errors with a ``RuntimeWarning``. With ``debiased=False`` the</span>
+<span class="sd">           estimates are returned, and their standard errors are zero.</span>
 
 <span class="sd">        .. versionchanged:: 7.1</span>
 

@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.model.PanelOLS.fit - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.panel.model.PanelOLS.fit - linearmodels v7.2 (+246)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1952,10 +1952,11 @@ See <a class="reference internal" href="../faq.html#panel-small-sample"><span cl
 freedom, which is <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> of the covariance estimator. If d is
 the number of effects, the covariance is scaled by n / (n - d - k)
 if <code class="docutils literal notranslate"><span class="pre">debiased</span></code> is True and by n / (n - d) if it is False. If
-<code class="docutils literal notranslate"><span class="pre">auto_df</span></code> is True, the effects are not counted when the model has
-a single effect that is nested in the clusters. Use <code class="docutils literal notranslate"><span class="pre">auto_df=False</span></code>
-and <code class="docutils literal notranslate"><span class="pre">count_effects</span></code> to choose. Since <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> is set from the
-effects, it is not a keyword argument of <code class="docutils literal notranslate"><span class="pre">fit</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">auto_df</span></code> is True, the effects that are nested in the clusters are
+not counted, and if some are, each of the other effects counts its
+number of groups less one. Use <code class="docutils literal notranslate"><span class="pre">auto_df=False</span></code> and <code class="docutils literal notranslate"><span class="pre">count_effects</span></code>
+to choose. Since <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> is set from the effects, it is not a
+keyword argument of <code class="docutils literal notranslate"><span class="pre">fit</span></code>.</p>
 <div class="admonition versionchanged">
 <p class="admonition-title"><span class="versionmodified changed">Changed in version 7.1: </span><code class="docutils literal notranslate"><span class="pre">extra_df</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> at the start of <code class="docutils literal notranslate"><span class="pre">fit</span></code>. It
 raised a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> after the parameters were estimated.</p>
@@ -1969,9 +1970,17 @@ depend on the order of the variables. Entity effects are nested in the
 two-way clusters (entity, industry) if every entity is in one industry,
 and they are not nested in the clusters (entity, time), as an entity has
 observations in several periods. They are counted in the degrees of
-freedom then. The effects are always counted if the model has more than
-one effect or the covariance is not clustered. See
-<a class="reference internal" href="../faq.html#panel-small-sample"><span class="std std-ref">Small-sample Adjustments</span></a>.</p>
+freedom then. With entity and time effects and <code class="docutils literal notranslate"><span class="pre">cluster_entity=True</span></code>,
+the entity effects are not counted and the time effects count the number
+of periods less one. The effects are always counted if the covariance is
+not clustered. See <a class="reference internal" href="../faq.html#panel-small-sample"><span class="std std-ref">Small-sample Adjustments</span></a>.</p>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>The effects that are nested in the clusters are not counted when the
+model has more than one effect. Earlier versions counted every effect
+of such a model, for example the entity effects of a model with entity
+and time effects and <code class="docutils literal notranslate"><span class="pre">cluster_entity=True</span></code>, which gave larger standard
+errors. <code class="docutils literal notranslate"><span class="pre">auto_df=False</span></code> and <code class="docutils literal notranslate"><span class="pre">count_effects=True</span></code> count every effect.</p>
+</div>
 <div class="admonition versionchanged">
 <p class="admonition-title"><span class="versionmodified changed">Changed in version 7.1: </span>With two cluster variables the effect has to be nested in every one
 of them. Earlier versions kept the result for the last variable only, so

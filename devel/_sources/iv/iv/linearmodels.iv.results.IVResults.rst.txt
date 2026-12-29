@@ -4,7 +4,7 @@
 .. currentmodule:: linearmodels.iv.results
 
 .. autoclass:: IVResults
-   :exclude-members: anderson_rubin_wald,conf_int,durbin,predict,wald_test,wu_hausman,
+   :exclude-members: anderson_rubin_wald,conf_int,durbin,predict,tf_conf_int,wald_test,wu_hausman,
 
    
    
@@ -17,6 +17,7 @@
       ~IVResults.conf_int
       ~IVResults.durbin
       ~IVResults.predict
+      ~IVResults.tf_conf_int
       ~IVResults.wald_test
       ~IVResults.wu_hausman
    

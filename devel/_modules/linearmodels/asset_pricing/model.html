@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1255,6 +1255,15 @@
         <span class="k">return</span> <span class="n">nobs</span><span class="p">,</span> <span class="n">nf</span><span class="p">,</span> <span class="n">nport</span><span class="p">,</span> <span class="n">nrf</span><span class="p">,</span> <span class="n">s1</span><span class="p">,</span> <span class="n">s2</span><span class="p">,</span> <span class="n">s3</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_scaled_lstsq</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+    <span class="n">y</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Least squares with scaled columns, so that units do not affect the rank."""</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lstsq</span><span class="p">(</span><span class="n">x</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">scale</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+
+
 <div class="viewcode-block" id="LinearFactorModel">
 <a class="viewcode-back" href="../../../asset-pricing/asset-pricing/linearmodels.asset_pricing.model.LinearFactorModel.html#linearmodels.asset_pricing.model.LinearFactorModel">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LinearFactorModel</span><span class="p">(</span><span class="n">_LinearFactorModelBase</span><span class="p">):</span>
@@ -1307,6 +1316,17 @@
 <span class="sd">    where :math:`\bar{r}_i` is the average excess return to portfolio i and</span>
 <span class="sd">    :math:`\lambda_0` is only included if estimating the risk-free rate. GLS</span>
 <span class="sd">    is used in the second stage if ``sigma`` is provided.</span>
+
+<span class="sd">    The risk premia are identified only if the second-stage regressors have</span>
+<span class="sd">    full column rank, including the constant when estimating the risk-free</span>
+<span class="sd">    rate. A positive definite GLS weight does not change this condition.</span>
+<span class="sd">    See Kan, Robotti and Shanken (2013).</span>
+
+<span class="sd">    .. versionchanged:: 7.2</span>
+
+<span class="sd">       ``fit`` raises a ``ValueError`` if the risk premia are not identified. It</span>
+<span class="sd">       returned one of the many solutions, usually with standard errors that were</span>
+<span class="sd">       NaN or very large.</span>
 
 <span class="sd">    The model is tested using the estimated values</span>
 <span class="sd">    :math:`\hat{\alpha}_i=\hat{\eta}_i`, the pricing errors. With :math:`N`</span>
@@ -1398,6 +1418,12 @@
 <span class="sd">    Dates and time deltas are compared by value, so that the same dates at</span>
 <span class="sd">    different resolutions, e.g., ``datetime64[us]`` and ``datetime64[ns]``, are</span>
 <span class="sd">    the same labels.</span>
+
+<span class="sd">    References</span>
+<span class="sd">    ----------</span>
+<span class="sd">    Kan, R., C. Robotti and J. Shanken (2013). Pricing Model Performance and</span>
+<span class="sd">    the Two-Pass Cross-Sectional Regression Methodology. Journal of Finance,</span>
+<span class="sd">    68, 2617-2649.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1532,6 +1558,8 @@
 <span class="sd">            If ``cov_type`` or ``kernel`` is not supported. It is both a</span>
 <span class="sd">            ``KeyError`` and a ``ValueError``.</span>
 <span class="sd">        ValueError</span>
+<span class="sd">            If the estimated loadings, including a constant if ``risk_free`` is</span>
+<span class="sd">            True, do not have full column rank in the second stage.</span>
 <span class="sd">            If ``debiased`` is True and the number of observations is not larger</span>
 <span class="sd">            than the number of factors plus one, or if the bandwidth is selected</span>
 <span class="sd">            from the data and there are too few observations. See Notes.</span>
@@ -1565,7 +1593,7 @@
 
         <span class="c1"># Step 1, n regressions to get B</span>
         <span class="n">fc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">f</span><span class="p">]</span>
-        <span class="n">b</span> <span class="o">=</span> <span class="n">lstsq</span><span class="p">(</span><span class="n">fc</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>  <span class="c1"># nf+1 by np</span>
+        <span class="n">b</span> <span class="o">=</span> <span class="n">_scaled_lstsq</span><span class="p">(</span><span class="n">fc</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
         <span class="n">eps</span> <span class="o">=</span> <span class="n">p</span> <span class="o">-</span> <span class="n">fc</span> <span class="o">@</span> <span class="n">b</span>
         <span class="k">if</span> <span class="n">excess_returns</span><span class="p">:</span>
             <span class="n">betas</span> <span class="o">=</span> <span class="n">b</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">T</span>
@@ -1573,8 +1601,25 @@
             <span class="n">betas</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="n">betas</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
 
+        <span class="c1"># In the QR decomposition of [1, f], the projections on the last</span>
+        <span class="c1"># nf columns of Q are the loadings in a basis independent of factor</span>
+        <span class="c1"># units. Measure rounding error relative to each portfolio, since</span>
+        <span class="c1"># a zero loading can be estimated as a column of rounding errors.</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">scale</span><span class="p">[</span><span class="n">scale</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="n">loadings</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">qr</span><span class="p">(</span><span class="n">fc</span><span class="p">)[</span><span class="mi">0</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">p</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_risk_free</span><span class="p">:</span>
+            <span class="c1"># Apply the same portfolio scaling to the column of ones.</span>
+            <span class="n">loadings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">scale</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="n">loadings</span><span class="p">))</span>
+        <span class="n">tol</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">matrix_rank</span><span class="p">(</span><span class="n">loadings</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="n">tol</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">betas</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The risk premia are not identified. The second-stage regressors "</span>
+                <span class="s2">"do not have full column rank."</span>
+            <span class="p">)</span>
+
         <span class="n">sigma_m12</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sigma_m12</span>
-        <span class="n">lam</span> <span class="o">=</span> <span class="n">lstsq</span><span class="p">(</span><span class="n">sigma_m12</span> <span class="o">@</span> <span class="n">betas</span><span class="p">,</span> <span class="n">sigma_m12</span> <span class="o">@</span> <span class="n">p</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">lam</span> <span class="o">=</span> <span class="n">_scaled_lstsq</span><span class="p">(</span><span class="n">sigma_m12</span> <span class="o">@</span> <span class="n">betas</span><span class="p">,</span> <span class="n">sigma_m12</span> <span class="o">@</span> <span class="n">p</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">])</span>
         <span class="n">expected</span> <span class="o">=</span> <span class="n">betas</span> <span class="o">@</span> <span class="n">lam</span>
         <span class="n">pricing_errors</span> <span class="o">=</span> <span class="n">p</span> <span class="o">-</span> <span class="n">expected</span><span class="o">.</span><span class="n">T</span>
         <span class="c1"># Moments</span>
@@ -1978,7 +2023,7 @@
 <span class="sd">            Flag indicating whether to debias the covariance estimator using</span>
 <span class="sd">            a degree of freedom adjustment. The default is True.</span>
 <span class="sd">        starting : array_like, optional</span>
-<span class="sd">            Starting values to use in optimization.  If not provided, 2SLS</span>
+<span class="sd">            Starting values to use in optimization. If not provided, two-pass</span>
 <span class="sd">            estimates are used.</span>
 <span class="sd">        opt_options : dict, optional</span>
 <span class="sd">            Additional options to pass to scipy.optimize.minimize when</span>
@@ -2001,7 +2046,8 @@
 <span class="sd">            If ``cov_type`` or ``kernel`` is not supported. It is both a</span>
 <span class="sd">            ``KeyError`` and a ``ValueError``.</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If ``starting`` does not have one element for each parameter, or if</span>
+<span class="sd">            If ``starting`` is omitted and the two-pass estimates used as starting</span>
+<span class="sd">            values are not identified, if ``starting`` has the wrong shape, or if</span>
 <span class="sd">            the bandwidth is selected from the data and there are too few</span>
 <span class="sd">            observations. See Notes.</span>
 <span class="sd">            A key of ``cov_config`` that the covariance estimator that ``cov_type``</span>
@@ -2037,24 +2083,25 @@
         <span class="n">k</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">excess_returns</span> <span class="o">=</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_risk_free</span>
         <span class="n">nrf</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="n">excess_returns</span><span class="p">))</span>
-        <span class="c1"># 1. Starting Values - use 2 pass</span>
-        <span class="n">mod</span> <span class="o">=</span> <span class="n">LinearFactorModel</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">portfolios</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="p">,</span> <span class="n">risk_free</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_risk_free</span>
-        <span class="p">)</span>
-        <span class="c1"># The starting values do not use the covariance, which cannot be debiased</span>
-        <span class="c1"># if there are no residual degrees of freedom in the first stage</span>
-        <span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">debiased</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="n">betas_1d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">betas</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-        <span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">risk_premia</span><span class="p">)</span>
-        <span class="n">mu</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-        <span class="n">sv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">betas_1d</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">mu</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">starting</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">starting</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">starting</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">starting</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="n">starting</span> <span class="o">=</span> <span class="n">starting</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">starting</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">sv</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Starting values must have </span><span class="si">{</span><span class="n">sv</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> elements."</span><span class="p">)</span>
-            <span class="n">sv</span> <span class="o">=</span> <span class="n">starting</span>
+        <span class="c1"># Only the default starting values require an identified two-pass fit.</span>
+        <span class="k">if</span> <span class="n">starting</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">mod</span> <span class="o">=</span> <span class="n">LinearFactorModel</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">portfolios</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="p">,</span> <span class="n">risk_free</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_risk_free</span>
+            <span class="p">)</span>
+            <span class="c1"># The starting values do not use the covariance, which cannot be debiased</span>
+            <span class="c1"># if there are no residual degrees of freedom in the first stage</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">debiased</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">betas_1d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">betas</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+            <span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">risk_premia</span><span class="p">)</span>
+            <span class="n">mu</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">sv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">betas_1d</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">mu</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">sv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">starting</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">sv</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">sv</span> <span class="o">=</span> <span class="n">sv</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+            <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">k</span> <span class="o">+</span> <span class="n">nrf</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">sv</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">shape</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Starting values must have </span><span class="si">{</span><span class="n">shape</span><span class="si">}</span><span class="s2"> elements."</span><span class="p">)</span>
 
         <span class="n">g</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">(</span><span class="n">sv</span><span class="p">,</span> <span class="n">excess_returns</span><span class="p">)</span>
         <span class="n">g</span> <span class="o">-=</span> <span class="n">g</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="k">if</span> <span class="n">center</span> <span class="k">else</span> <span class="mi">0</span>

@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.data - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.panel.data - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1134,6 +1134,67 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_index</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">codes</span><span class="p">[</span><span class="mi">1</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">]</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_demean_by_sample</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">weights</span><span class="p">:</span> <span class="n">PanelData</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">groups</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">AnyArray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PanelData</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Use the same rows for a variable, its group indicators and its weights."""</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">weight_frame</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">weights</span><span class="o">.</span><span class="n">dataframe</span>
+        <span class="k">if</span> <span class="n">weight_frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">nrows</span><span class="p">,</span> <span class="n">ncols</span> <span class="o">=</span> <span class="n">weight_frame</span><span class="o">.</span><span class="n">shape</span>
+            <span class="k">if</span> <span class="n">nrows</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ncols</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">nvar</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"weights must have the same number of rows as the data and "</span>
+                    <span class="s2">"either one column or one column per variable"</span>
+                <span class="p">)</span>
+            <span class="n">missing</span> <span class="o">=</span> <span class="n">missing</span> <span class="o">|</span> <span class="n">weight_frame</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+        <span class="c1"># Sharing a dummy regression requires both the same sample and the</span>
+        <span class="c1"># same weights. Iterative demeaning can use a weight per variable.</span>
+        <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">weight_frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">weight_frame</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">samples</span> <span class="o">=</span> <span class="p">[[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nvar</span><span class="p">)]</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">missing</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_demean_both</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_general_demean</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="p">,</span> <span class="n">groups</span><span class="p">,</span> <span class="n">weight_frame</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">PanelData</span><span class="p">(</span>
+                <span class="n">DataFrame</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">columns</span><span class="p">),</span>
+                <span class="n">convert_dummies</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">by_mask</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">mask</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">packbits</span><span class="p">(</span><span class="n">missing</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="p">):</span>
+                <span class="n">by_mask</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">mask</span><span class="o">.</span><span class="n">tobytes</span><span class="p">(),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+            <span class="n">samples</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">by_mask</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">cols</span> <span class="ow">in</span> <span class="n">samples</span><span class="p">:</span>
+            <span class="n">rows</span> <span class="o">=</span> <span class="o">~</span><span class="n">missing</span><span class="p">[:,</span> <span class="n">cols</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+                <span class="k">continue</span>
+            <span class="n">frame</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">]</span>
+            <span class="n">w</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">weight_frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">wcols</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">weight_frame</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">cols</span>
+                <span class="n">w</span> <span class="o">=</span> <span class="n">weight_frame</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">wcols</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">data</span> <span class="o">=</span> <span class="n">PanelData</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">convert_dummies</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                <span class="n">wt</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="kc">None</span>
+                    <span class="k">if</span> <span class="n">w</span> <span class="ow">is</span> <span class="kc">None</span>
+                    <span class="k">else</span> <span class="n">PanelData</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">convert_dummies</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">)]</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">_demean_both</span><span class="p">(</span><span class="n">wt</span><span class="p">)</span><span class="o">.</span><span class="n">values2d</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">)]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_general_demean</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">groups</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span> <span class="n">w</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">PanelData</span><span class="p">(</span>
+            <span class="n">DataFrame</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">columns</span><span class="p">),</span>
+            <span class="n">convert_dummies</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_demean_both_low_mem</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">:</span> <span class="n">PanelData</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PanelData</span><span class="p">:</span>
         <span class="n">groups</span> <span class="o">=</span> <span class="n">PanelData</span><span class="p">(</span>
             <span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">entity_ids</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_ids</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">index</span><span class="p">),</span>
@@ -1192,7 +1253,13 @@
 <span class="sd">        ----------</span>
 <span class="sd">        groups : PanelData or array_like</span>
 <span class="sd">            Arrays with the same size containing group identifiers. Input that</span>
-<span class="sd">            is not a PanelData is converted with ``PanelData``.</span>
+<span class="sd">            is not a PanelData is converted with ``PanelData``. Numeric group</span>
+<span class="sd">            labels are used as they are and are not converted to integers.</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               Non-integer group labels are no longer truncated, and missing</span>
+<span class="sd">               group labels raise a ``ValueError``.</span>
 <span class="sd">        weights : PanelData, optional</span>
 <span class="sd">            Weights to use in the weighted demeaning. If not provided, the</span>
 <span class="sd">            observations have equal weights.</span>
@@ -1202,15 +1269,27 @@
 <span class="sd">        PanelData</span>
 <span class="sd">            Weighted, demeaned data according to groups.</span>
 
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If groups contains a missing value.</span>
+
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        Iterates until convergence.</span>
+<span class="sd">        Iterates until convergence. At least one group is required when the</span>
+<span class="sd">        data have variables. Each variable is demeaned over the rows where</span>
+<span class="sd">        both the variable and the weight are observed. Missing values remain</span>
+<span class="sd">        missing.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">groups</span><span class="p">,</span> <span class="n">PanelData</span><span class="p">):</span>
             <span class="n">groups</span> <span class="o">=</span> <span class="n">PanelData</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">groups</span><span class="o">.</span><span class="n">isnull</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"groups must not contain missing values"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="c1"># There are no variables to demean</span>
             <span class="k">return</span> <span class="n">PanelData</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">groups</span><span class="o">.</span><span class="n">nvar</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"groups must contain at least one variable"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">weights</span> <span class="o">=</span> <span class="n">PanelData</span><span class="p">(</span>
                 <span class="n">DataFrame</span><span class="p">(</span>
@@ -1219,75 +1298,55 @@
                     <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"weights"</span><span class="p">],</span>
                 <span class="p">)</span>
             <span class="p">)</span>
-        <span class="n">groups</span> <span class="o">=</span> <span class="n">groups</span><span class="o">.</span><span class="n">values2d</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="n">groups</span><span class="o">.</span><span class="n">values2d</span>
 
-        <span class="n">weight_sum</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Series</span> <span class="o">|</span> <span class="n">DataFrame</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_demean_by_sample</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span></div>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">weighted_group_mean</span><span class="p">(</span>
-            <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
-            <span class="n">weights</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
-            <span class="n">root_w</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
-            <span class="n">level</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
-            <span class="n">scaled_df</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"DataFrame"</span><span class="p">,</span> <span class="n">root_w</span> <span class="o">*</span> <span class="n">df</span><span class="p">)</span>
-            <span class="n">num</span> <span class="o">=</span> <span class="n">scaled_df</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">weight_sum</span><span class="p">:</span>
-                <span class="n">denom</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">weight_sum</span><span class="p">[</span><span class="n">level</span><span class="p">])</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">denom_df</span> <span class="o">=</span> <span class="n">weights</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">)</span>
-                <span class="n">weight_sum</span><span class="p">[</span><span class="n">level</span><span class="p">]</span> <span class="o">=</span> <span class="n">denom_df</span>
-                <span class="n">denom</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">denom_df</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">num</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">demean_pass</span><span class="p">(</span>
-            <span class="n">frame</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
-            <span class="n">weights</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
-            <span class="n">root_w</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
-        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DataFrame</span><span class="p">:</span>
-            <span class="n">levels</span> <span class="o">=</span> <span class="n">groups</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-            <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">levels</span><span class="p">):</span>
-                <span class="n">mu</span> <span class="o">=</span> <span class="n">weighted_group_mean</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">root_w</span><span class="p">,</span> <span class="n">level</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-                    <span class="n">frame</span> <span class="o">=</span> <span class="n">frame</span> <span class="o">-</span> <span class="n">root_w</span> <span class="o">*</span> <span class="n">mu</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">frame</span> <span class="o">-=</span> <span class="n">root_w</span> <span class="o">*</span> <span class="n">mu</span>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_general_demean</span><span class="p">(</span>
+        <span class="n">frame</span><span class="p">:</span> <span class="n">DataFrame</span><span class="p">,</span>
+        <span class="n">groups</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">AnyArray</span><span class="p">,</span>
+        <span class="n">weights</span><span class="p">:</span> <span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+        <span class="c1"># general_demean supplies unit weights for unweighted data.</span>
+        <span class="k">assert</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">root_w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="n">root_w</span> <span class="o">*</span> <span class="n">values</span>
+        <span class="c1"># Factorize once so codes index the sorted group sums directly.</span>
+        <span class="c1"># Cache one denominator per group instead of one per observation.</span>
+        <span class="n">codes</span> <span class="o">=</span> <span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">factorize</span><span class="p">(</span><span class="n">group</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">T</span><span class="p">]</span>
+        <span class="n">weights_df</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">weight_sums</span> <span class="o">=</span> <span class="p">[</span><span class="n">weights_df</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">code</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="k">for</span> <span class="n">code</span> <span class="ow">in</span> <span class="n">codes</span><span class="p">]</span>
 
-            <span class="k">return</span> <span class="n">frame</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">demean_pass</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">code</span><span class="p">,</span> <span class="n">denom</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">weight_sums</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                <span class="n">num</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">DataFrame</span><span class="p">(</span><span class="n">root_w</span> <span class="o">*</span> <span class="n">current</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                    <span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">code</span><span class="p">)</span>
+                    <span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+                    <span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+                <span class="p">)</span>
+                <span class="n">current</span><span class="p">[:]</span> <span class="o">-=</span> <span class="n">root_w</span> <span class="o">*</span> <span class="p">(</span><span class="n">num</span> <span class="o">/</span> <span class="n">denom</span><span class="p">)[</span><span class="n">code</span><span class="p">]</span>
 
-        <span class="c1"># Swap out the index for better performance</span>
-        <span class="n">init_index</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span>
-        <span class="n">init_index</span> <span class="o">=</span> <span class="n">init_index</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">init_index</span><span class="o">.</span><span class="n">columns</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">codes</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">demean_pass</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">current</span>
 
-        <span class="n">root_w</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
-            <span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">values2d</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">weights_df</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">values2d</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">init_index</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
-        <span class="n">wframe</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"DataFrame"</span><span class="p">,</span> <span class="n">root_w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="p">)</span>
-        <span class="n">wframe</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="n">init_index</span><span class="o">.</span><span class="n">index</span>
-
-        <span class="n">previous</span> <span class="o">=</span> <span class="n">wframe</span>
-        <span class="n">current</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">=</span> <span class="n">demean_pass</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">weights_df</span><span class="p">,</span> <span class="n">root_w</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">groups</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">current</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">index</span>
-            <span class="k">return</span> <span class="n">PanelData</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
-
-        <span class="n">exclude</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
-        <span class="n">max_rmse</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="p">)</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
-        <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">std</span><span class="p">(),</span> <span class="n">requirements</span><span class="o">=</span><span class="s2">"W"</span><span class="p">)</span>
+        <span class="n">exclude</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+        <span class="n">max_rmse</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">std</span><span class="p">(),</span> <span class="n">requirements</span><span class="o">=</span><span class="s2">"W"</span><span class="p">)</span>
         <span class="n">exclude</span> <span class="o">=</span> <span class="n">exclude</span> <span class="o">|</span> <span class="p">(</span><span class="n">scale</span> <span class="o">&lt;</span> <span class="mf">1e-14</span> <span class="o">*</span> <span class="n">max_rmse</span><span class="p">)</span>
-        <span class="n">replacement</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
-            <span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">scale</span><span class="p">[</span><span class="n">exclude</span><span class="p">]</span> <span class="o">=</span> <span class="n">replacement</span><span class="p">[</span><span class="n">exclude</span><span class="p">]</span>
-        <span class="n">scale</span> <span class="o">=</span> <span class="n">scale</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">scale</span><span class="p">[</span><span class="n">exclude</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">scale</span><span class="p">[</span><span class="n">exclude</span><span class="p">],</span> <span class="mi">1</span><span class="p">)</span>
 
-        <span class="k">while</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">current</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">previous</span><span class="p">))</span> <span class="o">/</span> <span class="n">scale</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1e-8</span><span class="p">:</span>
-            <span class="n">previous</span> <span class="o">=</span> <span class="n">current</span>
-            <span class="n">current</span> <span class="o">=</span> <span class="n">demean_pass</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="n">weights_df</span><span class="p">,</span> <span class="n">root_w</span><span class="p">)</span>
-        <span class="n">current</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">index</span>
-
-        <span class="k">return</span> <span class="n">PanelData</span><span class="p">(</span><span class="n">current</span><span class="p">)</span></div>
-
+        <span class="n">previous</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">demean_pass</span><span class="p">()</span>
+        <span class="k">while</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">current</span> <span class="o">-</span> <span class="n">previous</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1e-8</span><span class="p">:</span>
+            <span class="n">previous</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">current</span>
+            <span class="n">demean_pass</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">current</span>
 
     <span class="nd">@overload</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">demean</span><span class="p">(</span>  <span class="c1"># numpydoc ignore=GL08</span>
@@ -1363,6 +1422,10 @@
 <span class="sd">        If weights are provided, the values returned will be scaled by</span>
 <span class="sd">        the square root of the weights so that they can be used in WLS</span>
 <span class="sd">        estimation.</span>
+
+<span class="sd">        With ``group="both"``, each variable is demeaned over the rows where</span>
+<span class="sd">        both the variable and the weight are observed. Missing values remain</span>
+<span class="sd">        missing.</span>
 <span class="sd">        """</span>
         <span class="n">group</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">group</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"entity"</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">,</span> <span class="s2">"both"</span><span class="p">):</span>
@@ -1370,7 +1433,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_index</span><span class="p">(</span><span class="o">*</span><span class="p">{</span><span class="s2">"entity"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,),</span> <span class="s2">"time"</span><span class="p">:</span> <span class="p">(</span><span class="mi">1</span><span class="p">,),</span> <span class="s2">"both"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)}[</span><span class="n">group</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="s2">"both"</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">low_memory</span><span class="p">:</span>
-                <span class="n">out_pd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_demean_both</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span>
+                <span class="n">out_pd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_demean_by_sample</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">out_pd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_demean_both_low_mem</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">return_panel</span><span class="p">:</span>
@@ -1390,7 +1453,8 @@
             <span class="n">frame</span><span class="p">:</span> <span class="n">DataFrame</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="n">frame</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"DataFrame"</span><span class="p">,</span> <span class="n">w</span> <span class="o">*</span> <span class="n">frame</span><span class="p">)</span>
             <span class="n">weighted_sum</span><span class="p">:</span> <span class="n">DataFrame</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">)</span>
-            <span class="n">frame</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">w</span>
+            <span class="c1"># A missing value has no weight, so that it is not part of the mean</span>
+            <span class="n">frame</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"DataFrame"</span><span class="p">,</span> <span class="n">w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">notnull</span><span class="p">())</span>
             <span class="n">sum_weights</span><span class="p">:</span> <span class="n">DataFrame</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">)</span>
             <span class="n">group_mu</span> <span class="o">=</span> <span class="n">weighted_sum</span> <span class="o">/</span> <span class="n">sum_weights</span>
             <span class="n">out_df</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span> <span class="o">-</span> <span class="n">group_mu</span><span class="p">)</span>
@@ -1532,7 +1596,8 @@
             <span class="n">frame</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="n">frame</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"DataFrame"</span><span class="p">,</span> <span class="n">w</span> <span class="o">*</span> <span class="n">frame</span><span class="p">)</span>
             <span class="n">weighted_sum</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
-            <span class="n">frame</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">w</span>
+            <span class="c1"># A missing value has no weight, so that it is not part of the mean</span>
+            <span class="n">frame</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"DataFrame"</span><span class="p">,</span> <span class="n">w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="o">.</span><span class="n">notnull</span><span class="p">())</span>
             <span class="n">sum_weights</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
             <span class="n">mu</span> <span class="o">=</span> <span class="n">weighted_sum</span> <span class="o">/</span> <span class="n">sum_weights</span>
 

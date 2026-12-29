@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.results - linearmodels v7.2 (+185)</title>
+        <title>linearmodels.panel.results - linearmodels v7.2 (+246)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+185)
+            linearmodels v7.2 (+246)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+185)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+185)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+246)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+246)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+185)
+    linearmodels v7.2 (+246)
   </label>
   
     <div class="md-nav__source">
@@ -1137,8 +1137,9 @@
 <span class="sd">            Flag indicating whether to include the fitted values. The default</span>
 <span class="sd">            is True. Only used for in-sample values.</span>
 <span class="sd">        effects : bool, optional</span>
-<span class="sd">            Flag indicating whether to include estimated effects. The default</span>
-<span class="sd">            is False. Only used for in-sample values.</span>
+<span class="sd">            Include estimated effects as a separate ``estimated_effects``</span>
+<span class="sd">            column. This does not change the ``fitted_values`` column. The</span>
+<span class="sd">            default is False. Only available for in-sample predictions.</span>
 <span class="sd">        idiosyncratic : bool, optional</span>
 <span class="sd">            Flag indicating whether to include the estimated idiosyncratic</span>
 <span class="sd">            shock. The default is False. Only used for in-sample values.</span>
@@ -1171,6 +1172,11 @@
 
 <span class="sd">        Idiosyncratic errors and effects are not available for out-of-sample</span>
 <span class="sd">        predictions.</span>
+
+<span class="sd">        For in-sample predictions from a model with effects, use</span>
+<span class="sd">        ``result.predict(effects=True)`` and add the ``fitted_values`` and</span>
+<span class="sd">        ``estimated_effects`` columns to include the effects in the fitted</span>
+<span class="sd">        outcome.</span>
 
 <span class="sd">        .. versionchanged:: 7.2</span>
 
@@ -1441,6 +1447,14 @@
 <span class="sd">        parameters, also excluding the constant.  The test statistic is</span>
 <span class="sd">        distributed as :math:`\chi^2_{k}` where k is the number of non-</span>
 <span class="sd">        constant parameters.</span>
+
+<span class="sd">        If the regressors span a constant without a constant column, for example a</span>
+<span class="sd">        dummy for every group, the null is that the fitted values are constant: the</span>
+<span class="sd">        group coefficients are equal and all other coefficients are zero.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+<span class="sd">           With an implicit constant, the test no longer drops one of the</span>
+<span class="sd">           regressors and tests that the others are zero.</span>
 
 <span class="sd">        If ``debiased`` is True, then the Wald statistic is divided by the</span>
 <span class="sd">        number of restrictions and inference is made using an :math:`F_{k,df}`</span>
@@ -2273,6 +2287,14 @@
 <span class="sd">        parameters, also excluding the constant. Let :math:`k` be the number of</span>
 <span class="sd">        non-constant parameters and :math:`T` the number of periods whose</span>
 <span class="sd">        cross-sectional regression is estimated, which is ``df_resid`` plus 1.</span>
+
+<span class="sd">        If the regressors span a constant without a constant column, for example a</span>
+<span class="sd">        dummy for every group, the null is that the fitted values are constant: the</span>
+<span class="sd">        group coefficients are equal and all other coefficients are zero.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+<span class="sd">           With an implicit constant, the test no longer drops one of the</span>
+<span class="sd">           regressors and tests that the others are zero.</span>
 
 <span class="sd">        If ``debiased`` is True, which is the default, the statistic is</span>
 
