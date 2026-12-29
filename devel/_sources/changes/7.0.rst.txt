@@ -75,6 +75,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   never centered the moment conditions, so that the standard errors of the alphas change
   unless ``center`` is False. The other standard errors barely change, and the estimates
   and the J-statistic do not (:issue:`926`).
+- ``cov_type="kernel"`` and ``cov_type="ac"`` of the panel models use the order of the
+  time labels. 7.1 used the order in which the index stores them, so that the standard
+  errors were wrong, without a warning, if it was not the order of time, for example in
+  data from ``pd.concat`` with a dictionary of years that are not in order. The results
+  do not change if the levels of the index are sorted, as they are after ``set_index``
+  or ``sort_index`` (:issue:`963`).
 - ``predict`` of the results of the system models drops the missing out-of-sample
   predictions by default and keeps them with ``missing=True``, as documented. 7.1 kept
   them by default and dropped them with ``missing=True`` (:issue:`928`).
@@ -106,6 +112,10 @@ be added to 7.1. 7.2 also contains the fixes below.
   instruments, which the estimates use. 7.1 tested the unweighted ones, whose condition
   number can differ greatly, so that a model whose weighted instruments are nearly
   collinear was accepted (:issue:`873`).
+- The kappa of LIML is correct if an endogenous regressor is (numerically) a linear
+  combination of the exogenous regressors and instruments. With 2 or more endogenous
+  regressors 7.1 returned a value that was not the kappa of the data, which could be
+  less than 1, and the LIML estimates were wrong (:issue:`823`, :issue:`881`).
 - ``predict`` with ``data`` of a model created with ``from_formula`` builds the
   regressors with the specification of the estimation data. Stateful transforms, such
   as ``center``, ``scale``, ``bs`` and ``poly``, use the mean, scale, knots and

@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.iv.model.IVLIML - linearmodels v7.2 (+262)</title>
+        <title>linearmodels.iv.model.IVLIML - linearmodels v7.2 (+271)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+271)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+271)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+262)
+            linearmodels v7.2 (+271)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+271)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+271)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+262)
+    linearmodels v7.2 (+271)
   </label>
   
     <div class="md-nav__source">
@@ -1955,17 +1955,25 @@ the residuals are collinear does not depend on the units of the variables.
 and then the Anderson-Rubin and Basmann F tests of overidentification of the
 results are an <code class="docutils literal notranslate"><span class="pre">InvalidTestStatistic</span></code>, since they use the estimate of
 <span class="math notranslate nohighlight">\(\kappa\)</span>.</p>
-<p>Two cases are not covered, see <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/823">GH823</a>. An endogenous regressor that is
-exactly a linear combination of the exogenous regressors and instruments has
-residuals that are only rounding error, and so does <span class="math notranslate nohighlight">\(\kappa\)</span>. With 2 or
-more endogenous regressors, <span class="math notranslate nohighlight">\(\kappa\)</span> loses accuracy, and the estimate can
-fail, if the variables are on very different scales.</p>
+<p>An endogenous regressor that is (numerically) a linear combination of the
+exogenous regressors and instruments is its own instrument, and it is treated as
+an exogenous regressor when <span class="math notranslate nohighlight">\(\kappa\)</span> is computed, which does not change
+<span class="math notranslate nohighlight">\(\kappa\)</span>. With <code class="docutils literal notranslate"><span class="pre">method=&quot;pinv&quot;</span></code> and 2 or more endogenous regressors,
+<span class="math notranslate nohighlight">\(\kappa\)</span> loses accuracy, and the estimate can fail, if the variables are
+on very different scales; <code class="docutils literal notranslate"><span class="pre">method=&quot;qr&quot;</span></code> does not depend on the units of the
+variables (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/823">GH823</a>).</p>
 <div class="admonition versionchanged">
 <p class="admonition-title"><span class="versionmodified changed">Changed in version 7.1: </span>A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> is raised if <span class="math notranslate nohighlight">\(\kappa\)</span> is not defined. Earlier versions
 used the rounding error of the singular cross product, for example 0.8125
 instead of 1 in a just-identified model with 3 observations, a constant, one
 endogenous regressor and one instrument. It was NaN on some platforms, with
 the estimates and their covariance, and a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> was emitted.</p>
+</div>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>An endogenous regressor that is (numerically) a linear combination of the
+exogenous regressors and instruments is treated as exogenous when
+<span class="math notranslate nohighlight">\(\kappa\)</span> is computed. With 2 or more endogenous regressors, 7.1 used the
+rounding error of its residuals, and <span class="math notranslate nohighlight">\(\kappa\)</span> was not that of the data.</p>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">method</span></code> of <code class="docutils literal notranslate"><span class="pre">fit</span></code> is described in the Notes of <a class="reference internal" href="linearmodels.iv.model.IV2SLS.html#linearmodels.iv.model.IV2SLS" title="linearmodels.iv.model.IV2SLS (Python class) — Estimation of IV models using two-stage least squares."><code class="xref py py-class docutils literal notranslate"><span class="pre">IV2SLS</span></code></a>.</p>
 <div class="admonition versionadded">

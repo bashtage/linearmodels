@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.data - linearmodels v7.2 (+262)</title>
+        <title>linearmodels.panel.data - linearmodels v7.2 (+271)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+271)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+271)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+262)
+            linearmodels v7.2 (+271)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+262)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+262)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+271)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+271)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+262)
+    linearmodels v7.2 (+271)
   </label>
   
     <div class="md-nav__source">
@@ -547,6 +547,7 @@
     <span class="n">MultiIndex</span><span class="p">,</span>
     <span class="n">Series</span><span class="p">,</span>
     <span class="n">concat</span><span class="p">,</span>
+    <span class="n">factorize</span><span class="p">,</span>
     <span class="n">get_dummies</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pandas.api.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_datetime64_any_dtype</span><span class="p">,</span> <span class="n">is_numeric_dtype</span><span class="p">,</span> <span class="n">is_string_dtype</span>
@@ -1129,10 +1130,17 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        ndarray</span>
-<span class="sd">            2d array containing time ids corresponding to the dataframe view.</span>
+<span class="sd">            2d array containing time ids corresponding to the dataframe view. The</span>
+<span class="sd">            ids are in the order of time.</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               The ids were in the order in which the index stores the time labels,</span>
+<span class="sd">               which is not always the order of time.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_index</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">codes</span><span class="p">[</span><span class="mi">1</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="c1"># The codes of the index can't be used, since its levels may not be sorted</span>
+        <span class="k">return</span> <span class="n">factorize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">get_level_values</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">sort</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="mi">0</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_demean_by_sample</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
