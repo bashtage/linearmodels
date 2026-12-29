@@ -821,7 +821,20 @@ def test_system_r2_direct():
     ref = reference_mcelroy(res.resids, y, res.sigma)
     assert_allclose(ref, res.system_rsquared.mcelroy)
     ref = reference_berndt(res.resids, y)
-    assert_allclose(ref, res.system_rsquared.berndt, atol=1e-3, rtol=1e-3)
+    assert_allclose(ref, res.system_rsquared.berndt)
+
+
+@pytest.mark.parametrize("debiased", [False, True])
+@pytest.mark.parametrize("weights", [np.ones(4), np.arange(1, 5)])
+def test_berndt_r2_with_supplied_sigma(debiased, weights):
+    y = np.array([0, 2, 1, 5])
+    x = np.column_stack((np.ones(4), np.arange(4)))
+    eqns = {"eq": {"dependent": y, "exog": x, "weights": weights}}
+    res = SUR(eqns, sigma=[[10.0]]).fit(method="gls", debiased=debiased)
+
+    # With one equation, the determinant ratio reduces to the WLS R-squared.
+    expected = sm.WLS(y, x, weights=weights).fit().rsquared
+    assert_allclose(res.system_rsquared.berndt, expected)
 
 
 @pytest.mark.parametrize("method", ["ols", "gls"])
