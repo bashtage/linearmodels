@@ -68,6 +68,7 @@ Generalized Method of Moments (GMM)
    GMMHomoskedasticCovariance
    GMMHeteroskedasticCovariance
    GMMKernelCovariance
+   GMMClusteredCovariance
 
 GMM Moment Weighting
 --------------------
@@ -83,3 +84,4 @@ GMM Moment Weighting
    HomoskedasticWeightMatrix
    HeteroskedasticWeightMatrix
    KernelWeightMatrix
+   OneWayClusteredWeightMatrix

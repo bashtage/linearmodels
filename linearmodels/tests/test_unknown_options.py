@@ -131,15 +131,6 @@ SYSTEM_COV_TYPES = [
     "robust",
     "unadjusted",
 ]
-# IVSystemGMM does not support clustered estimators
-SYSTEM_GMM_TYPES = [
-    "hac",
-    "heteroskedastic",
-    "homoskedastic",
-    "kernel",
-    "robust",
-    "unadjusted",
-]
 ASSET_PRICING_COV_TYPES = ["heteroskedastic", "kernel", "robust"]
 
 
@@ -415,14 +406,14 @@ SITES = {
         SYSTEM_COV_TYPES,
     ),
     "IVSystemGMM(weight_type)": Site(
-        lambda d, v: IVSystemGMM(d.iv_equations, weight_type=v),
+        lambda d, v: IVSystemGMM(d.iv_equations, weight_type=v, **cluster_config(d, v)),
         "weight_type",
-        SYSTEM_GMM_TYPES,
+        SYSTEM_COV_TYPES,
     ),
     "IVSystemGMM.fit(cov_type)": Site(
         lambda d, v: IVSystemGMM(d.iv_equations).fit(cov_type=v),
         "cov_type",
-        SYSTEM_GMM_TYPES,
+        SYSTEM_COV_TYPES,
     ),
     # asset_pricing/covariance.py, which the system models use for their kernels
     "SUR.fit(cov_type='kernel', kernel)": Site(
@@ -511,25 +502,6 @@ def test_every_listed_name_is_accepted(inputs, site, name):
     # The message lists what the lookup accepts. A name that is listed and rejected, or
     # that is accepted and not listed, would make the message wrong
     site.call(inputs, name)
-
-
-def test_iv_system_gmm_with_clustered_weights(inputs):
-    # The IVSystemGMM does not support clustered weights, which was reported as a
-    # KeyError for both the weights and the covariance
-    clusters = inputs.clusters
-    check_error(
-        lambda: IVSystemGMM(inputs.iv_equations, weight_type="clustered"),
-        "weight_type",
-        "clustered",
-        SYSTEM_GMM_TYPES,
-    )
-    model = IVSystemGMM(inputs.iv_equations)
-    check_error(
-        lambda: model.fit(cov_type="clustered", clusters=clusters),
-        "cov_type",
-        "clustered",
-        SYSTEM_GMM_TYPES,
-    )
 
 
 def test_case_of_the_names_of_the_system_models(inputs):
