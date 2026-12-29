@@ -14,6 +14,7 @@ from linearmodels.iv.covariance import (
     kernel_weight_parzen,
     kernel_weight_quadratic_spectral,
 )
+from linearmodels.iv.model import IV2SLS
 from linearmodels.shared.covariance import cov_kernel
 from linearmodels.shared.utility import AttrDict
 from linearmodels.tests.iv._utility import generate_data
@@ -374,3 +375,39 @@ def test_clustered_extra_df(data):
         data.x, data.y, data.z, data.params, clusters=clusters, extra_df=7
     )
     assert_allclose(c3.cov, plain.cov)
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        HomoskedasticCovariance,
+        HeteroskedasticCovariance,
+        KernelCovariance,
+        ClusteredCovariance,
+    ],
+)
+@pytest.mark.parametrize("nobs", [3, 2])
+def test_debiased_insufficient_df_no_extra_df(cls, nobs):
+    rng = np.random.default_rng(12345)
+    nvar = 3
+    x = rng.standard_normal((nobs, nvar))
+    y = rng.standard_normal((nobs, 1))
+    z = x.copy()
+    params = np.ones((nvar, 1))
+    options = {"bandwidth": 0} if cls is KernelCovariance else {}
+    with pytest.raises(
+        ValueError,
+        match=rf"needs more observations \({nobs}\) than the {nvar} columns of x\.$",
+    ):
+        cls(x, y, z, params, debiased=True, method="pinv", **options)
+    c = cls(x, y, z, params, debiased=False, method="pinv", **options)
+    assert c.debiased is False
+
+
+def test_iv2sls_debiased_saturated_raises():
+    rng = np.random.default_rng(12345)
+    x = rng.standard_normal((3, 3))
+    y = rng.standard_normal((3, 1))
+    mod = IV2SLS(y, x, None, None)
+    with pytest.raises(ValueError, match=r"needs more observations"):
+        mod.fit(cov_type="unadjusted", debiased=True, method="qr")
