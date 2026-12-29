@@ -54,9 +54,33 @@ Covariance Estimation
 .. autosummary::
    :toctree: utility/
 
+   clip_negative_eigenvalues
    cov_cluster
    cov_kernel
    group_debias_coefficient
+
+
+Negative Variances
+------------------
+
+.. currentmodule:: linearmodels.shared.exceptions
+
+The two-way clustered covariance of the panel models, of ``IV2SLS``, ``IVLIML``,
+``OLS`` and ``AbsorbingLS``, and of ``SUR`` and ``IV3SLS`` is not guaranteed to be
+positive semi-definite, and in small samples a variance can be negative. If it is not
+positive semi-definite, one :class:`NegativeVarianceWarning` is issued when it is
+estimated, by ``fit`` or, in the panel models, by the ``cov`` of the results. It
+suggests ``fix_psd=True`` and names the parameters whose variances are negative, whose
+standard errors, t-statistics and p-values are NaN. Fitting with ``fix_psd=True`` sets
+the negative eigenvalues of the covariance to zero, see
+:func:`~linearmodels.shared.covariance.clip_negative_eigenvalues`, and the warning then
+says so. The eigenvalues
+depend on the units of the regressors, so the standard errors that ``fix_psd=True``
+gives change if a regressor is rescaled, and a variance that was negative can become
+zero.
+
+.. autoclass:: linearmodels.shared.exceptions.NegativeVarianceWarning
+   :show-inheritance:
 
 
 Missing Values

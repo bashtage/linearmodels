@@ -92,7 +92,9 @@ class _CommonResults(_SummaryStr):
     @property
     def std_errors(self) -> Series:
         """Estimated parameter standard errors."""
-        std_errors = np.sqrt(np.diag(self.cov))
+        # A negative variance has already been reported by fit
+        with np.errstate(invalid="ignore"):
+            std_errors = np.sqrt(np.diag(self.cov))
         return Series(std_errors, index=self._param_names, name="stderr")
 
     @property

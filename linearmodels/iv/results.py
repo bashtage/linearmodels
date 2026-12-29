@@ -10,6 +10,7 @@ from collections.abc import Sequence
 import datetime as dt
 from functools import cached_property
 from typing import Any, Literal, Union
+import warnings
 
 from numpy import (
     array,
@@ -17,9 +18,11 @@ from numpy import (
     c_,
     diag,
     empty,
+    errstate,
     isfinite,
     isnan,
     log,
+    nan,
     ndarray,
     ones,
     outer,
@@ -45,6 +48,8 @@ from linearmodels.iv.covariance import (
 )
 from linearmodels.iv.data import IVData, IVDataLike
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
+from linearmodels.shared.covariance import _is_singular
+from linearmodels.shared.exceptions import NegativeVarianceWarning
 from linearmodels.shared.hypotheses import (
     InvalidTestStatistic,
     WaldTestStatistic,
@@ -287,7 +292,9 @@ class _LSModelResultsBase(_SummaryStr):
     @cached_property
     def std_errors(self) -> Series:
         """Estimated parameter standard errors."""
-        std_errors = sqrt(diag(self.cov))
+        # A negative variance has already been reported by fit
+        with errstate(invalid="ignore"):
+            std_errors = sqrt(diag(self.cov))
         return Series(std_errors, index=self._vars, name="stderr")
 
     @cached_property
@@ -1176,8 +1183,12 @@ class FirstStageResults(_SummaryStr):
             params = full.params.to_numpy()[-nz:]
             params = params[:, None]
             c = asarray(full.cov)[-nz:, -nz:]
-            stat = params.T @ inv(c) @ params
-            stat = float(stat.squeeze())
+            if _is_singular(c):
+                # A two-way clustered covariance whose negative eigenvalues were
+                # set to zero (fix_psd=True) can be singular
+                stat = nan
+            else:
+                stat = float((params.T @ inv(c) @ params).squeeze())
             if full.cov_type in ("homoskedastic", "unadjusted"):
                 df_denom = full.df_resid
                 stat /= params.shape[0]
@@ -1410,6 +1421,9 @@ class IVResults(_CommonIVResults):
             regressor and one excluded instrument, or the level is unsupported.
             The covariance must be unadjusted, heteroskedasticity-robust,
             clustered or kernel (HAC), with ``debiased=False``.
+            It is also raised if the first-stage variance of the instrument is
+            negative, which is possible with two-way clusters, whether or not
+            ``fix_psd`` is True.
 
         See Also
         --------
@@ -1476,6 +1490,13 @@ class IVResults(_CommonIVResults):
 
         name = self.model.endog.cols[0]
         first_stage = self.first_stage.individual[str(name)]
+        check = getattr(first_stage._cov_estimator, "_psd_check", None)
+        if check is not None and check.negative[-1]:
+            # Setting the negative eigenvalues to zero makes F arbitrarily large
+            raise ValueError(
+                "tF inference requires a positive first-stage variance of the "
+                "instrument, but its two-way clustered estimate is negative."
+            )
         estimate = float(self.params.iloc[-1])
         first_t = float(first_stage.tstats.iloc[-1])
         critical = _tf_critical_value(first_t * first_t, level)
@@ -1599,11 +1620,15 @@ class IVResults(_CommonIVResults):
             columns=self.model.exog.cols + self.model.instruments.cols,
         )
         mod = _OLS(y0, exog_instr, weights=self.model.weights)
-        res = mod.fit(
-            cov_type=self.cov_type,
-            method=self._numerical_method,
-            **self.cov_config,
-        )
+        with warnings.catch_warnings():
+            # A two-way clustered covariance that is not positive semi-definite
+            # makes the test invalid below, which says so
+            warnings.simplefilter("ignore", NegativeVarianceWarning)
+            res = mod.fit(
+                cov_type=self.cov_type,
+                method=self._numerical_method,
+                **self.cov_config,
+            )
         ninstr = self.model.instruments.shape[1]
         params = asarray(res.params.to_numpy()[-ninstr:], dtype=float)
         cov = res.cov.to_numpy()[-ninstr:, -ninstr:]

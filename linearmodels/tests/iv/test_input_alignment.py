@@ -28,7 +28,7 @@ from linearmodels.iv import (
 )
 from linearmodels.iv.data import IVData
 from linearmodels.iv.model import _OLS
-from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 
 NOBS = 120
 ESTIMATORS = [IV2SLS, IVLIML, IVGMM, IVGMMCUE, IVJIVE]
@@ -640,8 +640,12 @@ def test_two_way_clusters(simple, cls):
     second = pd.Series(rng.integers(0, 7, NOBS), index=simple.index, name="cl2")
     clusters = pd.concat([simple.clusters, second], axis=1)
     mod = build(cls, simple)
-    res = mod.fit(cov_type="clustered", clusters=clusters)
-    raw = mod.fit(cov_type="clustered", clusters=clusters.to_numpy())
+    # The two-way clustered covariance is not positive semi-definite
+    not_psd = "not positive semi-definite"
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        res = mod.fit(cov_type="clustered", clusters=clusters)
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        raw = mod.fit(cov_type="clustered", clusters=clusters.to_numpy())
     assert_allclose(res.cov, raw.cov)
     with pytest.raises(ValueError, match="row index of clusters"):
         mod.fit(cov_type="clustered", clusters=reverse(clusters))
@@ -649,7 +653,8 @@ def test_two_way_clusters(simple, cls):
         mod.fit(cov_type="clustered", clusters=relabel(clusters))
     # The columns are names, and do not need to match anything
     unnamed = pd.DataFrame(clusters.to_numpy(), columns=["a", "b"])
-    res = mod.fit(cov_type="clustered", clusters=unnamed)
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        res = mod.fit(cov_type="clustered", clusters=unnamed)
     assert_allclose(res.cov, raw.cov)
 
 

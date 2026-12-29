@@ -21,6 +21,7 @@ from linearmodels.panel.covariance import HomoskedasticCovariance
 from linearmodels.panel.data import PanelDataLike
 from linearmodels.shared.alignment import same_labels
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
+from linearmodels.shared.exceptions import negative_variance_warning
 from linearmodels.shared.hypotheses import (
     InapplicableTestStatistic,
     InvalidTestStatistic,
@@ -97,14 +98,23 @@ class PanelResults(_SummaryStr):
     @cached_property
     def cov(self) -> DataFrame:
         """Estimated covariance of parameters."""
-        return DataFrame(
+        cov = DataFrame(
             self._deferred_cov(), columns=self._var_names, index=self._var_names
         )
+        # The check of a two-way clustered covariance, set when it is estimated
+        estimator = getattr(self._deferred_cov, "__self__", None)
+        psd_check = getattr(estimator, "_psd_check", None)
+        # Reported to the caller of cov, past cached_property
+        negative_variance_warning(cov.index, psd_check, stacklevel=3)
+        return cov
 
     @property
     def std_errors(self) -> Series:
         """Estimated parameter standard errors."""
-        return Series(np.sqrt(np.diag(self.cov)), self._var_names, name="std_error")
+        # A negative variance has already been reported by cov
+        with np.errstate(invalid="ignore"):
+            std_errors = np.sqrt(np.diag(self.cov))
+        return Series(std_errors, self._var_names, name="std_error")
 
     @property
     def tstats(self) -> Series:
