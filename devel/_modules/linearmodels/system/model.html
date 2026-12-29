@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system.model - linearmodels v7.2 (+271)</title>
+        <title>linearmodels.system.model - linearmodels v7.2 (+274)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+271)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+271)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+274)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+274)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+271)
+            linearmodels v7.2 (+274)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+271)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+271)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+274)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+274)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+271)
+    linearmodels v7.2 (+274)
   </label>
   
     <div class="md-nav__source">
@@ -1890,12 +1890,21 @@
             <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">weights</span><span class="p">))</span>
             <span class="k">for</span> <span class="n">weights</span> <span class="ow">in</span> <span class="n">w</span>
         <span class="p">]</span>
-        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"ols"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"ols"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">full_cov</span><span class="p">:</span>
+            <span class="c1"># Diagonal GLS on equation-specific constants is equivalent to OLS,</span>
+            <span class="c1"># so avoid inverting a diagonal covariance that may contain zeros.</span>
             <span class="n">est_sigma</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">wy</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>  <span class="c1"># gls</span>
             <span class="n">est_sigma</span> <span class="o">=</span> <span class="n">sigma</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">full_cov</span><span class="p">:</span>
-                <span class="n">est_sigma</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">est_sigma</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">covariance_is_definite</span><span class="p">(</span><span class="n">est_sigma</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">Series</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"mcelroy"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span>
+                    <span class="s2">"berndt"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span>
+                    <span class="s2">"judge"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span>
+                    <span class="s2">"dhrymes"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
         <span class="n">est_sigma_inv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">inv</span><span class="p">(</span><span class="n">est_sigma</span><span class="p">))</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="n">wy</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">wy</span><span class="p">)</span>
