@@ -28,6 +28,7 @@ from linearmodels.panel.model import (
     PooledOLS,
     RandomEffects,
 )
+from linearmodels.panel.utility import AbsorbingEffectWarning
 from linearmodels.tests._utility import warns_if_missing
 from linearmodels.tests.panel._utility import datatypes, generate_data
 
@@ -375,3 +376,167 @@ def test_escaped_variable_name():
     mod = PanelOLS.from_formula("`var a` ~ 1", data=data)
     res = mod.fit()
     assert_allclose(res.params, data.mean(axis=0))
+
+
+@pytest.mark.parametrize("const", [False, True])
+@pytest.mark.parametrize(
+    ("effects", "absorbed_col"),
+    [
+        ("EntityEffects", "entity_const"),
+        ("TimeEffects", "time_const"),
+        ("EntityEffects + TimeEffects", "both_absorbed"),
+    ],
+)
+def test_panel_ols_formula_drop_absorbed_predict(const, effects, absorbed_col):
+    rng = np.random.default_rng(42)
+    nentity, ntime = 15, 6
+    index = MultiIndex.from_product(
+        [np.arange(nentity), np.arange(ntime)], names=["entity", "time"]
+    )
+    entity_val = rng.standard_normal(nentity)[index.codes[0]]
+    time_val = rng.standard_normal(ntime)[index.codes[1]]
+    x1 = rng.standard_normal(len(index))
+    x2 = rng.standard_normal(len(index))
+    y = 0.7 * x1 - 0.4 * x2 + entity_val + time_val + rng.standard_normal(len(index))
+    df = DataFrame(
+        {
+            "y": y,
+            "x1": x1,
+            "x2": x2,
+            "entity_const": entity_val,
+            "time_const": time_val,
+            "both_absorbed": entity_val + time_val,
+        },
+        index=index,
+    )
+
+    intercept = "1 + " if const else ""
+    formula = f"y ~ {intercept}x1 + {absorbed_col} + x2 + {effects}"
+    ref_formula = f"y ~ {intercept}x1 + x2 + {effects}"
+
+    mod = PanelOLS.from_formula(formula, df, drop_absorbed=True)
+    with pytest.warns(AbsorbingEffectWarning, match=absorbed_col):
+        res = mod.fit()
+    ref = PanelOLS.from_formula(ref_formula, df).fit()
+
+    expected_vars = (["Intercept"] if const else []) + ["x1", "x2"]
+    assert list(res.params.index) == expected_vars
+    assert_allclose(res.params, ref.params, rtol=1e-10)
+
+    # In-sample prediction via data=
+    in_sample = res.predict(data=df)
+    assert_allclose(in_sample.values, res.fitted_values.values, rtol=1e-10)
+    assert_frame_equal(in_sample, ref.predict(data=df), atol=1e-10, rtol=1e-10)
+
+    # Out-of-sample prediction via data= (without dependent column)
+    new_index = MultiIndex.from_product(
+        [np.arange(nentity, nentity + 4), np.arange(ntime, ntime + 3)],
+        names=["entity", "time"],
+    )
+    new_df = DataFrame(
+        {
+            "x1": rng.standard_normal(len(new_index)),
+            "x2": rng.standard_normal(len(new_index)),
+            "entity_const": rng.standard_normal(len(new_index)),
+            "time_const": rng.standard_normal(len(new_index)),
+            "both_absorbed": rng.standard_normal(len(new_index)),
+        },
+        index=new_index,
+    )
+    oos = res.predict(data=new_df)
+    ref_oos = ref.predict(data=new_df)
+    assert_frame_equal(oos, ref_oos, atol=1e-10, rtol=1e-10)
+
+    # Direct model.predict with Series and ndarray params
+    assert_frame_equal(mod.predict(res.params, data=new_df), ref_oos, atol=1e-10)
+    assert_frame_equal(
+        mod.predict(res.params.to_numpy(), data=new_df), ref_oos, atol=1e-10
+    )
+
+    # Out-of-sample prediction via exog= with retained columns still agrees
+    new_exog = new_df[["x1", "x2"]].copy()
+    if const:
+        new_exog.insert(0, "Intercept", 1.0)
+    assert_frame_equal(res.predict(exog=new_exog), ref_oos, atol=1e-10, rtol=1e-10)
+
+
+def test_panel_ols_formula_drop_absorbed_predict_categorical_and_transform():
+    rng = np.random.default_rng(123)
+    nentity, ntime = 12, 5
+    index = MultiIndex.from_product(
+        [np.arange(nentity), np.arange(ntime)], names=["entity", "time"]
+    )
+    groups = np.array(["a", "b", "c"])[index.codes[0] % 3]
+    x1 = rng.standard_normal(len(index))
+    entity_val = rng.standard_normal(nentity)[index.codes[0]]
+    y = 1.2 * x1 + entity_val + rng.standard_normal(len(index))
+    df = DataFrame({"y": y, "x1": x1, "entity_cat": groups}, index=index)
+
+    mod = PanelOLS.from_formula(
+        "y ~ 1 + center(x1) + C(entity_cat) + EntityEffects", df, drop_absorbed=True
+    )
+    with pytest.warns(AbsorbingEffectWarning, match=r"C\(entity_cat\)"):
+        res = mod.fit()
+    ref = PanelOLS.from_formula("y ~ 1 + center(x1) + EntityEffects", df).fit()
+
+    assert list(res.params.index) == ["Intercept", "center(x1)"]
+    assert_allclose(res.predict(data=df).values, res.fitted_values.values, rtol=1e-10)
+
+    new_index = MultiIndex.from_product(
+        [np.arange(nentity, nentity + 3), np.arange(ntime, ntime + 2)],
+        names=["entity", "time"],
+    )
+    new_df = DataFrame(
+        {
+            "x1": rng.standard_normal(len(new_index)),
+            "entity_cat": np.array(["a", "b", "c"])[np.arange(len(new_index)) % 3],
+        },
+        index=new_index,
+    )
+    assert_frame_equal(
+        res.predict(data=new_df), ref.predict(data=new_df), atol=1e-10, rtol=1e-10
+    )
+
+
+def test_panel_ols_formula_drop_absorbed_predict_validation():
+    rng = np.random.default_rng(7)
+    nentity, ntime = 10, 5
+    index = MultiIndex.from_product(
+        [np.arange(nentity), np.arange(ntime)], names=["entity", "time"]
+    )
+    entity_val = rng.standard_normal(nentity)[index.codes[0]]
+    df = DataFrame(
+        {
+            "y": rng.standard_normal(len(index)),
+            "x1": rng.standard_normal(len(index)),
+            "x2": rng.standard_normal(len(index)),
+            "absorbed": entity_val,
+        },
+        index=index,
+    )
+
+    mod = PanelOLS.from_formula(
+        "y ~ 1 + x1 + absorbed + EntityEffects", df, drop_absorbed=True
+    )
+    with pytest.warns(AbsorbingEffectWarning, match="absorbed"):
+        res = mod.fit()
+
+    # Passing full pre-drop exog matrix directly must still raise
+    full_exog = df[["x1", "absorbed"]].copy()
+    full_exog.insert(0, "Intercept", 1.0)
+    with pytest.raises(ValueError, match=r"exog does not have the correct number"):
+        res.predict(exog=full_exog)
+
+    # Mismatched params lengths with data= must still raise
+    with pytest.raises(ValueError, match=r"exog does not have the correct number"):
+        mod.predict(np.ones(3), data=df)
+    with pytest.raises(ValueError, match=r"exog does not have the correct number"):
+        mod.predict(np.ones(1), data=df)
+    with pytest.raises(ValueError, match=r"exog does not have the correct number"):
+        mod.predict(pd.Series([1.0], index=["x1"]), data=df)
+
+    # When no variables were absorbed, a subset Series of params must still raise
+    ref_mod = PanelOLS.from_formula("y ~ 1 + x1 + x2 + EntityEffects", df)
+    ref_mod.fit()
+    with pytest.raises(ValueError, match=r"exog does not have the correct number"):
+        ref_mod.predict(pd.Series([1.0, 2.0], index=["Intercept", "x1"]), data=df)

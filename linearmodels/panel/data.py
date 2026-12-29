@@ -18,6 +18,7 @@ from pandas import (
     MultiIndex,
     Series,
     concat,
+    factorize,
     get_dummies,
 )
 from pandas.api.types import is_datetime64_any_dtype, is_numeric_dtype, is_string_dtype
@@ -586,10 +587,78 @@ class PanelData:
         Returns
         -------
         ndarray
-            2d array containing time ids corresponding to the dataframe view.
+            2d array containing time ids corresponding to the dataframe view. The
+            ids are in the order of time.
+
+            .. versionchanged:: 7.2
+
+               The ids were in the order in which the index stores the time labels,
+               which is not always the order of time.
         """
         self._check_index(1)
-        return np.asarray(self.index.codes[1])[:, None]
+        # The codes of the index can't be used, since its levels may not be sorted
+        return factorize(self.index.get_level_values(1), sort=True)[0][:, None]
+
+    def _demean_by_sample(
+        self,
+        weights: PanelData | None,
+        groups: linearmodels.typing.data.AnyArray | None = None,
+    ) -> PanelData:
+        """Use the same rows for a variable, its group indicators and its weights."""
+        missing = self._frame.isna().to_numpy(dtype=bool)
+        weight_frame = None if weights is None else weights.dataframe
+        if weight_frame is not None:
+            nrows, ncols = weight_frame.shape
+            if nrows != len(self.index) or ncols not in (1, self.nvar):
+                raise ValueError(
+                    "weights must have the same number of rows as the data and "
+                    "either one column or one column per variable"
+                )
+            missing = missing | weight_frame.isna().to_numpy()
+        # Sharing a dummy regression requires both the same sample and the
+        # same weights. Iterative demeaning can use a weight per variable.
+        if groups is None and weight_frame is not None and weight_frame.shape[1] > 1:
+            samples = [[i] for i in range(self.nvar)]
+        elif not missing.any():
+            if groups is None:
+                return self._demean_both(weights)
+            out = self._general_demean(self._frame, groups, weight_frame)
+            return PanelData(
+                DataFrame(out, index=self.index, columns=self._frame.columns),
+                convert_dummies=False,
+                copy=False,
+            )
+        else:
+            by_mask: dict[bytes, list[int]] = {}
+            for i, mask in enumerate(np.packbits(missing, axis=0).T):
+                by_mask.setdefault(mask.tobytes(), []).append(i)
+            samples = list(by_mask.values())
+
+        out = np.full(self._frame.shape, np.nan)
+        for cols in samples:
+            rows = ~missing[:, cols[0]]
+            if not rows.any():
+                continue
+            frame = self._frame.iloc[rows, cols]
+            w = None
+            if weight_frame is not None:
+                wcols = [0] if weight_frame.shape[1] == 1 else cols
+                w = weight_frame.iloc[rows, wcols]
+            if groups is None:
+                data = PanelData(frame, convert_dummies=False, copy=False)
+                wt = (
+                    None
+                    if w is None
+                    else PanelData(w, convert_dummies=False, copy=False)
+                )
+                out[np.ix_(rows, cols)] = data._demean_both(wt).values2d
+            else:
+                out[np.ix_(rows, cols)] = self._general_demean(frame, groups[rows], w)
+        return PanelData(
+            DataFrame(out, index=self.index, columns=self._frame.columns),
+            convert_dummies=False,
+            copy=False,
+        )
 
     def _demean_both_low_mem(self, weights: PanelData | None) -> PanelData:
         groups = PanelData(
@@ -647,7 +716,13 @@ class PanelData:
         ----------
         groups : PanelData or array_like
             Arrays with the same size containing group identifiers. Input that
-            is not a PanelData is converted with ``PanelData``.
+            is not a PanelData is converted with ``PanelData``. Numeric group
+            labels are used as they are and are not converted to integers.
+
+            .. versionchanged:: 7.2
+
+               Non-integer group labels are no longer truncated, and missing
+               group labels raise a ``ValueError``.
         weights : PanelData, optional
             Weights to use in the weighted demeaning. If not provided, the
             observations have equal weights.
@@ -657,15 +732,27 @@ class PanelData:
         PanelData
             Weighted, demeaned data according to groups.
 
+        Raises
+        ------
+        ValueError
+            If groups contains a missing value.
+
         Notes
         -----
-        Iterates until convergence.
+        Iterates until convergence. At least one group is required when the
+        data have variables. Each variable is demeaned over the rows where
+        both the variable and the weight are observed. Missing values remain
+        missing.
         """
         if not isinstance(groups, PanelData):
             groups = PanelData(groups)
+        if groups.isnull.any():
+            raise ValueError("groups must not contain missing values")
         if self._frame.shape[1] == 0:
             # There are no variables to demean
             return PanelData(self._frame.copy())
+        if groups.nvar == 0:
+            raise ValueError("groups must contain at least one variable")
         if weights is None:
             weights = PanelData(
                 DataFrame(
@@ -674,81 +761,63 @@ class PanelData:
                     columns=["weights"],
                 )
             )
-        groups = groups.values2d.astype(np.int64, copy=False)
+        groups = groups.values2d
 
-        weight_sum: dict[int, Series | DataFrame] = {}
+        return self._demean_by_sample(weights, groups)
 
-        def weighted_group_mean(
-            df: pd.DataFrame,
-            weights: pd.DataFrame,
-            root_w: linearmodels.typing.data.Float64Array,
-            level: int,
-        ) -> linearmodels.typing.data.Float64Array:
-            scaled_df = cast("DataFrame", root_w * df)
-            num = scaled_df.groupby(level=level).transform("sum")
-            if level in weight_sum:
-                denom = np.asarray(weight_sum[level])
-            else:
-                denom_df = weights.groupby(level=level).transform("sum")
-                weight_sum[level] = denom_df
-                denom = np.asarray(denom_df)
-            return np.asarray(num) / denom
+    @staticmethod
+    def _general_demean(
+        frame: DataFrame,
+        groups: linearmodels.typing.data.AnyArray,
+        weights: DataFrame | None,
+    ) -> linearmodels.typing.data.Float64Array:
+        # general_demean supplies unit weights for unweighted data.
+        assert weights is not None
+        values = np.asarray(frame, dtype=np.float64)
+        w = np.asarray(weights, dtype=np.float64)
+        root_w = np.sqrt(w)
+        current = root_w * values
+        # Factorize once so codes index the sorted group sums directly.
+        # Cache one denominator per group instead of one per observation.
+        codes = [pd.factorize(group)[0] for group in groups.T]
+        weights_df = DataFrame(w, copy=False)
+        weight_sums = [weights_df.groupby(code).sum().to_numpy() for code in codes]
 
-        def demean_pass(
-            frame: pd.DataFrame,
-            weights: pd.DataFrame,
-            root_w: linearmodels.typing.data.Float64Array,
-        ) -> DataFrame:
-            levels = groups.shape[1]
-            for level in range(levels):
-                mu = weighted_group_mean(frame, weights, root_w, level)
-                if level == 0:
-                    frame = frame - root_w * mu
-                else:
-                    frame -= root_w * mu
+        def demean_pass() -> None:
+            for code, denom in zip(codes, weight_sums, strict=True):
+                num = (
+                    DataFrame(root_w * current, copy=False)
+                    .groupby(code)
+                    .sum()
+                    .to_numpy()
+                )
+                current[:] -= root_w * (num / denom)[code]
 
-            return frame
+        if len(codes) == 1 or len(frame) == 1:
+            demean_pass()
+            return current
 
-        # Swap out the index for better performance
-        init_index = DataFrame(groups)
-        init_index = init_index.set_index(list(init_index.columns))
-
-        root_w = cast(
-            "linearmodels.typing.data.Float64Array", np.sqrt(weights.values2d)
-        )
-        weights_df = DataFrame(weights.values2d, index=init_index.index)
-        wframe = cast("DataFrame", root_w * self._frame)
-        wframe.index = init_index.index
-
-        previous = wframe
-        current: pd.DataFrame = demean_pass(previous, weights_df, root_w)
-        if groups.shape[1] == 1:
-            current.index = self._frame.index
-            return PanelData(current)
-
-        exclude = np.ptp(np.asarray(self._frame), 0) == 0
-        max_rmse = np.sqrt(np.asarray(self._frame).var(0).max())
-        scale = np.require(self._frame.std(), requirements="W")
+        exclude = np.ptp(values, 0) == 0
+        max_rmse = np.sqrt(values.var(0).max())
+        scale = np.require(DataFrame(values, copy=False).std(), requirements="W")
         exclude = exclude | (scale < 1e-14 * max_rmse)
-        replacement = cast(
-            "linearmodels.typing.data.Float64Array", np.maximum(scale, 1)
-        )
-        scale[exclude] = replacement[exclude]
-        scale = scale[None, :]
+        scale[exclude] = np.maximum(scale[exclude], 1)
 
-        while np.max(np.abs(np.asarray(current) - np.asarray(previous)) / scale) > 1e-8:
-            previous = current
-            current = demean_pass(previous, weights_df, root_w)
-        current.index = self._frame.index
-
-        return PanelData(current)
+        previous = current.copy()
+        demean_pass()
+        while np.max(np.abs(current - previous) / scale) > 1e-8:
+            previous[:] = current
+            demean_pass()
+        return current
 
     @overload
     def demean(  # numpydoc ignore=GL08
         self,
-        group: Literal["entity", "time", "both"],
+        group: Literal["entity", "time", "both"] = ...,
+        weights: PanelData | None = ...,
         *,
         return_panel: Literal[False],
+        low_memory: bool = ...,
     ) -> linearmodels.typing.data.Float64Array: ...
 
     @overload
@@ -766,6 +835,7 @@ class PanelData:
         group: Literal["entity", "time", "both"],
         weights: PanelData | None,
         return_panel: Literal[False],
+        low_memory: bool = ...,
     ) -> linearmodels.typing.data.Float64Array: ...
 
     def demean(
@@ -812,6 +882,10 @@ class PanelData:
         If weights are provided, the values returned will be scaled by
         the square root of the weights so that they can be used in WLS
         estimation.
+
+        With ``group="both"``, each variable is demeaned over the rows where
+        both the variable and the weight are observed. Missing values remain
+        missing.
         """
         group = lower_option(group)
         if group not in ("entity", "time", "both"):
@@ -819,9 +893,12 @@ class PanelData:
         self._check_index(*{"entity": (0,), "time": (1,), "both": (0, 1)}[group])
         if group == "both":
             if not low_memory:
-                return self._demean_both(weights)
+                out_pd = self._demean_by_sample(weights)
             else:
-                return self._demean_both_low_mem(weights)
+                out_pd = self._demean_both_low_mem(weights)
+            if not return_panel:
+                return np.asarray(out_pd.dataframe)
+            return out_pd
 
         level = 0 if group == "entity" else 1
         if weights is None or self._frame.shape[1] == 0:
@@ -836,7 +913,8 @@ class PanelData:
             frame: DataFrame = self._frame.copy()
             frame = cast("DataFrame", w * frame)
             weighted_sum: DataFrame = frame.groupby(level=level).transform("sum")
-            frame.iloc[:, :] = w
+            # A missing value has no weight, so that it is not part of the mean
+            frame = cast("DataFrame", w * self._frame.notnull())
             sum_weights: DataFrame = frame.groupby(level=level).transform("sum")
             group_mu = weighted_sum / sum_weights
             out_df = np.sqrt(w) * (self._frame - group_mu)
@@ -969,7 +1047,8 @@ class PanelData:
             frame = self._frame.copy()
             frame = cast("DataFrame", w * frame)
             weighted_sum = frame.groupby(level=level).sum()
-            frame.iloc[:, :] = w
+            # A missing value has no weight, so that it is not part of the mean
+            frame = cast("DataFrame", w * self._frame.notnull())
             sum_weights = frame.groupby(level=level).sum()
             mu = weighted_sum / sum_weights
 

@@ -78,7 +78,7 @@ from linearmodels.shared.hypotheses import (
     WaldTestStatistic,
 )
 from linearmodels.shared.inputs import as_array_like, as_float64
-from linearmodels.shared.linalg import has_constant
+from linearmodels.shared.linalg import _implicit_constant_restriction, has_constant
 from linearmodels.shared.rsquared import r_squared, total_ss_is_zero
 from linearmodels.shared.typed_getters import get_panel_data_like
 from linearmodels.shared.utility import (
@@ -184,16 +184,34 @@ class FInfo(NamedTuple):  # numpydoc ignore=PR02
         The test statistic to return if the test cannot be computed, or None.
     is_invalid : bool
         Flag indicating that the test cannot be computed.
+    restriction : ndarray or None, optional
+        Matrix of Wald restrictions if the regressors jointly span a constant.
+        Otherwise the Boolean array selects the parameters directly.
     """
 
     sel: linearmodels.typing.data.BoolArray
     name: str
     invalid_test_stat: InvalidTestStatistic | None
     is_invalid: bool
+    restriction: linearmodels.typing.data.Float64Array | None = None
 
 
 # The model fits exactly, e.g., the dependent variable is all zero
 _SINGULAR_COVARIANCE = "The covariance of the parameters is singular"
+
+
+def _f_test_data(
+    params: Series, cov: DataFrame, f_info: FInfo
+) -> tuple[
+    linearmodels.typing.data.Float64Array, linearmodels.typing.data.Float64Array
+]:
+    values = np.asarray(params)
+    covariance = np.asarray(cov)
+    restriction = f_info.restriction
+    if restriction is not None:
+        return restriction @ values, restriction @ covariance @ restriction.T
+    sel = f_info.sel
+    return values[sel], covariance[sel][:, sel]
 
 
 def _hotelling_f(
@@ -218,9 +236,9 @@ def _hotelling_f(
     if f_info.is_invalid:
         assert f_info.invalid_test_stat is not None
         return f_info.invalid_test_stat
-    sel = f_info.sel
     name = f_info.name
-    df = int(sel.sum())
+    restriction = f_info.restriction
+    df = int(f_info.sel.sum()) if restriction is None else restriction.shape[0]
     null = "All parameters ex. constant are zero"
     if nperiod <= df:
         reason = (
@@ -229,8 +247,7 @@ def _hotelling_f(
             f"so that their covariance has rank at most {nperiod - 1}."
         )
         return InvalidTestStatistic(reason, name=name)
-    test_params = np.asarray(params)[sel]
-    test_cov = np.asarray(cov)[sel][:, sel]
+    test_params, test_cov = _f_test_data(params, cov, f_info)
     try:
         inv_test_cov = np.linalg.inv(test_cov)
     except np.linalg.LinAlgError:
@@ -252,17 +269,14 @@ def _deferred_f(
     if f_info.is_invalid:
         assert f_info.invalid_test_stat is not None
         return f_info.invalid_test_stat
-    sel = f_info.sel
     name = f_info.name
-    test_params = np.asarray(params)[sel]
-    test_cov = np.asarray(cov)[sel][:, sel]
+    test_params, test_cov = _f_test_data(params, cov, f_info)
     try:
         inv_test_cov = np.linalg.inv(test_cov)
     except np.linalg.LinAlgError:
         return InvalidTestStatistic(_SINGULAR_COVARIANCE, name=name)
-    test_stat = test_params.T @ inv_test_cov @ test_params
-    test_stat = float(test_stat)
-    df = int(sel.sum())
+    test_stat = float(test_params.T @ inv_test_cov @ test_params)
+    df = test_params.shape[0]
     null = "All parameters ex. constant are zero"
 
     if debiased:
@@ -593,6 +607,16 @@ def _grid_axes(index: Index) -> tuple[Index, Index]:
     entities = index.get_level_values(0)
     times = index.get_level_values(1)
     return _grid_axis(entities, times), _grid_axis(times, entities)
+
+
+def _cluster_codes(clusters: DataFrame) -> DataFrame:
+    """The codes of the categories of each column of clusters.
+
+    The values of clusters are labels. Casting them to integers would merge labels
+    that are not whole numbers, such as 1.2 and 1.7, into one cluster.
+    """
+    codes = {col: Categorical(clusters[col]).codes.astype(np.int64) for col in clusters}
+    return DataFrame(codes, index=clusters.index)
 
 
 class _PanelModelBase:
@@ -1364,6 +1388,8 @@ class _PanelModelBase:
         y: linearmodels.typing.data.Float64Array,
         x: linearmodels.typing.data.Float64Array,
         df_resid: int,
+        *,
+        transformed_constant: linearmodels.typing.data.Float64Array | None = None,
     ) -> WaldTestStatistic | InvalidTestStatistic:
         """Compute model F-statistic"""
         weps_const = y
@@ -1381,7 +1407,9 @@ class _PanelModelBase:
 
             num_df -= 1
             # The restricted model only has the transformed constant
-            const = x @ self._constant_loadings()
+            const = transformed_constant
+            if const is None:
+                const = x @ self._constant_loadings()
             mean = float(np.squeeze((const.T @ y) / (const.T @ const)))
             weps_const = cast("linearmodels.typing.data.Float64Array", y - const * mean)
 
@@ -1400,10 +1428,12 @@ class _PanelModelBase:
 
     def _f_statistic_robust(
         self,
-        params: linearmodels.typing.data.Float64Array,
+        x: linearmodels.typing.data.Float64Array,
+        *,
+        transformed_constant: linearmodels.typing.data.Float64Array | None = None,
     ) -> FInfo:
         """Compute Wald test that all parameters are 0, ex. constant"""
-        sel = np.ones(params.shape[0], dtype=bool)
+        sel = np.ones(x.shape[1], dtype=bool)
         name = "Model F-statistic (robust)"
 
         if len(sel) == 0:
@@ -1422,6 +1452,15 @@ class _PanelModelBase:
                     True,
                 )
             assert isinstance(self._constant_index, int)
+            exog = self.exog.values2d
+            if np.ptp(exog[:, self._constant_index]) != 0:
+                if transformed_constant is None:
+                    restriction = _implicit_constant_restriction(exog)
+                else:
+                    restriction = _implicit_constant_restriction(
+                        x, transformed_constant
+                    )
+                return FInfo(sel, name, None, False, restriction)
             sel[self._constant_index] = False
 
         return FInfo(sel, name, None, False)
@@ -1553,6 +1592,8 @@ class _PanelModelBase:
         y: linearmodels.typing.data.Float64Array,
         x: linearmodels.typing.data.Float64Array,
         weights: linearmodels.typing.data.Float64Array | None = None,
+        *,
+        transformed_constant: linearmodels.typing.data.Float64Array | None = None,
     ) -> AttrDict:
         """
         Common post-estimation values
@@ -1563,8 +1604,10 @@ class _PanelModelBase:
         is ``weights``, the weight of each of the observations of the regression.
         There are no weights, or unit weights, if ``weights`` is None.
         """
-        f_info = self._f_statistic_robust(params)
-        f_stat = self._f_statistic(weps, y, x, df_resid)
+        f_info = self._f_statistic_robust(x, transformed_constant=transformed_constant)
+        f_stat = self._f_statistic(
+            weps, y, x, df_resid, transformed_constant=transformed_constant
+        )
         r2o, r2w, r2b = self._rsquared(params)
         c2o, c2w, c2b = self._rsquared_corr(params)
         f_pooled = InapplicableTestStatistic(
@@ -1774,6 +1817,10 @@ class _PanelModelBase:
                 self._formula, data, context=context, model_specs=self._model_specs
             )
             exog = parser.exog
+            if list(exog.columns) != self.exog.vars and all(
+                col in exog.columns for col in self.exog.vars
+            ):
+                exog = exog[self.exog.vars]
         x = exog.values
         params = np.atleast_2d(np.asarray(params))
         if params.shape[0] == 1:
@@ -2071,6 +2118,14 @@ class PooledOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``fix_psd`` - Boolean flag indicating whether to make a two-way
+            clustered covariance positive semi-definite by setting its negative
+            eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The
+            two-way clustered covariance can have a negative variance in small
+            samples. It has no effect with one-way clustering. The default is
+            False.
+
+            .. versionadded:: 7.2
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -3202,8 +3257,10 @@ class PanelOLS(_PanelModelBase):
                     return False
         return True
 
-    def _determine_df_adjustment(
+    def _determine_extra_df(
         self,
+        neffects: int,
+        effect_groups: list[int],
         cov_type: str,
         **cov_config: (
             bool
@@ -3213,24 +3270,49 @@ class PanelOLS(_PanelModelBase):
             | DataFrame
             | PanelData
         ),
-    ) -> bool:
-        if cov_type != "clustered" or not self._has_effect:
-            return True
-        num_effects = self.entity_effects + self.time_effects
-        if self.other_effects:
-            assert self._other_effect_cats is not None
-            num_effects += self._other_effect_cats.shape[1]
+    ) -> int:
+        """
+        The degrees of freedom of the effects that the covariance counts
 
+        Parameters
+        ----------
+        neffects : int
+            The degrees of freedom of all of the effects.
+        effect_groups : list[int]
+            The number of groups of each effect, in the order of _collect_effects.
+        cov_type : str
+            The covariance estimator.
+        **cov_config
+            The options of the covariance estimator, with the clusters set up.
+
+        Returns
+        -------
+        int
+            neffects, unless the covariance is clustered and some of the effects
+            are nested in the clusters. The nested effects are not counted, since
+            they are purged from the scores of the clusters, and nor is the constant,
+            which is in their span. Each of the other effects counts its number of
+            groups less one, so that the result does not depend on the order of
+            the effects. A single nested effect counts nothing.
+        """
+        if cov_type != "clustered" or not self._has_effect:
+            return neffects
         clusters = cov_config.get("clusters", None)
         if clusters is None:  # No clusters
-            return True
-
+            return neffects
+        clusters = cast("linearmodels.typing.data.IntArray", clusters)
         effects = self._collect_effects()
-        if num_effects == 1:
-            return not self._is_effect_nested(
-                effects, cast("linearmodels.typing.data.IntArray", clusters)
-            )
-        return True  # Default case for 2-way -- not completely clear
+        nested = [
+            self._is_effect_nested(effects[:, [i]], clusters)
+            for i in range(effects.shape[1])
+        ]
+        if not any(nested):
+            return neffects
+        return sum(
+            groups - 1
+            for groups, is_nested in zip(effect_groups, nested, strict=True)
+            if not is_nested
+        )
 
     def fit(
         self,
@@ -3373,6 +3455,14 @@ class PanelOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``fix_psd`` - Boolean flag indicating whether to make a two-way
+            clustered covariance positive semi-definite by setting its negative
+            eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The
+            two-way clustered covariance can have a negative variance in small
+            samples. It has no effect with one-way clustering. The default is
+            False.
+
+            .. versionadded:: 7.2
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -3405,10 +3495,11 @@ class PanelOLS(_PanelModelBase):
         freedom, which is ``extra_df`` of the covariance estimator. If d is
         the number of effects, the covariance is scaled by n / (n - d - k)
         if ``debiased`` is True and by n / (n - d) if it is False. If
-        ``auto_df`` is True, the effects are not counted when the model has
-        a single effect that is nested in the clusters. Use ``auto_df=False``
-        and ``count_effects`` to choose. Since ``extra_df`` is set from the
-        effects, it is not a keyword argument of ``fit``.
+        ``auto_df`` is True, the effects that are nested in the clusters are
+        not counted, and if some are, each of the other effects counts its
+        number of groups less one. Use ``auto_df=False`` and ``count_effects``
+        to choose. Since ``extra_df`` is set from the effects, it is not a
+        keyword argument of ``fit``.
 
         .. versionchanged:: 7.1
 
@@ -3424,9 +3515,18 @@ class PanelOLS(_PanelModelBase):
         two-way clusters (entity, industry) if every entity is in one industry,
         and they are not nested in the clusters (entity, time), as an entity has
         observations in several periods. They are counted in the degrees of
-        freedom then. The effects are always counted if the model has more than
-        one effect or the covariance is not clustered. See
-        :ref:`panel-small-sample`.
+        freedom then. With entity and time effects and ``cluster_entity=True``,
+        the entity effects are not counted and the time effects count the number
+        of periods less one. The effects are always counted if the covariance is
+        not clustered. See :ref:`panel-small-sample`.
+
+        .. versionchanged:: 7.2
+
+           The effects that are nested in the clusters are not counted when the
+           model has more than one effect. Earlier versions counted every effect
+           of such a model, for example the entity effects of a model with entity
+           and time effects and ``cluster_entity=True``, which gave larger standard
+           errors. ``auto_df=False`` and ``count_effects=True`` count every effect.
 
         .. versionchanged:: 7.1
 
@@ -3504,18 +3604,23 @@ class PanelOLS(_PanelModelBase):
                 )
 
         neffects = 0
+        # The number of groups of each effect, in the order of _collect_effects
+        effect_groups: list[int] = []
         drop_first = self.has_constant
         if self.entity_effects:
             neffects += self.dependent.nentity - drop_first
+            effect_groups.append(self.dependent.nentity)
             drop_first = True
         if self.time_effects:
             neffects += self.dependent.nobs - drop_first
+            effect_groups.append(self.dependent.nobs)
             drop_first = True
         if self.other_effects:
             assert self._other_effect_cats is not None
             oe = self._other_effect_cats.dataframe
             for c in oe:
                 neffects += oe[c].nunique() - drop_first
+                effect_groups.append(oe[c].nunique())
                 drop_first = True
 
         has_effects = self.entity_effects or self.time_effects or self.other_effects
@@ -3562,8 +3667,11 @@ class PanelOLS(_PanelModelBase):
         df_model = x.shape[1] + neffects
         df_resid = nobs - df_model
         if auto_df:
-            count_effects = self._determine_df_adjustment(cov_type, **cov_config)
-        extra_df = neffects if count_effects else 0
+            extra_df = self._determine_extra_df(
+                neffects, effect_groups, cov_type, **cov_config
+            )
+        else:
+            extra_df = neffects if count_effects else 0
         cov = setup_covariance_estimator(
             self._cov_estimators,
             cov_type,
@@ -3623,7 +3731,15 @@ class PanelOLS(_PanelModelBase):
         r2_ex_effects = r_squared(resid_ss, total_ss_ex_effect, y_ss, nobs)
 
         res = self._postestimation(
-            params, cov, debiased, df_resid, weps, y, x, weights=self.weights.values2d
+            params,
+            cov,
+            debiased,
+            df_resid,
+            weps,
+            y,
+            x,
+            weights=self.weights.values2d,
+            transformed_constant=root_w if self.has_constant else None,
         )
         ######################################
         # Pooled f-stat
@@ -3870,7 +3986,7 @@ class BetweenOLS(_PanelModelBase):
                 cluster_max.T, index=index, columns=clusters_panel.vars
             )
             # TODO: Bug in pandas-stubs prevents using Hashable | None
-            clusters_frame = clusters_frame.loc[reindex].astype(np.int64)
+            clusters_frame = _cluster_codes(clusters_frame.loc[reindex])
             cov_config_upd["clusters"] = clusters_frame
 
         return cov_config_upd
@@ -3971,6 +4087,14 @@ class BetweenOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``fix_psd`` - Boolean flag indicating whether to make a two-way
+            clustered covariance positive semi-definite by setting its negative
+            eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The
+            two-way clustered covariance can have a negative variance in small
+            samples. It has no effect with one-way clustering. The default is
+            False.
+
+            .. versionadded:: 7.2
 
         When using a clustered covariance estimator, all cluster ids must be
         identical within an entity. The options ``cluster_entity`` and
@@ -4006,6 +4130,13 @@ class BetweenOLS(_PanelModelBase):
            an entity. The clusters of the observations that are dropped because a
            value of ``dependent``, ``exog`` or ``weights`` is missing are not used,
            and can be missing.
+
+        .. versionchanged:: 7.2
+
+           Numeric ``clusters`` are labels, so that values that are not whole
+           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+           converted them to integers, which merged such clusters and gave wrong
+           standard errors without a warning.
 
         Examples
         --------
@@ -4391,7 +4522,7 @@ class FirstDifferenceOLS(_PanelModelBase):
         )
         cluster_frame = PanelData(cluster_frame).dataframe
         cluster_frame = cluster_frame.loc[self.dependent.first_difference().index]
-        cluster_frame = cluster_frame.astype(np.int64)
+        cluster_frame = _cluster_codes(cluster_frame)
 
         cov_config_upd["clusters"] = (
             cluster_frame.values if cluster_frame is not None else None
@@ -4450,7 +4581,12 @@ class FirstDifferenceOLS(_PanelModelBase):
             "kernel" or "ac" and ``kernel`` is not one of the supported kernels.
             It is both a ``ValueError`` and a ``KeyError``.
         ValueError
-            If a key of ``cov_config`` is not supported by the covariance
+            If the regressors are collinear in the first differences, which are the
+            observations of the regression, unless ``check_rank`` is False in the
+            model. This happens if a regressor is time-invariant within entities,
+            if there are fewer first differences than regressors, or if a regressor
+            is a combination of the others only in first differences. It is also
+            raised if a key of ``cov_config`` is not supported by the covariance
             estimator (this is checked before the model is estimated), if
             ``clusters`` does not have the shape of the data, if ``clusters`` has
             a missing value for an observation that the model uses, if
@@ -4491,6 +4627,14 @@ class FirstDifferenceOLS(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``fix_psd`` - Boolean flag indicating whether to make a two-way
+            clustered covariance positive semi-definite by setting its negative
+            eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The
+            two-way clustered covariance can have a negative variance in small
+            samples. It has no effect with one-way clustering. The default is
+            False.
+
+            .. versionadded:: 7.2
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -4525,6 +4669,13 @@ class FirstDifferenceOLS(_PanelModelBase):
         which the covariance estimator always accounts for, whether or not
         ``debiased`` is True. The default is 0.
 
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if the regressors are collinear in the first
+           differences. Earlier versions returned a coefficient of 0 for a
+           regressor that does not change over time, and raised a ``LinAlgError``
+           when the standard errors were computed.
+
         .. versionchanged:: 7.1
 
            A ``kernel`` that is not one of the supported names raises an
@@ -4554,6 +4705,13 @@ class FirstDifferenceOLS(_PanelModelBase):
            the conversion of NaN to an integer. The clusters of the observations
            that are dropped because a value of ``dependent``, ``exog`` or
            ``weights`` is missing are not used, and can be missing.
+
+        .. versionchanged:: 7.2
+
+           Numeric ``clusters`` are labels, so that values that are not whole
+           numbers, such as 0.5 and 1.5, are distinct clusters. Earlier versions
+           converted them to integers, which merged such clusters and gave wrong
+           standard errors without a warning.
 
         Examples
         --------
@@ -4608,7 +4766,17 @@ class FirstDifferenceOLS(_PanelModelBase):
 
         wx = root_w * x
         wy = root_w * y
-        params = _lstsq(wx, wy, rcond=None)[0]
+        params, _, rank, _ = _lstsq(wx, wy, rcond=None)
+        if self._check_rank and rank < x.shape[1]:
+            raise ValueError(
+                "The regressors are collinear in the first differences, which "
+                f"are the {y.shape[0]} observations of the regression, so that the "
+                "parameters are not identified. This happens if a regressor is "
+                "time-invariant within entities, if there are fewer first "
+                "differences than regressors, or if a regressor is a combination "
+                "of the others only in first differences. If you wish to proceed, "
+                "you can set check_rank=False."
+            )
         df_resid = y.shape[0] - x.shape[1]
         extra_df = 0
         if "extra_df" in cov_config:
@@ -5032,6 +5200,14 @@ class RandomEffects(_PanelModelBase):
             of distinct clusters and n is the number of observations. With
             two-way clustering, it is applied to each of the three one-way
             covariances that are combined. The default is False.
+          * ``fix_psd`` - Boolean flag indicating whether to make a two-way
+            clustered covariance positive semi-definite by setting its negative
+            eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The
+            two-way clustered covariance can have a negative variance in small
+            samples. It has no effect with one-way clustering. The default is
+            False.
+
+            .. versionadded:: 7.2
 
         * "kernel", "driscoll-kraay", "dk" - Driscoll-Kraay HAC estimator. The
           configuration options are:
@@ -5593,8 +5769,10 @@ class FamaMacBeth(_PanelModelBase):
             not one of the supported names, whether or not ``bandwidth`` is
             given. It is both a ``ValueError`` and a ``KeyError``.
         ValueError
-            If ``cov_type`` is "kernel" and ``bandwidth`` is not below T, the
-            number of periods that are used. It is also raised if it is "kernel",
+            If ``debiased`` is True and only one cross-sectional regression can be
+            estimated, so that the model has no residual degrees of freedom. It is
+            also raised if ``cov_type`` is "kernel" and ``bandwidth`` is not below
+            T, the number of periods that are used, or if it is "kernel",
             ``bandwidth`` is not provided and T is below the number that the
             automatic bandwidth needs, or the automatic bandwidth is not finite.
 
@@ -5637,6 +5815,14 @@ class FamaMacBeth(_PanelModelBase):
         is False, the statistic is compared with a chi-squared distribution with
         k degrees of freedom. See
         :attr:`~linearmodels.panel.results.FamaMacBethResults.f_statistic_robust`.
+
+        .. versionchanged:: 7.2
+
+           A ``ValueError`` is raised if ``debiased`` is True and only one
+           cross-sectional regression can be estimated, since the covariance then
+           has no residual degrees of freedom. Earlier versions returned NaN
+           standard errors with a ``RuntimeWarning``. With ``debiased=False`` the
+           estimates are returned, and their standard errors are zero.
 
         .. versionchanged:: 7.1
 

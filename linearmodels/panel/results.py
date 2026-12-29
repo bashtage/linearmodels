@@ -21,6 +21,7 @@ from linearmodels.panel.covariance import HomoskedasticCovariance
 from linearmodels.panel.data import PanelDataLike
 from linearmodels.shared.alignment import same_labels
 from linearmodels.shared.base import _ModelComparison, _SummaryStr
+from linearmodels.shared.exceptions import negative_variance_warning
 from linearmodels.shared.hypotheses import (
     InapplicableTestStatistic,
     InvalidTestStatistic,
@@ -97,14 +98,23 @@ class PanelResults(_SummaryStr):
     @cached_property
     def cov(self) -> DataFrame:
         """Estimated covariance of parameters."""
-        return DataFrame(
+        cov = DataFrame(
             self._deferred_cov(), columns=self._var_names, index=self._var_names
         )
+        # The check of a two-way clustered covariance, set when it is estimated
+        estimator = getattr(self._deferred_cov, "__self__", None)
+        psd_check = getattr(estimator, "_psd_check", None)
+        # Reported to the caller of cov, past cached_property
+        negative_variance_warning(cov.index, psd_check, stacklevel=3)
+        return cov
 
     @property
     def std_errors(self) -> Series:
         """Estimated parameter standard errors."""
-        return Series(np.sqrt(np.diag(self.cov)), self._var_names, name="std_error")
+        # A negative variance has already been reported by cov
+        with np.errstate(invalid="ignore"):
+            std_errors = np.sqrt(np.diag(self.cov))
+        return Series(std_errors, self._var_names, name="std_error")
 
     @property
     def tstats(self) -> Series:
@@ -453,16 +463,17 @@ class PanelResults(_SummaryStr):
             ("", ""),
         ]
 
-        is_invalid = np.isfinite(self.f_statistic.stat)
-        f_stat = _str(self.f_statistic.stat) if is_invalid else "--"
-        f_pval = pval_format(self.f_statistic.pval) if is_invalid else "--"
-        f_dist = self.f_statistic.dist_name if is_invalid else "--"
+        f_statistic = self.f_statistic
+        f_stat_valid = np.isfinite(f_statistic.stat)
+        f_stat = _str(f_statistic.stat) if f_stat_valid else "--"
+        f_pval = pval_format(f_statistic.pval) if f_stat_valid else "--"
+        f_dist = f_statistic.dist_name if f_stat_valid else "--"
 
-        f_robust = _str(self.f_statistic_robust.stat) if is_invalid else "--"
-        f_robust_pval = (
-            pval_format(self.f_statistic_robust.pval) if is_invalid else "--"
-        )
-        f_robust_name = self.f_statistic_robust.dist_name if is_invalid else "--"
+        f_statistic_robust = self.f_statistic_robust
+        f_robust_valid = np.isfinite(f_statistic_robust.stat)
+        f_robust = _str(f_statistic_robust.stat) if f_robust_valid else "--"
+        f_robust_pval = pval_format(f_statistic_robust.pval) if f_robust_valid else "--"
+        f_robust_name = f_statistic_robust.dist_name if f_robust_valid else "--"
 
         top_right = [
             ("R-squared:", _str(self.rsquared)),
@@ -594,8 +605,9 @@ class PanelResults(_SummaryStr):
             Flag indicating whether to include the fitted values. The default
             is True. Only used for in-sample values.
         effects : bool, optional
-            Flag indicating whether to include estimated effects. The default
-            is False. Only used for in-sample values.
+            Include estimated effects as a separate ``estimated_effects``
+            column. This does not change the ``fitted_values`` column. The
+            default is False. Only available for in-sample predictions.
         idiosyncratic : bool, optional
             Flag indicating whether to include the estimated idiosyncratic
             shock. The default is False. Only used for in-sample values.
@@ -628,6 +640,11 @@ class PanelResults(_SummaryStr):
 
         Idiosyncratic errors and effects are not available for out-of-sample
         predictions.
+
+        For in-sample predictions from a model with effects, use
+        ``result.predict(effects=True)`` and add the ``fitted_values`` and
+        ``estimated_effects`` columns to include the effects in the fitted
+        outcome.
 
         .. versionchanged:: 7.2
 
@@ -894,6 +911,14 @@ class PanelResults(_SummaryStr):
         parameters, also excluding the constant.  The test statistic is
         distributed as :math:`\chi^2_{k}` where k is the number of non-
         constant parameters.
+
+        If the regressors span a constant without a constant column, for example a
+        dummy for every group, the null is that the fitted values are constant: the
+        group coefficients are equal and all other coefficients are zero.
+
+        .. versionchanged:: 7.2
+           With an implicit constant, the test no longer drops one of the
+           regressors and tests that the others are zero.
 
         If ``debiased`` is True, then the Wald statistic is divided by the
         number of restrictions and inference is made using an :math:`F_{k,df}`
@@ -1268,13 +1293,14 @@ class PanelEffectsResults(PanelResults):
 
         smry = super().summary
 
-        is_invalid = np.isfinite(self.f_pooled.stat)
-        f_pool = _str(self.f_pooled.stat) if is_invalid else "--"
-        f_pool_pval = pval_format(self.f_pooled.pval) if is_invalid else "--"
-        f_pool_name = self.f_pooled.dist_name if is_invalid else "--"
+        f_pooled = self.f_pooled
+        f_pooled_valid = np.isfinite(f_pooled.stat)
+        f_pool = _str(f_pooled.stat) if f_pooled_valid else "--"
+        f_pool_pval = pval_format(f_pooled.pval) if f_pooled_valid else "--"
+        f_pool_name = f_pooled.dist_name if f_pooled_valid else "--"
 
         extra_text = []
-        if is_invalid:
+        if f_pooled_valid:
             extra_text.append(f"F-test for Poolability: {f_pool}")
             extra_text.append(f"P-value: {f_pool_pval}")
             extra_text.append(f"Distribution: {f_pool_name}")
@@ -1707,6 +1733,14 @@ class FamaMacBethResults(PanelResults):
         parameters, also excluding the constant. Let :math:`k` be the number of
         non-constant parameters and :math:`T` the number of periods whose
         cross-sectional regression is estimated, which is ``df_resid`` plus 1.
+
+        If the regressors span a constant without a constant column, for example a
+        dummy for every group, the null is that the fitted values are constant: the
+        group coefficients are equal and all other coefficients are zero.
+
+        .. versionchanged:: 7.2
+           With an implicit constant, the test no longer drops one of the
+           regressors and tests that the others are zero.
 
         If ``debiased`` is True, which is the default, the statistic is
 

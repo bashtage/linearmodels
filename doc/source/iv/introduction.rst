@@ -125,11 +125,12 @@ dependent variable and the endogenous regressors on the exogenous regressors and
 instruments are collinear. :class:`~linearmodels.iv.model.IVLIML` raises a
 ``ValueError`` when the model is fit if ``kappa`` is not provided and the
 estimate is not defined. Earlier versions used the rounding error of a singular
-matrix, which was arbitrary and NaN on some platforms. Two cases are not covered
-(:issue:`823`). The estimate is rounding error if an endogenous regressor is
-exactly a linear combination of the exogenous regressors and instruments, and it
-loses accuracy if there are 2 or more endogenous regressors on very different
-scales.
+matrix, which was arbitrary and NaN on some platforms. An endogenous regressor
+that is a linear combination of the exogenous regressors and instruments is its
+own instrument, and is treated as an exogenous regressor when :math:`\kappa` is
+computed. With ``method="pinv"``, the estimate loses accuracy if there are 2 or
+more endogenous regressors on very different scales. ``method="qr"`` does not
+depend on the units of the variables (:issue:`823`).
 
 JIVE Estimation
 ^^^^^^^^^^^^^^^

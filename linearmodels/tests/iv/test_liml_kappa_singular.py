@@ -28,10 +28,14 @@ singular cannot depend on the units of the variables, and so a column of W that
 is rescaled by 1e6 or 1e-6 does not change whether kappa is defined.
 
 Where kappa is defined it is computed as it was. The accuracy of kappa depends on
-the units of the variables if there are 2 or more endogenous regressors, and a
-regressor that is exactly a linear combination of the exogenous regressors and
-instruments is not detected (issue 823). The tests pin the values, which are
-noise in the second case, to those of the previous computation.
+the units of the variables if there are 2 or more endogenous regressors with
+method="pinv" (issue 823), and the tests pin those values to those of the previous
+computation. An endogenous regressor that is (numerically) a linear combination of
+the exogenous regressors and instruments is its own instrument. It is moved to the
+exogenous side, which does not change kappa, so that the rounding error of its
+residuals is not used (issue 823). With one endogenous regressor kappa is then
+SSR(y | exog, x) / SSR(y | exog, instruments), which the previous computation also
+returned. With 2 or more it was not the kappa of the data.
 
 The expected values are computed from the definition. The projections come from
 QR decompositions and kappa from scipy.linalg.eigh(A, B), so that none of the
@@ -347,14 +351,116 @@ def span_data(seed):
     return y, np.ones((nobs, 1)), endog[:, None], instr
 
 
+def compliance_data(seed):
+    """Perfect compliance: the treatment is the random assignment, an instrument"""
+    rng = np.random.default_rng(seed)
+    nobs = 400
+    w = rng.standard_normal(nobs)
+    exog = np.column_stack([np.ones(nobs), w])
+    assignment = (rng.uniform(size=nobs) < 0.5).astype(float)
+    instr = np.column_stack([assignment, rng.standard_normal(nobs)])
+    treatment = assignment.copy()
+    y = 1 + 2 * treatment + 0.5 * w + rng.standard_normal(nobs)
+    return y, exog, treatment[:, None], instr
+
+
+def two_endog_span_data(seed):
+    """Two endogenous regressors, the second exactly a combination of the instruments"""
+    rng = np.random.default_rng(seed)
+    nobs = 400
+    w = rng.standard_normal(nobs)
+    exog = np.column_stack([np.ones(nobs), w])
+    instr = rng.standard_normal((nobs, 3))
+    u = rng.standard_normal(nobs)
+    x1 = instr @ [0.7, 0.4, 0.3] + 0.6 * u + rng.standard_normal(nobs)
+    x2 = instr[:, 0] - instr[:, 1]
+    y = 1 + x1 + x2 + 0.5 * w + u
+    return y, exog, np.column_stack([x1, x2]), instr
+
+
+def reference_kappa_spanned(y, exog, endog, instr, spanned):
+    """
+    Kappa with the endogenous regressors in spanned moved to the exogenous side
+
+    They are in the span of the instruments, so that M_Z is unchanged, and Z is not
+    augmented, which would make it rank deficient
+    """
+    keep = np.ones(endog.shape[1], dtype=bool)
+    keep[list(spanned)] = False
+    w = np.column_stack([y, endog[:, keep]])
+    r1 = residuals(np.column_stack([exog, endog[:, ~keep]]), w)
+    rz = residuals(np.column_stack([exog, instr]), w)
+    return float(eigh(r1.T @ r1, rz.T @ rz, eigvals_only=True).min())
+
+
+SPAN_CASES = [
+    *[("one-endog", seed) for seed in range(8)],
+    *[("compliance", seed) for seed in range(4)],
+]
+
+
+def span_case(kind, seed):
+    if kind == "one-endog":
+        return span_data(seed)
+    return compliance_data(seed)
+
+
+@pytest.mark.parametrize("method", ["pinv", "qr"])
+@pytest.mark.parametrize(("kind", "seed"), SPAN_CASES)
+def test_kappa_of_one_regressor_in_the_span_of_the_instruments(kind, seed, method):
+    # The minimum of the ratio of LIML is attained by OLS, so that kappa is
+    # SSR(y | exog, x) / SSR(y | exog, instruments), and the model is valid
+    y, exog, endog, instr = span_case(kind, seed)
+    resid_x = residuals(np.column_stack([exog, endog]), y)
+    resid_z = residuals(np.column_stack([exog, instr]), y)
+    expected = float(resid_x @ resid_x / (resid_z @ resid_z))
+    assert_allclose(
+        reference_kappa_spanned(y, exog, endog, instr, [0]), expected, rtol=1e-12
+    )
+    res = IVLIML(y, exog, endog, instr).fit(method=method)
+    assert_allclose(res.kappa, expected, rtol=1e-10)
+    assert_allclose(res.params.to_numpy(), k_class(y, exog, endog, instr, expected))
+    res = IV2SLS(y, exog, endog, instr).fit(method=method)
+    assert_allclose(res._liml_kappa, expected, rtol=1e-10)
+    assert isinstance(res.anderson_rubin, WaldTestStatistic)
+    assert isinstance(res.basmann_f, WaldTestStatistic)
+    res = IVJIVE(y, exog, endog, instr).fit()
+    assert_allclose(res._liml_kappa, expected, rtol=1e-10)
+
+
 @pytest.mark.parametrize("seed", range(8))
-def test_kappa_of_a_regressor_in_the_span_of_the_instruments_is_computed_as_before(
-    seed,
-):
-    # The residuals of the regressor are rounding error, and so is kappa (issue 823),
-    # which is near 1. Dividing the residuals by their norms magnified the rounding
-    # error by 1e14, and kappa was -5.5e10 where it is 1.002657 (seed 0, Windows)
+def test_kappa_of_one_regressor_in_the_span_is_computed_as_before(seed):
+    # The previous computation returned the same value, to rounding error
     check_computed_as_before(IVLIML(*span_data(seed), kappa=1.0))
+
+
+@pytest.mark.parametrize("method", ["pinv", "qr"])
+@pytest.mark.parametrize("seed", [42, *range(6)])
+def test_kappa_of_two_regressors_one_in_the_span_of_the_instruments(seed, method):
+    # The previous computation inverted the rounding error of the residuals of the
+    # regressor in the span, and returned 0.0 (pinv) and 0.884 (qr) where kappa is
+    # 1.0020793 (issue 823)
+    y, exog, endog, instr = two_endog_span_data(seed)
+    expected = reference_kappa_spanned(y, exog, endog, instr, [1])
+    assert expected >= 1 - 1e-10
+    res = IVLIML(y, exog, endog, instr).fit(method=method)
+    assert_allclose(res.kappa, expected, rtol=1e-10)
+    assert_allclose(
+        res.params.to_numpy(), k_class(y, exog, endog, instr, expected), rtol=1e-8
+    )
+    res = IV2SLS(y, exog, endog, instr).fit(method=method)
+    assert_allclose(res._liml_kappa, expected, rtol=1e-10)
+    assert isinstance(res.anderson_rubin, WaldTestStatistic)
+
+
+@pytest.mark.parametrize("method", ["pinv", "qr"])
+def test_kappa_of_a_regressor_in_the_span_does_not_depend_on_its_units(method):
+    y, exog, endog, instr = two_endog_span_data(7)
+    expected = reference_kappa_spanned(y, exog, endog, instr, [1])
+    for scale in (1e-6, 1e6):
+        scaled_endog = endog * np.array([1.0, scale])
+        res = IVLIML(y, exog, scaled_endog, instr).fit(method=method)
+        assert_allclose(res.kappa, expected, rtol=1e-8)
 
 
 @pytest.mark.parametrize(

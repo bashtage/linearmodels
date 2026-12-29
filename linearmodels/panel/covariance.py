@@ -19,7 +19,11 @@ from linearmodels.iv.covariance import (
     cov_kernel,
     kernel_optimal_bandwidth,
 )
-from linearmodels.shared.covariance import cluster_union, group_debias_coefficient
+from linearmodels.shared.covariance import (
+    _two_way_psd,
+    cluster_union,
+    group_debias_coefficient,
+)
 from linearmodels.shared.exceptions import (
     check_cov_config,
     lookup_option,
@@ -285,6 +289,12 @@ class ClusteredCovariance(HomoskedasticCovariance):
     group_debias : bool, optional
         Flag indicating whether to apply small-number of groups adjustment.
         The default is False.
+    fix_psd : bool, optional
+        Flag indicating whether to set the negative eigenvalues of a two-way
+        clustered covariance to zero so that it is positive semi-definite. It
+        has no effect with one-way clustering. The default is False.
+
+        .. versionadded:: 7.2
 
     Raises
     ------
@@ -324,9 +334,22 @@ class ClusteredCovariance(HomoskedasticCovariance):
 
     where g is the number of distinct groups and n is the number of
     observations.
+
+    The two-way clustered covariance is not guaranteed to be positive
+    semi-definite, and in small samples a variance can be negative.
+    ``fix_psd=True`` replaces the covariance :math:`V = U \Lambda U'` with
+    :math:`U \Lambda_+ U'`, where :math:`\Lambda_+` sets the negative
+    eigenvalues to zero (Cameron, Gelbach and Miller, 2011). The covariance is
+    not changed if it has no negative eigenvalues.
+
+    References
+    ----------
+    .. [*] Cameron, A. C., Gelbach, J. B. and Miller, D. L. (2011). "Robust
+       Inference With Multiway Clustering". Journal of Business & Economic
+       Statistics, 29(2), 238-249.
     """
 
-    ALLOWED_KWARGS = ("clusters", "group_debias")
+    ALLOWED_KWARGS = ("clusters", "group_debias", "fix_psd")
 
     def __init__(
         self,
@@ -340,6 +363,7 @@ class ClusteredCovariance(HomoskedasticCovariance):
         extra_df: int = 0,
         clusters: linearmodels.typing.data.ArrayLike | None = None,
         group_debias: bool = False,
+        fix_psd: bool = False,
     ) -> None:
         super().__init__(
             y, x, params, entity_ids, time_ids, debiased=debiased, extra_df=extra_df
@@ -349,6 +373,7 @@ class ClusteredCovariance(HomoskedasticCovariance):
         clusters = np.asarray(clusters).squeeze()
         assert clusters is not None
         self._group_debias = bool(group_debias)
+        self._fix_psd = bool(fix_psd)
         dim1 = 1 if clusters.ndim == 1 else clusters.shape[1]
         if clusters.ndim > 2 or dim1 > 2:
             raise ValueError("Only 1 or 2-way clustering supported.")
@@ -390,7 +415,11 @@ class ClusteredCovariance(HomoskedasticCovariance):
 
         xeex *= self._scale
         out = (xpxi @ xeex @ xpxi) / nobs
-        return (out + out.T) / 2
+        out = (out + out.T) / 2
+        if self._clusters.ndim == 2:
+            # The cov of the results reports the check
+            out, self._psd_check = _two_way_psd(out, self._fix_psd)
+        return out
 
 
 class DriscollKraay(HomoskedasticCovariance):
@@ -892,10 +921,13 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
     Raises
     ------
     ValueError
-        If the bandwidth is negative or is not below the number of time periods
-        that are used. It is also raised if the bandwidth is not provided and
-        there are fewer time periods than the kernel needs to compute it, or if
-        the bandwidth that is computed is not finite.
+        If there are no residual degrees of freedom, which occurs when at most
+        one cross-sectional estimate is available and ``debiased`` is True, or
+        if no finite cross-sectional estimates are available. It is also raised
+        if the bandwidth is negative, not finite or not below the number of time
+        periods that are used, if the bandwidth is not provided and there are
+        fewer time periods than the kernel needs to compute it, or if the
+        bandwidth that is computed is not finite.
     UnknownOptionError
         If ``kernel`` is not one of the supported names, whether or not the
         covariance is a kernel covariance. It is both a ``ValueError`` and a
@@ -910,6 +942,16 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
     below :math:`T`. The bandwidth is checked, or computed if it is not
     provided, when the estimator is created, so that the ``fit`` method of the
     model raises the error.
+
+    .. versionchanged:: 7.2
+
+       A ``ValueError`` is raised when the estimator is created if there are no
+       residual degrees of freedom, which occurs when at most one
+       cross-sectional estimate is available and ``debiased`` is True, or if no
+       finite cross-sectional estimates are available. With one estimate and
+       ``debiased`` True, earlier versions divided by zero when the covariance
+       was first used and returned NaN standard errors with a
+       ``RuntimeWarning``.
 
     .. versionchanged:: 7.1
 
@@ -966,10 +1008,17 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
         # Checked here, also if the bandwidth is selected from the data, so that fit
         # raises and not the first use of the covariance
         self._kernel_weights = lookup_option(KERNEL_LOOKUP, self._kernel, "kernel")
+        deviations = np.asarray(all_params) - params.T
+        nperiods = int(np.all(np.isfinite(deviations), 1).sum())
+        if nperiods - int(bool(debiased)) <= 0:
+            period_word = "period" if nperiods == 1 else "periods"
+            raise ValueError(
+                "The covariance of the model cannot be estimated since the model has "
+                f"no residual degrees of freedom. It uses {nperiods} cross-sectional "
+                f"time {period_word}."
+            )
         if bandwidth is not None:
             # Checked here so that fit raises, and not the first use of the covariance
-            deviations = np.asarray(all_params) - params.T
-            nperiods = int(np.all(np.isfinite(deviations), 1).sum())
             if bandwidth >= nperiods:
                 raise ValueError(
                     "The bandwidth of the Fama-MacBeth kernel covariance, "
@@ -1120,10 +1169,10 @@ def setup_covariance_estimator(
         columns in x. The default is 0.
     **cov_config
         Keyword arguments of the covariance estimator. The keys that are
-        allowed depend on the estimator: ``clusters`` and ``group_debias`` for
-        the clustered estimator, ``kernel`` and ``bandwidth`` for the
-        Driscoll-Kraay and autocorrelation robust estimators, and none for the
-        homoskedastic and heteroskedastic estimators.
+        allowed depend on the estimator: ``clusters``, ``group_debias`` and
+        ``fix_psd`` for the clustered estimator, ``kernel`` and ``bandwidth``
+        for the Driscoll-Kraay and autocorrelation robust estimators, and none
+        for the homoskedastic and heteroskedastic estimators.
 
     Returns
     -------
@@ -1146,6 +1195,7 @@ def setup_covariance_estimator(
     kernel = get_string(cov_config, "kernel")
     bandwidth = get_float(cov_config, "bandwidth")
     group_debias = get_bool(cov_config, "group_debias")
+    fix_psd = get_bool(cov_config, "fix_psd")
     clusters = get_array_like(cov_config, "clusters")
 
     if estimator is HomoskedasticCovariance:
@@ -1167,6 +1217,7 @@ def setup_covariance_estimator(
             extra_df=extra_df,
             clusters=clusters,
             group_debias=group_debias,
+            fix_psd=fix_psd,
         )
     elif estimator is DriscollKraay:
         return DriscollKraay(

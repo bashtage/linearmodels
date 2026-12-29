@@ -110,7 +110,9 @@ def preconditioner(
         if id(d) == d_id or copy:
             d = d.copy()
         cond = cast("linearmodels.typing.data.Float64Array", np.sqrt((d**2).sum(0)))
-        d /= cond
+        scale = cond.copy()
+        scale[scale == 0] = 1.0
+        d /= scale
         if klass is not None:
             d = d.view(klass)
         return d, cond
@@ -129,10 +131,11 @@ def preconditioner(
         "linearmodels.typing.data.Float64Array",
         np.asarray(np.sqrt(d_csc.multiply(d_csc).sum(0))).ravel(),
     )
-    locs: np.ndarray = np.zeros_like(d_csc.indices)
-    locs[d_csc.indptr[1:-1]] = 1
-    locs = np.cumsum(locs)
-    d_csc.data /= np.take(cond, locs)
+    if d_csc.nnz:
+        scale = cond.copy()
+        scale[scale == 0] = 1.0
+        locs = np.repeat(np.arange(d_csc.shape[1]), np.diff(d_csc.indptr))
+        d_csc.data /= np.take(scale, locs)
     if klass is not None:
         d_out = klass(d_csc)
     else:
@@ -175,6 +178,14 @@ def dummy_matrix(
     drop_all : bool, optional
         Flag indicating whether all sets of dummies should exclude one
         category. The default is False.
+
+        .. versionchanged:: 7.2
+
+           With drop_all=True, the output has one column for each category
+           that is not excluded and a row for each observation. Earlier
+           versions also had an all-zero column for the excluded category of
+           the first set and omitted the last rows if they only contained
+           excluded categories.
     precondition : bool, optional
         Flag indicating whether the columns of the dummy matrix should be
         preconditioned to have unit 2-norm. The default is True.
@@ -224,7 +235,8 @@ def dummy_matrix(
         )
         replacements = np.arange(ncategories, dtype=f"int{bits:d}")
         cols = replacements[inverse]
-        if i == 0 and not drop_all:
+        drop_one = i > 0 or drop_all
+        if not drop_one:
             retain = np.arange(nobs)
         elif drop.lower() == "first":
             # remove first
@@ -235,13 +247,13 @@ def dummy_matrix(
         else:
             raise ValueError(f"Unknown drop option: {drop}")
         rows = rows[retain]
-        col_adj = -1 if (drop.lower() == "first" and i > 0) else 0
+        col_adj = -1 if (drop.lower() == "first" and drop_one) else 0
         cols = cols[retain] + total_dummies + col_adj
         values = np.ones(rows.shape)
         data["values"].append(values)
         data["rows"].append(rows)
         data["cols"].append(cols)
-        total_dummies += ncategories - (i > 0)
+        total_dummies += ncategories - drop_one
 
     if output_format == "csc":
         fmt: Callable[..., Any] = csc_array
@@ -255,7 +267,8 @@ def dummy_matrix(
         (
             np.concatenate(data["values"]),
             (np.concatenate(data["rows"]), np.concatenate(data["cols"])),
-        )
+        ),
+        shape=(nobs, total_dummies),
     )
     if precondition:
         out, cond = preconditioner(out, copy=False)

@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 
 from linearmodels.iv.data import IVData
-from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 from linearmodels.system import IV3SLS, SUR, IVSystemGMM
 
 NOBS = 100
@@ -668,13 +668,18 @@ def test_two_way_clusters(simple, cls, kind):
     second = pd.Series(rng.integers(0, 7, NOBS), index=simple.index, name="cl2")
     clusters = pd.concat([simple.clusters, second], axis=1)
     mod = cls(equations(simple, kind))
-    res = mod.fit(cov_type="clustered", clusters=clusters)
-    raw = mod.fit(cov_type="clustered", clusters=clusters.to_numpy())
+    # The two-way clustered covariance is not positive semi-definite
+    not_psd = "not positive semi-definite"
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        res = mod.fit(cov_type="clustered", clusters=clusters)
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        raw = mod.fit(cov_type="clustered", clusters=clusters.to_numpy())
     assert_allclose(res.cov, raw.cov)
     with pytest.raises(ValueError, match="row index of clusters"):
         mod.fit(cov_type="clustered", clusters=reverse(clusters))
     unnamed = pd.DataFrame(clusters.to_numpy(), columns=["a", "b"])
-    res = mod.fit(cov_type="clustered", clusters=unnamed)
+    with pytest.warns(NegativeVarianceWarning, match=not_psd):
+        res = mod.fit(cov_type="clustered", clusters=unnamed)
     assert_allclose(res.cov, raw.cov)
 
 

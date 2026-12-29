@@ -587,3 +587,35 @@ def test_system_r2_singular_user_sigma():
         r2 = mod_robust._system_r2(eps, bad_sigma, "gls", True, False, r2s)
         assert list(r2.index) == ["mcelroy", "berndt", "judge", "dhrymes"]
         assert r2.isna().all()
+
+
+def test_equation_summary_instruments_without_endog():
+    rng = np.random.default_rng(123)
+    nobs = 60
+    df = DataFrame(
+        rng.standard_normal((nobs, 7)),
+        columns=["y1", "y2", "x1", "x2", "e2", "z1", "z2"],
+    )
+    eqns = {
+        "eq1": {
+            "dependent": df[["y1"]],
+            "exog": df[["x1"]],
+            "endog": None,
+            "instruments": df[["z1"]],
+        },
+        "eq2": {
+            "dependent": df[["y2"]],
+            "exog": df[["x2"]],
+            "endog": df[["e2"]],
+            "instruments": df[["z2"]],
+        },
+    }
+    res = IVSystemGMM(eqns).fit()
+    eq1_summary = res.equations["eq1"].summary.as_text()
+    assert "Instruments: z1" in eq1_summary
+    assert "Endogenous:" not in eq1_summary
+    assert "Weight Estimator:" in eq1_summary
+
+    eq2_summary = res.equations["eq2"].summary.as_text()
+    assert "Endogenous: e2" in eq2_summary
+    assert "Instruments: z2" in eq2_summary

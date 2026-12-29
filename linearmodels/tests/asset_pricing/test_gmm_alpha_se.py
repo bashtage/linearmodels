@@ -32,12 +32,11 @@ def test_gmm_alpha_covariance_efficient(risk_free, cov_type, center, debiased):
     g = np.asarray(res._cov_est._xe)
     jac = np.asarray(res._cov_est.jacobian)
     assert g.shape[0] == nobs
+    gc = g - g.mean(0) if center else g
     if cov_type == "robust":
-        gc = g - g.mean(0) if center else g
         s = gc.T @ gc / nobs
     else:
-        # The HAC estimate does not center the moments
-        s = cov_kernel(g, kernel_weight_bartlett(3, nobs - 1))
+        s = cov_kernel(gc, kernel_weight_bartlett(3, nobs - 1))
     s = (s + s.T) / 2
     # The covariance of the average moments of efficient GMM, in the form M S M'
     s_inv = np.linalg.inv(s)

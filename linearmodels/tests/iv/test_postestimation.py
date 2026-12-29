@@ -1,4 +1,5 @@
 import os
+import warnings
 
 import numpy as np
 from numpy.testing import assert_allclose
@@ -8,6 +9,7 @@ from statsmodels.tools.tools import add_constant
 
 from linearmodels.iv import IV2SLS, IVGMM
 from linearmodels.iv.common import cragg_donald
+from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 from linearmodels.shared.utility import AttrDict
 
 CWD = os.path.split(os.path.abspath(__file__))[0]
@@ -68,6 +70,29 @@ def test_wu_hausman(data):
 
     assert_allclose(res.wu_hausman("x1").stat, 0.154557, rtol=1e-4)
     assert_allclose(res.wu_hausman("x1").pval, 0.6944, rtol=1e-3)
+
+
+@pytest.mark.parametrize("method", ["durbin", "wu_hausman"])
+def test_durbin_wu_hausman_null_hypothesis(data, method):
+    endog = data.endog.rename(columns={"x1": "educ", "x2": "exper"})
+    res = IV2SLS(data.dep, data.exog, endog, data.instr).fit(cov_type="unadjusted")
+    test = getattr(res, method)
+
+    assert test().null == "All endogenous variables are exogenous"
+    assert test("educ").null == "Variables educ are exogenous"
+    assert test(["educ"]).null == "Variables educ are exogenous"
+    assert test(["educ", "exper"]).null == "Variables educ, exper are exogenous"
+
+
+@pytest.mark.parametrize("method", ["durbin", "wu_hausman"])
+def test_durbin_wu_hausman_exception(data, method):
+    res = IV2SLS(data.dep, data.exog, data.endog, data.instr).fit(cov_type="unadjusted")
+    test = getattr(res, method)
+    match = "variables must be a str or a list of str"
+    with pytest.raises(TypeError, match=match):
+        test(variables=1)
+    with pytest.raises(TypeError, match=match):
+        test(variables=("x1", "x2"))
 
 
 def test_durbin_wu_hausman_invariant_to_instrument_shift(data):
@@ -295,3 +320,78 @@ def test_cragg_donald_no_endog():
     exog_empty = np.empty((n, 0))
     result = cragg_donald(empty_endog, z, exog_empty)
     assert np.isnan(result.pval)
+
+
+_ZERO_RESIDUAL_TESTS = {
+    "sargan": "Sargan's test of overidentification",
+    "basmann": "Basmann's test of overidentification",
+    "wooldridge_overid": "Wooldridge's score test of overidentification",
+    "wooldridge_score": "Wooldridge's score test of exogeneity",
+}
+
+
+@pytest.mark.parametrize("method", ["pinv", "qr"])
+@pytest.mark.parametrize("weighted", [False, True])
+@pytest.mark.parametrize("kind", ["zero", "constant", "exact_linear"])
+def test_overid_and_wooldridge_score_zero_residuals(data, kind, weighted, method):
+    exog = data.exog
+    endog = data.endog[["x1"]]
+    instr = data.instr
+    if kind == "zero":
+        dep = pd.Series(0.0, index=data.dep.index, name="y")
+    elif kind == "constant":
+        dep = pd.Series(5.0, index=data.dep.index, name="y")
+    else:
+        dep = pd.Series(
+            exog.to_numpy() @ np.array([1.0, 2.0, -1.0, 0.5])
+            + 3.0 * endog["x1"].to_numpy(),
+            index=data.dep.index,
+            name="y",
+        )
+    weights = SIMULATED_DATA.weights if weighted else None
+    res = IV2SLS(dep, exog, endog, instr, weights=weights).fit(
+        cov_type="unadjusted", method=method
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for attr, expected_name in _ZERO_RESIDUAL_TESTS.items():
+            stat = getattr(res, attr)
+            assert isinstance(stat, InvalidTestStatistic)
+            assert np.isnan(stat.stat)
+            assert np.isnan(stat.pval)
+            assert stat.critical_values is None
+            text = str(stat)
+            assert expected_name in text
+            assert "residuals are zero" in text
+
+
+def test_just_identified_zero_residuals(data):
+    dep = pd.Series(0.0, index=data.dep.index, name="y")
+    res = IV2SLS(dep, data.exog, data.endog, data.instr).fit(
+        cov_type="unadjusted", method="qr"
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for attr in ("sargan", "basmann", "wooldridge_overid"):
+            stat = getattr(res, attr)
+            assert isinstance(stat, InvalidTestStatistic)
+            assert "more instruments than endogenous variables" in str(stat)
+        score = res.wooldridge_score
+        assert isinstance(score, InvalidTestStatistic)
+        assert "Wooldridge's score test of exogeneity" in str(score)
+        assert "residuals are zero" in str(score)
+
+
+def test_overid_and_wooldridge_score_small_scale_nonzero_residuals(data):
+    scale = 1e-12
+    base = IV2SLS(data.dep, data.exog, data.endog[["x1"]], data.instr).fit(
+        cov_type="unadjusted", method="qr"
+    )
+    scaled = IV2SLS(data.dep * scale, data.exog, data.endog[["x1"]], data.instr).fit(
+        cov_type="unadjusted", method="qr"
+    )
+    for attr in _ZERO_RESIDUAL_TESTS:
+        stat = getattr(scaled, attr)
+        assert isinstance(stat, WaldTestStatistic)
+        assert not isinstance(stat, InvalidTestStatistic)
+        assert_allclose(stat.stat, getattr(base, attr).stat, rtol=1e-8)

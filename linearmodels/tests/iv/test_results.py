@@ -1,3 +1,5 @@
+from linearmodels.compat.statsmodels import Summary
+
 from numpy import asarray
 from numpy.testing import assert_allclose
 from pandas import DataFrame
@@ -22,7 +24,11 @@ def model(request):
 
 def result_checker(res):
     for attr in dir(res):
-        if attr.startswith("_") or attr in ("test_linear_constraint", "wald_test"):
+        if attr.startswith("_") or attr in (
+            "test_linear_constraint",
+            "wald_test",
+            "tf_conf_int",
+        ):
             continue
         print(attr)
         if attr == "summary":
@@ -132,3 +138,76 @@ def test_fitted_predict_combinations(data, model, include_vars):
     nobs = IVData(data.dep).pandas.shape[0]
     assert pred.shape == (nobs, 2)
     assert list(pred.columns) == ["fitted_values", "residual"]
+
+
+def test_first_stage_summary_int_columns(data, model):
+    exog_arr = data.exog[:, :2]
+    endog_arr = data.endog[:, :1]
+    instr_arr = data.instr[:, :2]
+
+    exog = DataFrame(exog_arr, columns=[10, 11])
+    endog = DataFrame(endog_arr, columns=[0])
+    instr = DataFrame(instr_arr, columns=[20, 21])
+
+    exog_str = DataFrame(exog_arr, columns=["10", "11"])
+    endog_str = DataFrame(endog_arr, columns=["0"])
+    instr_str = DataFrame(instr_arr, columns=["20", "21"])
+
+    res = model(data.dep, exog, endog, instr).fit()
+    res_str = model(data.dep, exog_str, endog_str, instr_str).fit()
+
+    fs = res.first_stage
+    fs_str = res_str.first_stage
+    assert list(fs.diagnostics.index) == [0]
+    assert list(fs.individual.keys()) == ["0"]
+    assert_frame_equal(
+        fs.diagnostics.reset_index(drop=True),
+        fs_str.diagnostics.reset_index(drop=True),
+    )
+
+    smry = fs.summary
+    smry_str = fs_str.summary
+    assert isinstance(smry, Summary)
+    assert str(fs) == smry_str.as_text()
+    assert smry.as_csv() == smry_str.as_csv()
+    assert smry.as_html() == smry_str.as_html()
+    assert smry.as_latex() == smry_str.as_latex()
+
+    smry, smry_str = res.summary, res_str.summary
+    assert smry.extra_txt == smry_str.extra_txt
+    assert smry.tables[1].as_text() == smry_str.tables[1].as_text()
+
+
+@pytest.mark.parametrize(
+    ("exog_cols", "endog_cols", "instr_cols"),
+    [
+        ([10, 11], [0, 1], [20, 21, 22]),
+        (["x0", "x1"], [0, "e1"], ["z0", "z1", "z2"]),
+        (["x0", "x1"], [1.5, 2.5], ["z0", "z1", "z2"]),
+    ],
+)
+def test_first_stage_summary_non_str_columns(data, exog_cols, endog_cols, instr_cols):
+    exog_arr = data.exog[:, : len(exog_cols)]
+    endog_arr = data.endog[:, : len(endog_cols)]
+    instr_arr = data.instr[:, : len(instr_cols)]
+
+    exog = DataFrame(exog_arr, columns=exog_cols)
+    endog = DataFrame(endog_arr, columns=endog_cols)
+    instr = DataFrame(instr_arr, columns=instr_cols)
+
+    exog_str = DataFrame(exog_arr, columns=[str(c) for c in exog_cols])
+    endog_str = DataFrame(endog_arr, columns=[str(c) for c in endog_cols])
+    instr_str = DataFrame(instr_arr, columns=[str(c) for c in instr_cols])
+
+    res = IV2SLS(data.dep, exog, endog, instr).fit()
+    res_str = IV2SLS(data.dep, exog_str, endog_str, instr_str).fit()
+
+    fs = res.first_stage
+    fs_str = res_str.first_stage
+    assert list(fs.diagnostics.index) == list(endog_cols)
+    assert list(fs.individual.keys()) == [str(c) for c in endog_cols]
+    assert fs.summary.as_text() == fs_str.summary.as_text()
+
+    smry, smry_str = res.summary, res_str.summary
+    assert smry.extra_txt == smry_str.extra_txt
+    assert smry.tables[1].as_text() == smry_str.tables[1].as_text()

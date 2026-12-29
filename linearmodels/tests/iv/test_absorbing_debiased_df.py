@@ -309,16 +309,40 @@ def test_nested_effect_with_a_constant():
     assert_allclose(nested.std_errors, panel.std_errors, rtol=1e-8)
 
 
-def test_the_effects_are_counted_when_there_are_more_than_one():
-    # PanelOLS counts the effects of 2-way models, even if one is nested
+def test_nested_effects_are_not_counted_when_there_are_more_than_one():
+    # As in PanelOLS, the nested effects are not counted, nor is the constant, which
+    # is in their span, and each of the other effects counts its categories less one.
+    # s2 is scaled by n / (n - k - d), so its ratio shows the degrees of freedom
+    y, x, cats, entity, time = panel_data()
+    n = len(y)
+    for absorb in (cats, cats[["time", "entity"]]):
+        mod = AbsorbingLS(y, x, absorb=absorb)
+        for clusters, extra in (
+            (entity, 11),  # The entity effects are nested, the 12 periods count
+            (time, 24),  # The time effects are nested, the 25 entities count
+            (np.column_stack([entity, time]), 25 + 11),  # Neither is nested
+            (np.column_stack([entity // 5, entity]), 11),
+        ):
+            plain = mod.fit(cov_type="clustered", clusters=clusters)
+            res = mod.fit(cov_type="clustered", clusters=clusters, debiased=True)
+            assert_allclose(res.s2 / plain.s2, n / (n - 2 - extra), rtol=1e-10)
+
+
+def test_nested_effects_with_a_constant_and_more_than_one_effect():
     y, x, cats, entity, _ = panel_data()
     n, g = len(y), 25
-    mod = AbsorbingLS(y, x, absorb=cats)
+    exog = x.assign(const=1.0)
+    mod = AbsorbingLS(y, exog, absorb=cats)
     plain = mod.fit(cov_type="clustered", clusters=entity)
     res = mod.fit(cov_type="clustered", clusters=entity, debiased=True)
+    # The 3 columns of exog and the 11 time effects count
     assert_allclose(
-        adjustment(res, plain), (n - 1) / (n - 2 - 25 - 11) * g / (g - 1), rtol=1e-10
+        adjustment(res, plain), (n - 1) / (n - 3 - 11) * g / (g - 1), rtol=1e-10
     )
+    panel = PanelOLS(y, exog, entity_effects=True, time_effects=True).fit(
+        cov_type="clustered", cluster_entity=True, debiased=True, group_debias=True
+    )
+    assert_allclose(res.std_errors, panel.std_errors, rtol=1e-8)
 
 
 def test_continuous_variable_is_counted_with_a_nested_effect():

@@ -88,10 +88,15 @@ from linearmodels.shared.exceptions import (
     lookup_option,
     lower_option,
     missing_warning,
+    negative_variance_warning,
     unknown_option_error,
 )
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
-from linearmodels.shared.linalg import has_constant, inv_sqrth
+from linearmodels.shared.linalg import (
+    _implicit_constant_restriction,
+    has_constant,
+    inv_sqrth,
+)
 from linearmodels.shared.rsquared import r_squared
 from linearmodels.shared.utility import DataFrameWrapper, SeriesWrapper
 from linearmodels.shared.weights import check_weights, normalize_weights
@@ -121,7 +126,7 @@ _COV_KEYS = {
     HomoskedasticCovariance: _LS_KEYS,
     HeteroskedasticCovariance: _LS_KEYS,
     KernelCovariance: (*_LS_KEYS, "kernel", "bandwidth"),
-    ClusteredCovariance: (*_LS_KEYS, "clusters"),
+    ClusteredCovariance: (*_LS_KEYS, "clusters", "fix_psd"),
 }
 # The keys of the covariance estimators of GMM models, which also select the
 # bandwidth from the data
@@ -676,13 +681,7 @@ class _IVModelBase:
         const_loc = find_constant(self._x)
         nobs, nvar = self._x.shape
         if self.has_constant and const_loc is None:
-            # Under the null, the coefficients are proportional to the vector
-            # that produces an intercept. Test its orthogonal complement rather
-            # than dropping an arbitrary dummy or testing the intercept itself.
-            scale = abs(self._x).max(axis=0)
-            intercept = pinv(self._x / scale) @ ones((nobs, 1))
-            basis, _ = qr(intercept, mode="complete")
-            restriction = basis[:, 1:].T * scale
+            restriction = _implicit_constant_restriction(self._x)
             params = restriction @ params
             cov = restriction @ cov @ restriction.T
         return f_statistic(params, cov, debiased, nobs - nvar, const_loc)
@@ -725,12 +724,14 @@ class _IVModelBase:
         Whether the residuals are linearly dependent does not depend on the units of
         the variables: the count of observations does not, and the rank is tested on
         residuals that are scaled to have columns of unit length. Kappa is computed
-        from the residuals as they are. Two cases are not covered, see issue 823. With
-        method="pinv", the accuracy of kappa depends on the units of the variables if
-        there are 2 or more endogenous regressors. With either method, a regressor
-        that is exactly a linear combination of the exogenous regressors and
-        instruments, which has residuals that are only rounding error, is not
-        detected.
+        from the residuals as they are. With method="pinv", the accuracy of kappa
+        depends on the units of the variables if there are 2 or more endogenous
+        regressors, see issue 823; method="qr" does not depend on them. An endogenous
+        regressor that is (numerically) a linear combination of the exogenous
+        regressors and instruments, which has residuals on them that are only
+        rounding error, is its own instrument. It is treated as an exogenous
+        regressor when kappa is computed, which does not change kappa, so that the
+        rounding error is not used, see issue 823.
         """
         y, x, z = self._wy, self._wx, self._wz
         is_exog = self._regressor_is_exog
@@ -775,6 +776,30 @@ class _IVModelBase:
         if same:
             ex1 = ez
 
+        # An endogenous regressor whose residuals on the exogenous regressors and
+        # instruments are only rounding error, relative to its residuals on the
+        # exogenous regressors, is (numerically) a linear combination of the exogenous
+        # regressors and instruments, see issue 823. It is its own instrument, so it is
+        # moved to the exogenous side, which does not change kappa: its residuals on the
+        # exogenous regressors are partialled out of the residuals of the other columns,
+        # and its residuals on the exogenous regressors and instruments, which are only
+        # rounding error, are dropped. With one endogenous regressor, kappa is then
+        # SSR(y | exog, x) / SSR(y | exog, instruments). With 2 or more, the rounding
+        # error is not inverted. The dependent variable is not moved
+        ez_norm = norm(ez, axis=0)
+        ex1_norm = norm(ex1, axis=0)
+        spanned = (ex1_norm > 0) & (ez_norm <= _KAPPA_TOLERANCE * ex1_norm)
+        spanned[0] = False
+        if npany(spanned):
+            keep = ~spanned
+            ex1_spanned = ex1[:, spanned]
+            if qr_method:
+                ex1 = _residuals(ex1[:, keep], qr(ex1_spanned)[0])
+            else:
+                ex1 = ex1[:, keep] - ex1_spanned @ (pinv(ex1_spanned) @ ex1[:, keep])
+            ez = ez[:, keep]
+            ncol = ez.shape[1]
+
         # The rank is tested on a copy of the residuals with columns of unit length, so
         # that it does not depend on the units of the variables. A column that is exactly
         # 0 cannot be scaled, and is linearly dependent. Kappa is computed from the
@@ -818,6 +843,10 @@ class _IVModelBase:
         )
         weps = self.wresids(params)
         cov = cov_estimator.cov
+        # Reported to the caller of fit
+        negative_variance_warning(
+            columns, getattr(cov_estimator, "_psd_check", None), stacklevel=3
+        )
         debiased = cov_estimator.debiased
 
         residual_ss = squeeze(weps.T @ weps)
@@ -1044,7 +1073,9 @@ class _IVLSModelBase(_IVModelBase):
             if it is not provided, and ``bandwidth`` (int), which is selected from the
             data if it is not provided. The names of the kernels are not case
             sensitive. "clustered" uses ``clusters`` (array_like), the cluster
-            assignment of each observation, with one or two columns. Every
+            assignment of each observation, with one or two columns, and
+            ``fix_psd`` (bool), which sets the negative eigenvalues of a two-way
+            clustered covariance to zero. It is False if it is not provided. Every
             covariance estimator accepts ``extra_df`` (int), the number of degrees of
             freedom that the model uses in addition to its regressors. It is 0 if it is
             not provided, and it is only used if ``debiased`` is True, when the
@@ -1262,11 +1293,13 @@ class IVLIML(_IVLSModelBase):
     results are an ``InvalidTestStatistic``, since they use the estimate of
     :math:`\kappa`.
 
-    Two cases are not covered, see :issue:`823`. An endogenous regressor that is
-    exactly a linear combination of the exogenous regressors and instruments has
-    residuals that are only rounding error, and so does :math:`\kappa`. With 2 or
-    more endogenous regressors, :math:`\kappa` loses accuracy, and the estimate can
-    fail, if the variables are on very different scales.
+    An endogenous regressor that is (numerically) a linear combination of the
+    exogenous regressors and instruments is its own instrument, and it is treated as
+    an exogenous regressor when :math:`\kappa` is computed, which does not change
+    :math:`\kappa`. With ``method="pinv"`` and 2 or more endogenous regressors,
+    :math:`\kappa` loses accuracy, and the estimate can fail, if the variables are
+    on very different scales; ``method="qr"`` does not depend on the units of the
+    variables (:issue:`823`).
 
     .. versionchanged:: 7.1
 
@@ -1275,6 +1308,13 @@ class IVLIML(_IVLSModelBase):
        instead of 1 in a just-identified model with 3 observations, a constant, one
        endogenous regressor and one instrument. It was NaN on some platforms, with
        the estimates and their covariance, and a ``RuntimeWarning`` was emitted.
+
+    .. versionchanged:: 7.2
+
+       An endogenous regressor that is (numerically) a linear combination of the
+       exogenous regressors and instruments is treated as exogenous when
+       :math:`\kappa` is computed. With 2 or more endogenous regressors, 7.1 used the
+       rounding error of its residuals, and :math:`\kappa` was not that of the data.
 
     The ``method`` of ``fit`` is described in the Notes of :class:`IV2SLS`.
 
@@ -2246,11 +2286,24 @@ class IVGMM(_IVGMMBase):
             Maximum number of iterations.  Default is 2, which produces
             two-step efficient GMM estimates.  Larger values can be used
             to iterate between parameter estimation and optimal weight
-            matrix estimation until convergence.
+            matrix estimation until convergence. 1 produces the one-step
+            estimates, which use ``initial_weight``.
+
+            .. versionchanged:: 7.2
+
+               A value less than 1 raises a ``ValueError``. Earlier versions
+               returned the one-step estimates.
         tol : float, optional
             Convergence criteria.  Measured as covariance normalized change in
             parameters across iterations where the covariance estimator is
             based on the first step parameter estimates. The default is 1e-4.
+            0 iterates until the estimates do not change or ``iter_limit`` is
+            reached.
+
+            .. versionchanged:: 7.2
+
+               A negative, NaN or infinite value raises a ``ValueError``.
+               Earlier versions could return the one-step estimates.
         initial_weight : array_like, optional
             Initial weighting matrix to use in the first step, with shape
             (nexog + ninstr, nexog + ninstr).  If not specified, uses the inverse of
@@ -2299,6 +2352,8 @@ class IVGMM(_IVGMMBase):
             kernel needs, or the estimated bandwidth is not finite, if
             ``initial_weight`` does not have the right shape, and if the labels
             of ``clusters`` do not match the labels of the other inputs.
+            ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``
+            also raise it.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
@@ -2331,6 +2386,12 @@ class IVGMM(_IVGMMBase):
         ``optimal_bw=False`` to use the kernel with fewer observations. See
         :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.
         """
+        if iter_limit < 1:
+            raise ValueError(
+                f"iter_limit must be a positive integer. Got {iter_limit}."
+            )
+        if not (isfinite(tol) and tol >= 0):
+            raise ValueError(f"tol must be non-negative and finite. Got {tol}.")
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
         self._check_clusters(cov_config)
@@ -3511,7 +3572,7 @@ class IVJIVE(_IVModelBase):
 
     def fit(
         self, *, cov_type: str = "robust", debiased: bool = False, **cov_config: Any
-    ) -> IVResults:
+    ) -> OLSResults | IVResults:
         r"""
         Estimate model parameters.
 
@@ -3540,8 +3601,9 @@ class IVJIVE(_IVModelBase):
 
         Returns
         -------
-        IVResults
-            Results container.
+        IVResults or OLSResults
+            Results container. It is an OLSResults if the model has no endogenous
+            regressors and no instruments.
 
         Raises
         ------
@@ -3583,6 +3645,12 @@ class IVJIVE(_IVModelBase):
         Anderson-Rubin and Basmann F tests of overidentification, which are an
         ``InvalidTestStatistic`` if it is not defined. The model is estimated
         then. See the notes of the class.
+
+        .. versionchanged:: 7.2
+
+           The results of a model without endogenous regressors and instruments
+           are an ``OLSResults``, as in ``IV2SLS`` and ``IVLIML``. They were an
+           ``IVResults``.
         """
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
@@ -3624,4 +3692,6 @@ class IVJIVE(_IVModelBase):
         results["liml_kappa"] = liml_kappa
         # JIVE is not a k-class estimator
         results["kappa"] = None
+        if self.endog.shape[1] == 0 and self.instruments.shape[1] == 0:
+            return OLSResults(results, self)
         return IVResults(results, self)

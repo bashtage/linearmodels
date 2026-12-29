@@ -5,7 +5,8 @@ import pytest
 from scipy import stats
 
 from linearmodels.iv import IV2SLS, IVGMM, IVJIVE, IVLIML
-from linearmodels.shared.exceptions import MissingValueWarning
+from linearmodels.iv.results import IVResults
+from linearmodels.shared.exceptions import MissingValueWarning, NegativeVarianceWarning
 from linearmodels.shared.hypotheses import InvalidTestStatistic, WaldTestStatistic
 
 
@@ -39,15 +40,18 @@ def two_way_clustered_fixture(data_seed, cluster_seed):
     y, exog, endog, instr, _ = generate_data(nobs=30, seed=data_seed)
     rng = np.random.default_rng(cluster_seed)
     clusters = np.c_[rng.integers(0, 4, len(y)), rng.integers(0, 5, len(y))]
-    result = IV2SLS(y, exog, endog, instr).fit(
-        cov_type="clustered", clusters=clusters, method="pinv"
-    )
+    # Both two-way clustered covariances are not positive semi-definite
+    with pytest.warns(NegativeVarianceWarning, match="not positive semi-definite"):
+        result = IV2SLS(y, exog, endog, instr).fit(
+            cov_type="clustered", clusters=clusters, method="pinv"
+        )
 
     y0 = y - endog.to_numpy().squeeze()
     regressors = pd.concat([exog, instr], axis=1)
-    auxiliary = IV2SLS(y0, regressors, None, None).fit(
-        cov_type="clustered", clusters=clusters, method="pinv"
-    )
+    with pytest.warns(NegativeVarianceWarning, match="not positive semi-definite"):
+        auxiliary = IV2SLS(y0, regressors, None, None).fit(
+            cov_type="clustered", clusters=clusters, method="pinv"
+        )
     covariance = auxiliary.cov.to_numpy()[-2:, -2:]
     return result, covariance
 
@@ -393,3 +397,19 @@ def test_formula_model_and_gmm_exclusion():
     assert_allclose(test.pval, array_test.pval)
     gmm = IVGMM(y, exog, endog, instr).fit()
     assert not hasattr(gmm, "anderson_rubin_wald")
+
+
+@pytest.mark.parametrize("model_cls", [IV2SLS, IVLIML, IVJIVE])
+@pytest.mark.parametrize("debiased", [False, True])
+def test_no_endogenous_with_instruments_is_invalid(model_cls, debiased):
+    y, exog, _, instr, _ = generate_data()
+    fit_kwargs = {} if model_cls is IVJIVE else {"method": "qr"}
+    result = model_cls(y, exog, None, instr).fit(debiased=debiased, **fit_kwargs)
+    assert isinstance(result, IVResults)
+
+    test = result.anderson_rubin_wald()
+
+    assert isinstance(test, InvalidTestStatistic)
+    assert np.isnan(test.stat)
+    assert np.isnan(test.pval)
+    assert "no endogenous regressors" in str(test)
