@@ -681,7 +681,8 @@ class _LinearFactorModelBase(_FactorModelBase):
         scale = np.max(np.abs(sigma_arr))
         if np.max(np.abs(sigma_arr - sigma_arr.T)) > 1e-8 * scale:
             raise ValueError("sigma must be symmetric.")
-        vals = np.linalg.eigvalsh((sigma_arr + sigma_arr.T) / 2)
+        sigma_arr = (sigma_arr + sigma_arr.T) / 2
+        vals = np.linalg.eigvalsh(sigma_arr)
         if not vals[0] > nportfolio * np.finfo(float).eps * vals[-1]:
             raise ValueError("sigma must be positive definite.")
         return sigma_arr
