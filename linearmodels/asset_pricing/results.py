@@ -54,6 +54,65 @@ def _std_errors(
     return cast("linearmodels.typing.data.Float64Array", np.sqrt(variances))
 
 
+def _pvalues(
+    tstats: linearmodels.typing.data.Float64Array, debiased: bool, df_resid: int
+) -> linearmodels.typing.data.Float64Array:
+    """
+    Two-sided p-values of t-statistics.
+
+    Parameters
+    ----------
+    tstats : ndarray
+        The t-statistics.
+    debiased : bool
+        Whether the covariance was debiased.
+    df_resid : int
+        Degrees of freedom of the t distribution.
+
+    Returns
+    -------
+    ndarray
+        The p-values from the t distribution with ``df_resid`` degrees of freedom
+        if ``debiased`` is True, else from the standard normal. NaN where the
+        t-statistic is NaN.
+    """
+    abs_tstats = np.abs(tstats)
+    if debiased:
+        return cast(
+            "linearmodels.typing.data.Float64Array",
+            2 * stats.t.sf(abs_tstats, df_resid),
+        )
+    return cast("linearmodels.typing.data.Float64Array", 2 * stats.norm.sf(abs_tstats))
+
+
+def _ci_quantiles(
+    debiased: bool, df_resid: int
+) -> linearmodels.typing.data.Float64Array:
+    """
+    Quantiles for a 95% confidence interval.
+
+    Parameters
+    ----------
+    debiased : bool
+        Whether the covariance was debiased.
+    df_resid : int
+        Degrees of freedom of the t distribution.
+
+    Returns
+    -------
+    ndarray
+        The 2.5% and 97.5% quantiles, with shape (1, 2), of the t distribution
+        with ``df_resid`` degrees of freedom if ``debiased`` is True, else of the
+        standard normal.
+    """
+    probs = np.array([[0.025, 0.975]])
+    if debiased:
+        return cast(
+            "linearmodels.typing.data.Float64Array", stats.t.ppf(probs, df_resid)
+        )
+    return cast("linearmodels.typing.data.Float64Array", stats.norm.ppf(probs))
+
+
 class LinearFactorModelResults(_SummaryStr):
     """
     Model results from a Linear Factor Model.
@@ -85,6 +144,9 @@ class LinearFactorModelResults(_SummaryStr):
         self._rp_names = results.rp_names
         self._alpha_vcv = results.alpha_vcv
         self._cov_est = results.cov_est
+        self._debiased = results.debiased
+        self._df_resid = results.df_resid
+        self._rp_df_resid = results.rp_df_resid
 
     @property
     def summary(self) -> Summary:
@@ -154,8 +216,8 @@ class LinearFactorModelResults(_SummaryStr):
         rp = np.asarray(self.risk_premia)[:, None]
         se = np.asarray(self.risk_premia_se)[:, None]
         tstats = np.asarray(self.risk_premia_tstats)
-        pvalues = 2 * stats.norm.sf(np.abs(tstats))
-        ci = rp + se * stats.norm.ppf([[0.025, 0.975]])
+        pvalues = _pvalues(tstats, self._debiased, self._rp_df_resid)
+        ci = rp + se * _ci_quantiles(self._debiased, self._rp_df_resid)
         param_data = np.c_[rp, se, tstats[:, None], pvalues[:, None], ci]
         data = []
         for row in param_data:
@@ -189,14 +251,16 @@ class LinearFactorModelResults(_SummaryStr):
         se: linearmodels.typing.data.Float64Array,
         name: str,
         param_names: list[str] | tuple[str, ...],
+        debiased: bool,
+        df_resid: int,
         first: bool = False,
     ) -> SimpleTable:
         # The standard error is 0 when the parameter is known, as for the alphas of a
         # model that is just identified, and the t-statistic is not defined
         with np.errstate(divide="ignore", invalid="ignore"):
             tstats = np.where(se == 0, np.nan, params / se)
-        pvalues = 2 * stats.norm.sf(np.abs(tstats))
-        ci = params + se * stats.norm.ppf([[0.025, 0.975]])
+        pvalues = _pvalues(tstats, debiased, df_resid)
+        ci = params + se * _ci_quantiles(debiased, df_resid)
         param_data = np.c_[params, se, tstats, pvalues, ci]
 
         data = []
@@ -243,6 +307,8 @@ class LinearFactorModelResults(_SummaryStr):
                     np.asarray(se.loc[row])[:, None],
                     row,
                     param_names,
+                    self._debiased,
+                    self._df_resid,
                     first,
                 )
             )
@@ -326,11 +392,26 @@ class LinearFactorModelResults(_SummaryStr):
 
         Notes
         -----
-        The p-values use the normal distribution for the t-statistics. The p-value
-        is NaN where the t-statistic is NaN.
+        If the model was fit with ``debiased=True``, the default, the p-values use
+        the t distribution with the degrees of freedom of the divisor of the
+        covariance: nobs - nfactor - 1 for ``TradedFactorModel`` and
+        ``LinearFactorModel``, and nobs - nfactor for ``LinearFactorModelGMM``. The
+        p-values and confidence intervals of the risk premia in ``summary`` use the
+        t distribution with nobs - 1 degrees of freedom for ``TradedFactorModel``,
+        since the risk premia are sample means, and with the same degrees of
+        freedom as the other parameters for the other models. If the model was
+        fit with ``debiased=False``, the p-values use the normal distribution. The
+        p-value is NaN where the t-statistic is NaN.
+
+        .. versionchanged:: 7.2
+
+           The p-values and confidence intervals used the normal distribution
+           even if the model was fit with ``debiased=True``.
         """
         pvals = self.tstats.copy()
-        pvals.loc[:, :] = 2 * stats.norm.sf(np.abs(pvals))
+        pvals.loc[:, :] = _pvalues(
+            np.asarray(pvals, dtype=float), self._debiased, self._df_resid
+        )
         return pvals
 
     @property

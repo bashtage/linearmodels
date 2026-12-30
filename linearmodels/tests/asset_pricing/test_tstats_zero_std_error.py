@@ -48,7 +48,10 @@ def check_tests(res, zero):
     with np.errstate(divide="ignore", invalid="ignore"):
         ratio = params / se
     assert_allclose(tstats[~zero], ratio[~zero])
-    assert_allclose(pvalues[~zero], 2 * stats.norm.sf(np.abs(tstats[~zero])))
+    # The covariance is debiased, so that the p-values use the t distribution
+    assert res._debiased
+    expected = 2 * stats.t.sf(np.abs(tstats[~zero]), res._df_resid)
+    assert_allclose(pvalues[~zero], expected)
 
 
 @pytest.mark.parametrize("risk_free", [False, True])
@@ -132,8 +135,8 @@ def test_tests_are_not_changed(model):
     params = np.asarray(res.params)
     se = np.asarray(res.std_errors)
     assert_allclose(np.asarray(res.tstats), params / se, rtol=1e-12)
-    assert_allclose(
-        np.asarray(res.pvalues), 2 * stats.norm.sf(np.abs(params / se)), rtol=1e-12
-    )
+    # The covariance is debiased, and the time-series regressions have 3 regressors
+    expected = 2 * stats.t.sf(np.abs(params / se), 250 - 3)
+    assert_allclose(np.asarray(res.pvalues), expected, rtol=1e-12)
     rp = np.asarray(res.risk_premia)
     assert_allclose(np.asarray(res.risk_premia_tstats), rp / res.risk_premia_se)

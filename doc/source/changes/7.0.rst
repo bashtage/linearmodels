@@ -147,6 +147,17 @@ be added to 7.1. 7.2 also contains the fixes below.
   variables, which kept the observation in the base level. The formulas of the IV,
   panel, system and asset pricing models and of ``AbsorbingLS`` are affected
   (:issue:`891`, :issue:`895`).
+- With ``debiased=True``, the default, the p-values and confidence intervals of
+  ``TradedFactorModel``, ``LinearFactorModel`` and ``LinearFactorModelGMM`` use the t
+  distribution, with the degrees of freedom of the divisor of the covariance:
+  nobs - nfactor - 1 for the alphas and loadings of ``TradedFactorModel`` and for all
+  parameters of ``LinearFactorModel``, nobs - 1 for the risk premia of
+  ``TradedFactorModel``, which are sample means, and nobs - nfactor for
+  ``LinearFactorModelGMM``. 7.1 used the normal distribution, as the IV and panel
+  models do only with ``debiased=False``. The p-values are larger, for example by
+  about 0.005 (0.0504 against 0.0455) for a t-statistic of 2 with 60 observations and
+  3 factors. The estimates, standard errors, t-statistics and J-statistics do not change
+  (:issue:`832`).
 
 .. rubric:: Backward-incompatible changes
 
