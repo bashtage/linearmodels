@@ -34,6 +34,7 @@ from linearmodels.panel.covariance import (
     CovarianceManager,
     DriscollKraay,
     FamaMacBethCovariance,
+    FamaMacBethEWCCovariance,
     HeteroskedasticCovariance,
     HomoskedasticCovariance,
     check_covariance_kwargs,
@@ -236,18 +237,22 @@ def _hotelling_f(
     debiased: bool,
     nperiod: int,
     f_info: FInfo,
+    *,
+    ewc: bool = False,
 ) -> InvalidTestStatistic | WaldTestStatistic:
     """
     Robust Wald test of FamaMacBeth, with Hotelling's T-squared reference
 
-    The parameters are the average of T estimates, and T is the argument nperiod.
+    The parameters are the average of T estimates, and T is the argument nperiod
+    (or B + 1 when ``ewc`` is True, where B is the EWC bandwidth).
     If debiased, the Wald statistic W is multiplied by (T - df) / (df * (T - 1))
     and compared with an F(df, T - df) distribution. This is Hotelling's
     T-squared test, which is exact when the estimates are independent and normal
-    and the covariance is the covariance of their average. If not debiased the
-    statistic is W, and the distribution is chi2(df). The covariance of df
-    parameters that are averages of T estimates has rank at most T - 1, so that
-    the statistic is invalid unless T is larger than df.
+    and the covariance is the covariance of their average (and holds under
+    fixed-B asymptotics for the EWC covariance with B degrees of freedom). If
+    not debiased the statistic is W, and the distribution is chi2(df). The
+    covariance of df parameters has rank at most T - 1 (or B for EWC), so that
+    the statistic is invalid unless T is larger than df (or B >= df for EWC).
     """
     if f_info.is_invalid:
         assert f_info.invalid_test_stat is not None
@@ -257,11 +262,20 @@ def _hotelling_f(
     df = int(f_info.sel.sum()) if restriction is None else restriction.shape[0]
     null = "All parameters ex. constant are zero"
     if nperiod <= df:
-        reason = (
-            f"The test needs more periods than tested parameters. The {df} tested "
-            f"parameters are the averages of the estimates of {nperiod} periods, "
-            f"so that their covariance has rank at most {nperiod - 1}."
-        )
+        if ewc:
+            bandwidth = nperiod - 1
+            reason = (
+                "The test needs an EWC bandwidth of at least the number of tested "
+                f"parameters. The {df} tested parameters have an EWC covariance "
+                f"with bandwidth {bandwidth}, so that their covariance has rank "
+                f"at most {bandwidth}."
+            )
+        else:
+            reason = (
+                f"The test needs more periods than tested parameters. The {df} tested "
+                f"parameters are the averages of the estimates of {nperiod} periods, "
+                f"so that their covariance has rank at most {nperiod - 1}."
+            )
         return InvalidTestStatistic(reason, name=name)
     test_params, test_cov = _f_test_data(params, cov, f_info)
     try:
@@ -5753,22 +5767,29 @@ class FamaMacBeth(_PanelModelBase):
 
         Parameters
         ----------
-        cov_type : {"unadjusted", "homoskedastic", "robust", "heteroskedastic", "kernel"}, optional
+        cov_type : {"unadjusted", "homoskedastic", "robust", "heteroskedastic", "kernel", "ewc"}, optional
             Name of covariance estimator. The default is "unadjusted". The names
             are not case sensitive. "homoskedastic" is an alias of "unadjusted",
-            and "heteroskedastic" is an alias of "robust". See Notes.
+            and "heteroskedastic" is an alias of "robust". "ewc" uses the
+            equal-weighted cosine HAR estimator of Lazarus, Lewis, Stock and
+            Watson (2018), which is recommended over "kernel" for short panels.
+            See Notes.
         debiased : bool, optional
-            Flag indicating whether to debiased the covariance estimator using
+            Flag indicating whether to debias the covariance estimator using
             a degree of freedom adjustment, which uses T - 1 instead of T when
             the covariance of the T estimates is computed, and to use a t
-            distribution with T - 1 degrees of freedom for inference. If
-            False, inference uses the normal distribution. The default is True.
+            distribution with T - 1 degrees of freedom for inference (or B
+            degrees of freedom when ``cov_type`` is "ewc"). If False, inference
+            uses the normal distribution. The default is True.
         bandwidth : float, optional
-            The bandwidth to use when cov_type is "kernel". It must be below T,
-            the number of periods that are used. If not provided, it is
-            automatically computed, and is at most T - 1. The automatic bandwidth
-            needs T to be at least 4 with the Bartlett kernel, 5 with the Parzen
-            kernel and 6 with the quadratic spectral kernel.
+            The bandwidth to use when ``cov_type`` is "kernel" or "ewc". For
+            "kernel", it must be non-negative and below T, the number of periods
+            that are used; if not provided, it is automatically computed and is
+            at most T - 1 (needing T at least 4 with Bartlett, 5 with Parzen,
+            and 6 with quadratic spectral). For "ewc", it is the number of
+            cosine frequencies B, which must be a positive integer below T; if
+            not provided, it defaults to ``ceil(0.4 * T ** (2 / 3))``, floored
+            at the number of non-constant parameters and capped at T - 1.
         kernel : str, optional
             Name of the kernel. If not provided, "newey-west", which is the
             Bartlett kernel, is used. The names are not case sensitive. It is
@@ -5799,7 +5820,7 @@ class FamaMacBeth(_PanelModelBase):
 
         Notes
         -----
-        Two covariance estimators are supported:
+        Three covariance estimators are supported:
 
         * "unadjusted", "homoskedastic", "robust", "heteroskedastic" use the
           standard covariance estimator of the T parameter estimates.
@@ -5815,7 +5836,19 @@ class FamaMacBeth(_PanelModelBase):
           Bartlett kernel ("bartlett", "newey-west", the default), 5 with the
           Parzen kernel ("parzen", "gallant") and 6 with the quadratic spectral
           kernel ("qs", "quadratic-spectral", "andrews"). Pass ``bandwidth`` to
-          use the estimator with fewer periods.
+          use the estimator with fewer periods. For short panels, "kernel"
+          can over-reject severely; prefer "ewc" instead.
+        * "ewc" is the equal-weighted cosine HAR estimator of Lazarus, Lewis,
+          Stock and Watson (2018). The configuration option is ``bandwidth``,
+          which sets the number of cosine frequencies B (a positive integer
+          below T). If ``bandwidth`` is None, B defaults to
+          ``ceil(0.4 * T ** (2 / 3))``, floored at the number of non-constant
+          parameters and capped at T - 1. When ``debiased`` is True, p-values
+          and confidence intervals use a t distribution with B degrees of
+          freedom (``df_resid`` equals B), and ``f_statistic_robust`` scales
+          the Wald statistic by (B - k + 1) / (k B) and compares it with an
+          F(k, B - k + 1) distribution. When B equals T - 1, the estimator
+          matches the standard debiased Fama-MacBeth covariance.
 
         The parameters are the averages of the T cross-sectional estimates, and
         T is the number of periods whose cross-sectional regression is
@@ -5990,8 +6023,10 @@ class FamaMacBeth(_PanelModelBase):
             "homoskedastic",
             "heteroskedastic",
             "kernel",
+            "ewc",
         ):
             supported = (
+                "ewc",
                 "heteroskedastic",
                 "homoskedastic",
                 "kernel",
@@ -6000,22 +6035,36 @@ class FamaMacBeth(_PanelModelBase):
             )
             raise unknown_option_error("cov_type", cov_type, supported)
 
-        bandwidth = 0.0 if cov_type != "kernel" else bandwidth
-        cov = FamaMacBethCovariance(
-            wy,
-            wx,
-            params,
-            all_params,
-            debiased=debiased,
-            kernel=kernel,
-            bandwidth=bandwidth,
-        )
-
-        # T is the number of cross-sectional estimates that are averaged, the
-        # periods that could be estimated, which are also the periods that the
-        # covariance uses. Inference uses t(T - 1)
-        nperiod = int(np.isfinite(np.asarray(all_params)).all(axis=1).sum())
-        df_resid = nperiod - 1
+        cov: HomoskedasticCovariance
+        if cov_type == "ewc":
+            n_tested = max(x.shape[1] - int(self.has_constant), 1)
+            ewc_cov = FamaMacBethEWCCovariance(
+                wy,
+                wx,
+                params,
+                all_params,
+                debiased=debiased,
+                bandwidth=bandwidth,
+                min_bandwidth=n_tested,
+            )
+            cov = ewc_cov
+            df_resid = ewc_cov.bandwidth
+        else:
+            bandwidth = 0.0 if cov_type != "kernel" else bandwidth
+            cov = FamaMacBethCovariance(
+                wy,
+                wx,
+                params,
+                all_params,
+                debiased=debiased,
+                kernel=kernel,
+                bandwidth=bandwidth,
+            )
+            # T is the number of cross-sectional estimates that are averaged, the
+            # periods that could be estimated, which are also the periods that the
+            # covariance uses. Inference uses t(T - 1)
+            nperiod = int(np.isfinite(np.asarray(all_params)).all(axis=1).sum())
+            df_resid = nperiod - 1
         # The classical F-statistic is that of the pooled regression
         pooled_df_resid = wy.shape[0] - params.shape[0]
         res = self._postestimation(

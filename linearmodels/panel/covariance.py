@@ -44,6 +44,7 @@ __all__ = [
     "CovarianceManager",
     "DriscollKraay",
     "FamaMacBethCovariance",
+    "FamaMacBethEWCCovariance",
     "HeteroskedasticCovariance",
     "HomoskedasticCovariance",
     "setup_covariance_estimator",
@@ -1068,6 +1069,163 @@ class FamaMacBethCovariance(HomoskedasticCovariance):
         w = self._kernel_weights(bw, nobs - 1)
         cov = cov_kernel(e, w)
         return cov / (nobs - int(bool(self._debiased)))
+
+    @property
+    def all_params(self) -> DataFrame:
+        """
+        The set of parameters estimated for each of the time periods.
+
+        Returns
+        -------
+        DataFrame
+            The parameters with shape (nobs, nparam).
+        """
+        return self._all_params
+
+
+class FamaMacBethEWCCovariance(HomoskedasticCovariance):
+    r"""
+    Equal-weighted cosine (EWC) HAR estimator for Fama-MacBeth estimator.
+
+    Parameters
+    ----------
+    y : ndarray
+        (entity x time) by 1 stacked array of the dependent variable.
+    x : ndarray
+        (entity x time) by variables stacked array of the exogenous variables.
+    params : ndarray
+        (variables by 1) array of estimated model parameters.
+    all_params : DataFrame
+        (nobs by variables) array of all estimated model parameters.
+    debiased : bool, optional
+        Flag indicating whether inference uses finite-sample t and F
+        distributions. The EWC covariance itself is unchanged. The default
+        is False.
+    bandwidth : int or float, optional
+        Number of cosine frequencies :math:`B` to include. Must be a positive
+        integer strictly less than :math:`T`, the number of time periods that
+        are used. If not provided, uses the rule of Lazarus, Lewis, Stock and
+        Watson (2018), :math:`\lceil 0.4 T^{2/3} \rceil`, floored at
+        ``min_bandwidth`` and capped at :math:`T - 1`.
+    min_bandwidth : int, optional
+        Minimum automatic bandwidth when ``bandwidth`` is None. The default
+        is 1.
+
+    Raises
+    ------
+    TypeError
+        If ``bandwidth`` is a boolean.
+    ValueError
+        If fewer than two cross-sectional time periods are available, if
+        ``bandwidth`` is not a finite positive integer strictly less than the
+        number of time periods used, or if ``min_bandwidth`` is not a positive
+        integer.
+
+    Notes
+    -----
+    Let :math:`b_1, \dots, b_T` be the :math:`T` valid cross-sectional
+    parameter estimates with average :math:`\bar{b}`. For
+    :math:`j = 1, \dots, B`, the cosine transforms are
+
+    .. math::
+
+       \Lambda_j = \sqrt{\frac{2}{T}} \sum_{t=1}^{T}
+                   \cos\!\left(\frac{\pi j (t - 1/2)}{T}\right) (b_t - \bar{b})
+
+    The long-run variance estimator is
+
+    .. math::
+
+       \hat{\Omega}_{\text{EWC}} = \frac{1}{B} \sum_{j=1}^{B} \Lambda_j \Lambda_j'
+
+    and the covariance of :math:`\bar{b}` is
+    :math:`\hat{\Omega}_{\text{EWC}} / T`. Under fixed-:math:`B` HAR
+    asymptotics (and exactly when the :math:`b_t` are independent and normal),
+    single-parameter t-statistics follow a :math:`t_B` distribution and a
+    joint Wald statistic :math:`W` on :math:`k \le B` parameters satisfies
+    :math:`\frac{B - k + 1}{k B} W \sim F_{k, B - k + 1}` [1]_.
+
+    When :math:`B = T - 1`, the estimator equals the standard debiased
+    Fama-MacBeth covariance.
+
+    References
+    ----------
+    .. [1] Lazarus, E., Lewis, D. J., Stock, J. H., & Watson, M. W. (2018).
+       HAR inference: Recommendations for practice. Journal of Business &
+       Economic Statistics, 36(4), 541-559.
+    """
+
+    def __init__(
+        self,
+        y: linearmodels.typing.data.Float64Array,
+        x: linearmodels.typing.data.Float64Array,
+        params: linearmodels.typing.data.Float64Array,
+        all_params: DataFrame,
+        *,
+        debiased: bool = False,
+        bandwidth: float | None = None,
+        min_bandwidth: int = 1,
+    ) -> None:
+        super().__init__(y, x, params, None, None, debiased=debiased)
+        self._all_params = all_params
+        self._name = "Fama-MacBeth EWC Cov"
+        if isinstance(min_bandwidth, (bool, np.bool_)) or not isinstance(
+            min_bandwidth, (int, np.integer)
+        ):
+            raise TypeError("min_bandwidth must be a positive integer.")
+        if min_bandwidth < 1:
+            raise ValueError(
+                f"min_bandwidth must be a positive integer, got {min_bandwidth!r}."
+            )
+        deviations = np.asarray(all_params) - params.T
+        nperiods = int(np.all(np.isfinite(deviations), 1).sum())
+        if nperiods < 2:
+            period_word = "period" if nperiods == 1 else "periods"
+            raise ValueError(
+                "The EWC covariance of the model requires at least 2 "
+                f"cross-sectional time periods. It uses {nperiods} "
+                f"cross-sectional time {period_word}."
+            )
+        if bandwidth is not None:
+            if isinstance(bandwidth, (bool, np.bool_)):
+                raise TypeError("bandwidth must be a positive integer, not bool.")
+            _check_bandwidth(bandwidth)
+            bw_float = float(bandwidth)
+            if not bw_float.is_integer() or bw_float < 1:
+                raise ValueError(
+                    "The bandwidth of the Fama-MacBeth EWC covariance must be a "
+                    f"positive integer, got {bandwidth!r}."
+                )
+            bw_int = int(bw_float)
+            if bw_int >= nperiods:
+                raise ValueError(
+                    "The bandwidth of the Fama-MacBeth EWC covariance, "
+                    f"{bw_int}, must be below the number of time periods that "
+                    f"are used, {nperiods}. Use a smaller bandwidth."
+                )
+            self._bandwidth = bw_int
+        else:
+            llsw = int(np.ceil(0.4 * (nperiods ** (2.0 / 3.0))))
+            self._bandwidth = min(max(llsw, int(min_bandwidth)), nperiods - 1)
+
+    @property
+    def bandwidth(self) -> int:
+        """Number of cosine frequencies B used by the EWC estimator."""
+        return self._bandwidth
+
+    @cached_property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """Estimated covariance."""
+        e = np.asarray(self._all_params) - self._params.T
+        e = e[np.all(np.isfinite(e), 1)]
+        nobs = e.shape[0]
+        bw = self._bandwidth
+        t = np.arange(1, nobs + 1, dtype=float) - 0.5
+        j = np.arange(1, bw + 1, dtype=float)[:, None]
+        basis = np.sqrt(2.0 / nobs) * np.cos(np.pi * j * t[None, :] / nobs)
+        lam = basis @ e
+        cov = (lam.T @ lam) / (bw * nobs)
+        return (cov + cov.T) / 2.0
 
     @property
     def all_params(self) -> DataFrame:

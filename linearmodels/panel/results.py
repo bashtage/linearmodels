@@ -1773,7 +1773,8 @@ class FamaMacBethResults(PanelResults):
         -------
         int
             T - 1, where T is the number of cross-sectional regressions that
-            are averaged.
+            are averaged, or B, the number of cosine frequencies, when
+            ``cov_type="ewc"`` is used.
 
         Notes
         -----
@@ -1855,7 +1856,11 @@ class FamaMacBethResults(PanelResults):
         rejected the null hypothesis in 21% of the samples with :math:`k=1` and
         :math:`T=10`, in 37% with :math:`k=3` and :math:`T=10`, and in 23% with
         :math:`k=3` and :math:`T=40`, where the test with the standard
-        covariance rejected in 5%.
+        covariance rejected in 5%. For short panels, use ``cov_type="ewc"``
+        instead, which uses the equal-weighted cosine HAR estimator with
+        :math:`B` cosine frequencies and compares
+        :math:`\frac{B - k + 1}{k B} W` with an :math:`F_{k, B - k + 1}`
+        distribution [2]_.
 
         The covariance is estimated from only :math:`T` estimates, which makes
         :math:`W/k` stochastically larger than an :math:`F_{k,df}` variable
@@ -1882,12 +1887,22 @@ class FamaMacBethResults(PanelResults):
         ----------
         .. [1] Hotelling, H. (1931). The generalization of Student's ratio.
            The Annals of Mathematical Statistics, 2(3), 360-378.
+        .. [2] Lazarus, E., Lewis, D. J., Stock, J. H., & Watson, M. W. (2018).
+           HAR inference: Recommendations for practice. Journal of Business &
+           Economic Statistics, 36(4), 541-559.
         """
         from linearmodels.panel.model import _hotelling_f  # noqa: PLC0415
 
         # The periods whose cross-section is estimated are df_resid + 1
+        # (or B + 1 when cov_type="ewc", where df_resid is B)
+        is_ewc = self._cov_type == "Fama-MacBeth EWC Cov"
         return _hotelling_f(
-            self.params, self.cov, self._debiased, self._df_resid + 1, self._f_info
+            self.params,
+            self.cov,
+            self._debiased,
+            self._df_resid + 1,
+            self._f_info,
+            ewc=is_ewc,
         )
 
     def _pesaran_cd_inapplicable(self) -> str | None:
