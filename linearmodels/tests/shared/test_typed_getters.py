@@ -60,11 +60,20 @@ def test_numpy_scalars():
 
 
 def test_float():
-    assert get_float({"v": True}, "v") == 1.0
-    assert get_float({"v": True}, "a") is None
-    assert get_string({"v": None}, "v") is None
+    out = get_float({"v": 1}, "v")
+    assert out == 1.0
+    assert type(out) is float
+    assert get_float({"v": 2.5}, "v") == 2.5
+    assert get_float({"v": 1.0}, "a") is None
+    assert get_float({"v": None}, "v") is None
     with pytest.raises(TypeError, match=r".not a float"):
         get_float({"v": "1.0"}, "v")
+
+
+@pytest.mark.parametrize("value", [True, False, np.bool_(True), np.bool_(False)])
+def test_float_rejects_bool(value):
+    with pytest.raises(TypeError, match=r".not a float"):
+        get_float({"v": value}, "v")
 
 
 def test_string():
