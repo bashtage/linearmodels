@@ -7,11 +7,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
-from numpy import array, empty, errstate, ndarray, repeat, sqrt, zeros_like
+from numpy import array, concatenate, errstate, ndarray, repeat, sqrt, zeros_like
 
 from linearmodels.asset_pricing.covariance import _HACMixin
-from linearmodels.iv.covariance import kernel_optimal_bandwidth
+from linearmodels.iv.covariance import as_cluster_array, kernel_optimal_bandwidth
 from linearmodels.iv.gmm import _warn_default_bandwidth
+from linearmodels.shared.covariance import cov_cluster, group_debias_coefficient
 from linearmodels.shared.utility import AttrDict
 from linearmodels.system._utility import blocked_inner_prod
 import linearmodels.typing.data
@@ -214,22 +215,23 @@ class HeteroskedasticWeightMatrix(HomoskedasticWeightMatrix):
             with shape (nmoments, nmoments).
         """
         nobs = x[0].shape[0]
-        k = len(x)
-        k_total = sum(a.shape[1] for a in z)
-        ze = empty((nobs, k_total))
-        loc = 0
-        for i in range(k):
-            e = eps[:, [i]]
-            zk = z[i].shape[1]
-            ze[:, loc : loc + zk] = z[i] * e
-            loc += zk
-        mu = ze.mean(axis=0) if self._center else 0
-        ze -= mu
+        ze = self._moment_conditions(z, eps)
         w = ze.T @ ze / nobs
         scale = self._debias_scale(nobs, x, z)
         w *= scale
 
         return w
+
+    def _moment_conditions(
+        self,
+        z: Sequence[linearmodels.typing.data.Float64Array],
+        eps: linearmodels.typing.data.Float64Array,
+    ) -> linearmodels.typing.data.Float64Array:
+        """Moment conditions of all equations, centered if requested."""
+        ze = concatenate([z[i] * eps[:, [i]] for i in range(len(z))], axis=1)
+        if self._center:
+            ze -= ze.mean(axis=0)
+        return ze
 
     def _debias_scale(
         self,
@@ -370,17 +372,7 @@ class KernelWeightMatrix(HeteroskedasticWeightMatrix, _HACMixin):
             with shape (nmoments, nmoments).
         """
         nobs = x[0].shape[0]
-        k = len(x)
-        k_total = sum(a.shape[1] for a in z)
-        ze = empty((nobs, k_total))
-        loc = 0
-        for i in range(k):
-            e = eps[:, [i]]
-            zk = z[i].shape[1]
-            ze[:, loc : loc + zk] = z[i] * e
-            loc += zk
-        mu = ze.mean(axis=0) if self._center else 0
-        ze -= mu
+        ze = self._moment_conditions(z, eps)
         self._optimal_bandwidth(ze)
         w = self._kernel_cov(ze)
         scale = self._debias_scale(nobs, x, z)
@@ -433,4 +425,136 @@ class KernelWeightMatrix(HeteroskedasticWeightMatrix, _HACMixin):
         """
         out = AttrDict([(k, v) for k, v in self._config.items()])
         out["bandwidth"] = self._bandwidth
+        return out
+
+
+class OneWayClusteredWeightMatrix(HeteroskedasticWeightMatrix):
+    r"""
+    Clustered (one-way) weight estimation.
+
+    .. versionadded:: 7.2
+
+    Parameters
+    ----------
+    clusters : array_like
+        Cluster membership. Either a 1-d array with an element for each
+        observation or a 2-d array with a single column, since only one-way
+        clustering is supported.
+    center : bool, optional
+        Flag indicating whether to center the moment conditions by subtracting
+        the mean before computing the weight matrix. The default is False.
+    debiased : bool, optional
+        Flag indicating whether to use small-sample adjustments, for the number
+        of regressors and for the number of clusters. The default is False.
+
+    Raises
+    ------
+    TypeError
+        If ``clusters`` is not array_like, or has a complex dtype.
+    ValueError
+        If ``clusters`` has more than one column.
+
+    See Also
+    --------
+    linearmodels.iv.gmm.OneWayClusteredWeightMatrix
+        Clustered weight estimation for a single equation.
+
+    Notes
+    -----
+    The weight matrix estimator is
+
+    .. math::
+
+      W   & = n^{-1}\sum_{c=1}^{G}\left(\sum_{i \in c}g_i\right)'
+              \left(\sum_{i \in c}g_i\right) \\
+      g_i & = (z_{1i}\epsilon_{1i},z_{2i}\epsilon_{2i},\ldots,z_{ki}\epsilon_{ki})
+
+    where :math:`g_i` is the vector of scores across all equations for
+    observation i, and G is the number of clusters. :math:`z_{ji}` is the vector
+    of instruments for equation j and :math:`\epsilon_{ji}` is the error for
+    equation j for observation i. This form allows for arbitrary dependence
+    between the moment conditions of the observations in a cluster, both within
+    an equation and across the equations.
+
+    The rank of the estimator is at most the number of clusters, so there must be
+    at least as many clusters as moment conditions, counted over all of the
+    equations, for its inverse to exist.
+
+    If ``debiased`` is True, the elements that belong to equations i and j are
+    multiplied by
+
+    .. math::
+
+      \frac{n-1}{n-\sqrt{k_ik_j}}\frac{G}{G-1}
+
+    where :math:`k_i` is the number of regressors in equation i.
+    """
+
+    def __init__(
+        self,
+        clusters: linearmodels.typing.data.ArrayLike,
+        center: bool = False,
+        debiased: bool = False,
+    ) -> None:
+        super().__init__(center, debiased)
+        self._name = "Clustered (One-way) Weighting"
+        self._clusters = as_cluster_array(clusters, 1)
+
+    def weight_matrix(
+        self,
+        x: Sequence[linearmodels.typing.data.Float64Array],
+        z: Sequence[linearmodels.typing.data.Float64Array],
+        eps: linearmodels.typing.data.Float64Array,
+        *,
+        sigma: ndarray | None = None,
+    ) -> linearmodels.typing.data.Float64Array:
+        """
+        Construct a GMM weight matrix for a model.
+
+        Parameters
+        ----------
+        x : sequence of ndarray
+            The regressors (exog and endog) of each equation in the system, with
+            shape (nobs, k_i) for equation i.
+        z : sequence of ndarray
+            The instruments (exog and instruments) of each equation in the
+            system, with shape (nobs, nz_i) for equation i.
+        eps : ndarray
+            Model errors, with shape (nobs, neqn).
+        sigma : ndarray, optional
+            Not used by this estimator. It is accepted so that all the weight
+            matrix estimators have the same signature.
+
+        Returns
+        -------
+        ndarray
+            Weight matrix, which is the covariance of the GMM moment conditions
+            with shape (nmoments, nmoments).
+        """
+        nobs = x[0].shape[0]
+        clusters = self._clusters
+        if clusters.shape[0] != nobs:
+            raise ValueError(
+                f"clusters has the wrong nobs. Expected {nobs}, "
+                f"got {clusters.shape[0]}"
+            )
+        clusters = clusters.reshape(nobs)
+        w = cov_cluster(self._moment_conditions(z, eps), clusters)
+        if self._debiased:
+            w *= self._debias_scale(nobs, x, z) * group_debias_coefficient(clusters)
+
+        return w
+
+    @property
+    def config(self) -> AttrDict:
+        """
+        Weight estimator configuration.
+
+        Returns
+        -------
+        AttrDict
+            Dictionary containing weight estimator configuration information.
+        """
+        out = AttrDict([(k, v) for k, v in self._config.items()])
+        out["clusters"] = self._clusters
         return out

@@ -13,7 +13,11 @@ from pandas import DataFrame
 from linearmodels.asset_pricing.covariance import _HACMixin
 from linearmodels.iv.covariance import cov_cluster
 from linearmodels.panel.covariance import cluster_union
-from linearmodels.shared.covariance import _two_way_psd, group_debias_coefficient
+from linearmodels.shared.covariance import (
+    _PSDCheck,
+    _two_way_psd,
+    group_debias_coefficient,
+)
 from linearmodels.shared.inputs import as_ndarray
 from linearmodels.shared.utility import AttrDict
 from linearmodels.system._utility import (
@@ -437,7 +441,109 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
         return out
 
 
-class ClusteredCovariance(HeteroskedasticCovariance):
+class _ClusteredMixin:
+    """
+    Clusters, and the covariance of the moments that is clustered by them.
+
+    It is inherited together with a covariance estimator that sets ``_eps`` and
+    ``_cov_config``.
+    """
+
+    _eps: linearmodels.typing.data.Float64Array
+    _cov_config: AttrDict
+
+    def _init_clusters(
+        self,
+        clusters: linearmodels.typing.data.IntArray | None,
+        group_debias: bool,
+        fix_psd: bool,
+    ) -> None:
+        """Set the options of the clustered covariance."""
+        self._fix_psd = bool(fix_psd)
+        self._group_debias = group_debias
+        self._nclusters: list[int] = []
+        self._clusters = self._check_clusters(clusters)
+        self._psd_check: _PSDCheck | None = None
+
+    def _check_clusters(
+        self, clusters: linearmodels.typing.data.IntArray | None
+    ) -> linearmodels.typing.data.IntArray:
+        """Check cluster dimension and ensure ndarray."""
+        if clusters is None:
+            return empty((self._eps.size, 0), dtype=int)
+        _clusters = as_ndarray(clusters, "clusters")
+
+        if _clusters.ndim not in (1, 2):
+            raise ValueError(CLUSTERS_FORMAT)
+        elif _clusters.ndim == 1:
+            _clusters = _clusters[:, None]
+        shape = _clusters.shape
+        if shape[0] != self._eps.shape[0] or not 1 <= shape[1] <= 2:
+            raise ValueError(CLUSTERS_FORMAT)
+
+        df = DataFrame(_clusters)
+        nunique = df.nunique()
+        if _clusters.shape[1] == 2:
+            both = df.groupby([0, 1]).ngroups
+            if both == nunique.max():
+                raise ValueError(
+                    "clusters must be non-nested. You must drop nested "
+                    "the nested cluster before computing the clustered"
+                    "covariance."
+                )
+        self._nclusters = list(nunique)
+        return _clusters
+
+    def _clustered_cov(
+        self, moments: linearmodels.typing.data.Float64Array
+    ) -> linearmodels.typing.data.Float64Array:
+        """Clustered covariance of the moments. There is at least 1 cluster variable."""
+        if self._clusters.shape[1] == 1:
+            s = cov_cluster(moments, self._clusters[:, 0])
+            if self._group_debias:
+                s *= group_debias_coefficient(self._clusters[:, 0])
+            return s
+
+        else:
+            xeex0 = cov_cluster(moments, self._clusters[:, 0])
+            xeex1 = cov_cluster(moments, self._clusters[:, 1])
+
+            clusters01 = cluster_union(self._clusters)
+            xeex01 = cov_cluster(moments, clusters01)
+
+            if self._group_debias:
+                xeex0 *= group_debias_coefficient(self._clusters[:, 0])
+                xeex1 *= group_debias_coefficient(self._clusters[:, 1])
+                xeex01 *= group_debias_coefficient(clusters01)
+
+            return xeex0 + xeex1 - xeex01
+
+    def _finalize_cov(
+        self, cov: linearmodels.typing.data.Float64Array
+    ) -> linearmodels.typing.data.Float64Array:
+        """Check the covariance of the parameters if it is two-way clustered."""
+        if self._clusters.shape[1] == 2:
+            # The model reports the check when it finalizes the results
+            cov, self._psd_check = _two_way_psd(cov, self._fix_psd)
+        return cov
+
+    @property
+    def cov_config(self) -> AttrDict:
+        """Configuration of the covariance estimator."""
+        out = AttrDict([(k, v) for k, v in self._cov_config.items()])
+        out["clusters"] = self._clusters
+        out["group_debias"] = self._group_debias
+        out["fix_psd"] = self._fix_psd
+        return out
+
+
+def _check_fix_psd(fix_psd: bool) -> None:
+    """Raise a TypeError if fix_psd is not a bool."""
+    if not isinstance(fix_psd, (bool, bool_)):
+        raise TypeError(f"fix_psd must be a bool, not {type(fix_psd).__name__}.")
+
+
+class ClusteredCovariance(_ClusteredMixin, HeteroskedasticCovariance):
     r"""
     Clustered covariance estimation for system regression.
 
@@ -543,9 +649,7 @@ class ClusteredCovariance(HeteroskedasticCovariance):
         group_debias: bool = False,
         fix_psd: bool = False,
     ) -> None:
-        if not isinstance(fix_psd, (bool, bool_)):
-            raise TypeError(f"fix_psd must be a bool, not {type(fix_psd).__name__}.")
-        self._fix_psd = bool(fix_psd)
+        _check_fix_psd(fix_psd)
         super().__init__(
             x,
             eps,
@@ -555,85 +659,23 @@ class ClusteredCovariance(HeteroskedasticCovariance):
             debiased=debiased,
             constraints=constraints,
         )
-        self._group_debias = group_debias
-        self._nclusters: list[int] = []
-        self._clusters = self._check_clusters(clusters)
+        self._init_clusters(clusters, group_debias, fix_psd)
         self._str_extra["Number of Grouping Variables"] = self._clusters.shape[1]
         if self._clusters.shape[1] > 0:
             num_cl = [f"{nc} (Variable {i})" for i, nc in enumerate(self._nclusters)]
             self._str_extra["Number of Groups"] = " and ".join(num_cl)
         self._str_extra["Group Debias"] = self._group_debias
 
-    def _check_clusters(
-        self, clusters: linearmodels.typing.data.IntArray | None
-    ) -> linearmodels.typing.data.IntArray:
-        """Check cluster dimension and ensure ndarray."""
-        if clusters is None:
-            return empty((self._eps.size, 0), dtype=int)
-        _clusters = as_ndarray(clusters, "clusters")
-
-        if _clusters.ndim not in (1, 2):
-            raise ValueError(CLUSTERS_FORMAT)
-        elif _clusters.ndim == 1:
-            _clusters = _clusters[:, None]
-        shape = _clusters.shape
-        if shape[0] != self._eps.shape[0] or not 1 <= shape[1] <= 2:
-            raise ValueError(CLUSTERS_FORMAT)
-
-        df = DataFrame(_clusters)
-        nunique = df.nunique()
-        if _clusters.shape[1] == 2:
-            both = df.groupby([0, 1]).ngroups
-            if both == nunique.max():
-                raise ValueError(
-                    "clusters must be non-nested. You must drop nested "
-                    "the nested cluster before computing the clustered"
-                    "covariance."
-                )
-        self._nclusters = list(nunique)
-        return _clusters
-
     def _xeex(self) -> linearmodels.typing.data.Float64Array:
         if self._clusters.shape[1] == 0:
             # Heteroskedastic but not clustered
             return super()._xeex()
-        elif self._clusters.shape[1] == 1:
-            s = cov_cluster(self._moments, self._clusters[:, 0])
-            if self._group_debias:
-                s *= group_debias_coefficient(self._clusters[:, 0])
-            return s
-
-        else:
-            xeex0 = cov_cluster(self._moments, self._clusters[:, 0])
-            xeex1 = cov_cluster(self._moments, self._clusters[:, 1])
-
-            clusters01 = cluster_union(self._clusters)
-            xeex01 = cov_cluster(self._moments, clusters01)
-
-            if self._group_debias:
-                xeex0 *= group_debias_coefficient(self._clusters[:, 0])
-                xeex1 *= group_debias_coefficient(self._clusters[:, 1])
-                xeex01 *= group_debias_coefficient(clusters01)
-
-            return xeex0 + xeex1 - xeex01
+        return self._clustered_cov(self._moments)
 
     @property
     def cov(self) -> linearmodels.typing.data.Float64Array:
         """Covariance of the parameter estimates."""
-        cov = super().cov
-        if self._clusters.shape[1] == 2:
-            # The model reports the check when it finalizes the results
-            cov, self._psd_check = _two_way_psd(cov, self._fix_psd)
-        return cov
-
-    @property
-    def cov_config(self) -> AttrDict:
-        """Configuration of the covariance estimator."""
-        out = AttrDict([(k, v) for k, v in self._cov_config.items()])
-        out["clusters"] = self._clusters
-        out["group_debias"] = self._group_debias
-        out["fix_psd"] = self._fix_psd
-        return out
+        return self._finalize_cov(super().cov)
 
 
 class GMMHomoskedasticCovariance:
@@ -921,3 +963,98 @@ class GMMKernelCovariance(GMMHeteroskedasticCovariance, _HACMixin):
         out = AttrDict([(k, v) for k, v in self._cov_config.items()])
         out["bandwidth"] = self.bandwidth
         return out
+
+
+class GMMClusteredCovariance(_ClusteredMixin, GMMHeteroskedasticCovariance):
+    r"""
+    Clustered covariance estimator for IV system estimation.
+
+    .. versionadded:: 7.2
+
+    Parameters
+    ----------
+    x : list of ndarray
+        Regressors of each equation, with shape (nobs, k_i) for equation i.
+    z : list of ndarray
+        Instruments of each equation, with shape (nobs, nz_i) for equation i.
+    eps : ndarray
+        Residuals with shape (nobs, neq), where each column corresponds to an
+        equation in the system.
+    w : ndarray
+        Weighting matrix used in estimation, with shape (nmoments, nmoments).
+    sigma : ndarray, optional
+        Residual covariance used in estimation, with shape (neq, neq). It is
+        required by ``GMMHomoskedasticCovariance``, which uses it to estimate the
+        covariance of the moment conditions. The other estimators ignore it.
+    debiased : bool, optional
+        Flag indicating to apply a small sample adjustment. The default is False.
+    constraints : LinearConstraint, optional
+        Constraints used in estimation. The default is no constraints.
+    clusters : array_like, optional
+        Array of cluster ids, with shape (nobs,) or (nobs, ncluster) where
+        ncluster is 1 or 2. The default is no clusters, which gives the
+        heteroskedasticity robust covariance.
+    group_debias : bool, optional
+        Flag indicating whether to debias by the number of groups. The default is
+        False.
+    fix_psd : bool, optional
+        Flag indicating whether to set the negative eigenvalues of a two-way
+        clustered covariance to zero, so that it is positive semi-definite. It
+        has no effect with one-way clustering. The default is False.
+
+    Raises
+    ------
+    TypeError
+        If ``fix_psd`` is not a bool.
+
+    See Also
+    --------
+    linearmodels.system.covariance.ClusteredCovariance
+        Clustered covariance of SUR and IV3SLS, which describes two-way
+        clustering and ``fix_psd``.
+
+    Notes
+    -----
+    The covariance is estimated by
+
+    .. math::
+
+      (X'ZW^{-1}Z'X)^{-1}(X'ZW^{-1}\Omega_{\mathcal{G}}W^{-1}Z'X)(X'ZW^{-1}Z'X)^{-1}
+
+    where :math:`\Omega_{\mathcal{G}}` is a clustered estimator of the covariance
+    of the moment conditions. The moment conditions of all of the equations are
+    summed within a cluster, so that they can be dependent both within an equation
+    and across the equations.
+    """
+
+    def __init__(
+        self,
+        x: list[ndarray],
+        z: list[ndarray],
+        eps: linearmodels.typing.data.Float64Array,
+        w: linearmodels.typing.data.Float64Array,
+        *,
+        sigma: ndarray | None = None,
+        debiased: bool = False,
+        constraints: LinearConstraint | None = None,
+        clusters: linearmodels.typing.data.IntArray | None = None,
+        group_debias: bool = False,
+        fix_psd: bool = False,
+    ) -> None:
+        _check_fix_psd(fix_psd)
+        super().__init__(
+            x, z, eps, w, sigma=sigma, debiased=debiased, constraints=constraints
+        )
+        self._name = "GMM Clustered Covariance"
+        self._init_clusters(clusters, group_debias, fix_psd)
+
+    def _omega(self) -> linearmodels.typing.data.Float64Array:
+        if self._clusters.shape[1] == 0:
+            # Heteroskedastic but not clustered
+            return super()._omega()
+        return self._clustered_cov(self._moments)
+
+    @property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """Covariance of the parameter estimates."""
+        return self._finalize_cov(super().cov)

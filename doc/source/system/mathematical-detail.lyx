@@ -1005,6 +1005,51 @@ which allows cross-sectional dependence but no dependence across observation
  
 \end_layout
 
+\begin_layout Subsubsection*
+\noindent
+Clustered Weighting
+\end_layout
+
+\begin_layout Standard
+\noindent
+When the moment conditions are dependent within groups of observations, the
+ weighting matrix is estimated from
+ 
+\begin_inset Formula 
+\[
+\hat{W}=N^{-1}\sum_{c=1}^{G}\left(\sum_{i\in c}\hat{g}_{i}\right)\left(\sum_{i\in c}\hat{g}_{i}\right)^{\prime}
+\]
+
+\end_inset
+
+
+\end_layout
+
+\begin_layout Standard
+\noindent
+where 
+\begin_inset Formula $G$
+\end_inset
+
+ is the number of clusters.
+ Since 
+\begin_inset Formula $\hat{g}_{i}$
+\end_inset
+
+ contains the moment conditions of all of the equations, this allows dependence
+ within a cluster both in an equation and across the equations.
+ The rank of 
+\begin_inset Formula $\hat{W}$
+\end_inset
+
+ is at most 
+\begin_inset Formula $G$
+\end_inset
+
+, and so there must be at least as many clusters as moment conditions.
+ 
+\end_layout
+
 \begin_layout Standard
 \noindent
 The efficient estimates are computed using the same expression only with
@@ -1029,7 +1074,7 @@ The efficient estimates are computed using the same expression only with
 
 \begin_layout Standard
 \noindent
-Both weighting estimators can be centered which will enforce an exact mean
+The weighting estimators can be centered which will enforce an exact mean
  0 to the moment conditions.
  When models are over-identified, this can improve accuracy of 2-step estimators.
 \end_layout
@@ -1041,10 +1086,10 @@ Parameter Covariance
 
 \begin_layout Standard
 \noindent
-Covariance estimators are available for either homoskedastic or heteroskedastic
- data.
+Covariance estimators are available for homoskedastic, heteroskedastic or
+ clustered data.
  The only difference is in how the covariance of the moments is computed.
- In either case, the parameter covariance can be estimated by 
+ In each case, the parameter covariance can be estimated by 
 \end_layout
 
 \begin_layout Standard
@@ -1065,8 +1110,8 @@ The covariance of the scores
 \begin_inset Formula $\hat{\Omega}$
 \end_inset
 
- estimated using either the homoskedastic weighting formula or the heteroskedast
-ic weighting formula immediately above.
+ estimated using the homoskedastic, the heteroskedastic or the clustered
+ weighting formula immediately above.
  This allow the choice of weighting matrix to be set separately from the
  score covariance estimator, although in most cases these should be the
  same, and so the covariance of the estimated parameters will simplify to

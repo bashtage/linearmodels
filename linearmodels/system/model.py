@@ -36,6 +36,7 @@ from linearmodels.shared.alignment import (
     reference_labels,
     row_labels,
 )
+from linearmodels.shared.covariance import _is_singular
 from linearmodels.shared.exceptions import (
     check_cov_config,
     lower_option,
@@ -60,6 +61,7 @@ from linearmodels.system._utility import (
 )
 from linearmodels.system.covariance import (
     ClusteredCovariance,
+    GMMClusteredCovariance,
     GMMHeteroskedasticCovariance,
     GMMHomoskedasticCovariance,
     GMMKernelCovariance,
@@ -71,6 +73,7 @@ from linearmodels.system.gmm import (
     HeteroskedasticWeightMatrix,
     HomoskedasticWeightMatrix,
     KernelWeightMatrix,
+    OneWayClusteredWeightMatrix,
 )
 from linearmodels.system.results import GMMSystemResults, SystemResults
 import linearmodels.typing.data
@@ -104,12 +107,14 @@ GMM_W_EST = {
     "unadjusted": HomoskedasticWeightMatrix,
     "robust": HeteroskedasticWeightMatrix,
     "kernel": KernelWeightMatrix,
+    "clustered": OneWayClusteredWeightMatrix,
 }
 
 GMM_COV_EST = {
     "unadjusted": GMMHomoskedasticCovariance,
     "robust": GMMHeteroskedasticCovariance,
     "kernel": GMMKernelCovariance,
+    "clustered": GMMClusteredCovariance,
 }
 
 
@@ -128,6 +133,12 @@ class _KernelWeightConfig(_WeightConfig, total=False):
     optimal_bw: bool | None
 
 
+class _ClusteredWeightConfig(_WeightConfig):
+    """The options of the clustered weight matrix of IVSystemGMM."""
+
+    clusters: linearmodels.typing.data.ArrayLike
+
+
 class _GMMCovConfig(TypedDict, total=False):
     """The options of the unadjusted and robust covariances of IVSystemGMM."""
 
@@ -141,6 +152,14 @@ class _GMMKernelCovConfig(_GMMCovConfig, total=False):
     bandwidth: float | None
 
 
+class _GMMClusteredCovConfig(_GMMCovConfig, total=False):
+    """The options of the clustered covariance of IVSystemGMM."""
+
+    clusters: linearmodels.typing.data.IntArray | None
+    group_debias: bool
+    fix_psd: bool
+
+
 _LS_KEYS = {
     "unadjusted": ("debiased",),
     "robust": ("debiased",),
@@ -148,12 +167,6 @@ _LS_KEYS = {
     "clustered": ("debiased", "clusters", "group_debias", "fix_psd"),
 }
 _LS_COV_KEYS = {name: _LS_KEYS[cov] for name, cov in COV_TYPES.items()}
-_GMM_COV_KEYS = {
-    name: keys for name, keys in _LS_COV_KEYS.items() if COV_TYPES[name] in GMM_W_EST
-}
-
-# The names in COV_TYPES that IVSystemGMM supports, which excludes "clustered"
-GMM_TYPES = {name: cov for name, cov in COV_TYPES.items() if cov in GMM_W_EST}
 
 
 def _missing_weights(
@@ -2383,6 +2396,11 @@ class IVSystemGMM(_SystemModelBase):
         * "unadjusted", "homoskedastic" - Assume moments are homoskedastic
         * "robust", "heteroskedastic" - Allow for heteroskedasticity
         * "kernel", "hac" - Allow for heteroskedasticity and autocorrelation
+        * "clustered" - Allow for one-way cluster dependence
+
+        .. versionchanged:: 7.2
+
+           "clustered" is supported.
 
     **weight_config : dict
         Additional keyword arguments to pass to the moment condition weight
@@ -2391,10 +2409,13 @@ class IVSystemGMM(_SystemModelBase):
         adjustments. Both are False by default. "kernel" also accepts ``kernel``
         (str), the name of the kernel, which is "bartlett" if it is not provided,
         ``bandwidth`` (float), and ``optimal_bw`` (bool). The names of the kernels
-        are not case sensitive. See
+        are not case sensitive. "clustered" requires ``clusters`` (array_like), the
+        cluster of each observation. See
         :class:`~linearmodels.system.gmm.HomoskedasticWeightMatrix`,
-        :class:`~linearmodels.system.gmm.HeteroskedasticWeightMatrix` and
-        :class:`~linearmodels.system.gmm.KernelWeightMatrix` for the details.
+        :class:`~linearmodels.system.gmm.HeteroskedasticWeightMatrix`,
+        :class:`~linearmodels.system.gmm.KernelWeightMatrix` and
+        :class:`~linearmodels.system.gmm.OneWayClusteredWeightMatrix` for the
+        details.
 
     Raises
     ------
@@ -2453,10 +2474,20 @@ class IVSystemGMM(_SystemModelBase):
 
     The weight matrix is the inverse of an estimate of the covariance of the
     moment conditions. ``weight_type`` selects the estimator: "unadjusted"
-    ("homoskedastic"), "robust" ("heteroskedastic") or "kernel" (``"hac"``), and
-    ``weight_config`` contains its options. These are ``center`` and
-    ``debiased`` for all of them, and ``kernel``, ``bandwidth`` and
-    ``optimal_bw`` for "kernel".
+    ("homoskedastic"), "robust" ("heteroskedastic"), "kernel" (``"hac"``) or
+    "clustered", and ``weight_config`` contains its options. These are ``center``
+    and ``debiased`` for all of them, ``kernel``, ``bandwidth`` and
+    ``optimal_bw`` for "kernel", and ``clusters`` for "clustered".
+
+    The clusters of a clustered weight matrix or covariance are those of the
+    observations, so the moment conditions of an observation in all of the
+    equations are in the same cluster. ``clusters`` has an element for each
+    observation that is used to estimate the model, after the observations with
+    missing values are dropped. A clustered weight matrix has rank at most equal to
+    the number of clusters, and it must be inverted, so that ``fit`` raises a
+    ``ValueError`` if there are fewer clusters than moment conditions in all of the
+    equations together. A clustered covariance (``cov_type="clustered"``) does not
+    have to be inverted and can be used with other weights.
 
     The bandwidth of a kernel weight matrix (``weight_type="kernel"``) is
     ``bandwidth`` if it is given in ``weight_config``, and ``nobs - 2`` if
@@ -2506,6 +2537,8 @@ class IVSystemGMM(_SystemModelBase):
     Dates and time deltas are compared by value, so that the same dates at
     different resolutions, e.g., ``datetime64[us]`` and ``datetime64[ns]``, are
     the same labels.
+    The same rule applies to ``clusters`` passed to ``fit`` or in
+    ``weight_config``.
     """
 
     def __init__(
@@ -2518,15 +2551,15 @@ class IVSystemGMM(_SystemModelBase):
         *,
         sigma: linearmodels.typing.data.ArrayLike | None = None,
         weight_type: str = "robust",
-        **weight_config: bool | str | float,
+        **weight_config: bool | str | float | linearmodels.typing.data.ArrayLike,
     ) -> None:
         super().__init__(equations, sigma=sigma)
         weight_type = lower_option(weight_type)
         self._weight_type = weight_type
         self._weight_config = weight_config
 
-        if weight_type not in GMM_TYPES:
-            raise unknown_option_error("weight_type", weight_type, GMM_TYPES)
+        if weight_type not in COV_TYPES:
+            raise unknown_option_error("weight_type", weight_type, COV_TYPES)
 
         if weight_type not in ("unadjusted", "homoskedastic") and sigma is not None:
             warnings.warn(
@@ -2545,11 +2578,17 @@ class IVSystemGMM(_SystemModelBase):
         )
         if self._default_weight_bandwidth:
             weight_config = {**weight_config, "optimal_bw": True}
-        # Only the kernel weight matrix takes kernel, bandwidth and optimal_bw
+        self._check_clusters(weight_config)
+        # Only the kernel weight matrix takes kernel, bandwidth and optimal_bw, and
+        # only the clustered weight matrix takes clusters
         self._weight_est: HomoskedasticWeightMatrix
         if weight_type == "kernel":
             self._weight_est = KernelWeightMatrix(
                 **cast("_KernelWeightConfig", weight_config)
+            )
+        elif weight_type == "clustered":
+            self._weight_est = OneWayClusteredWeightMatrix(
+                **cast("_ClusteredWeightConfig", weight_config)
             )
         else:
             self._weight_est = GMM_W_EST[weight_type](
@@ -2563,7 +2602,7 @@ class IVSystemGMM(_SystemModelBase):
         tol: float = 1e-6,
         initial_weight: linearmodels.typing.data.Float64Array | None = None,
         cov_type: str = "robust",
-        **cov_config: bool | float | str,
+        **cov_config: bool | float | str | linearmodels.typing.data.ArrayLike,
     ) -> GMMSystemResults:
         """
         Estimate model parameters.
@@ -2600,6 +2639,11 @@ class IVSystemGMM(_SystemModelBase):
               covariance estimator
             * "kernel", "hac" - Heteroskedasticity and autocorrelation
               robust covariance estimator
+            * "clustered" - Allows for 1 and 2-way clustering of errors
+
+            .. versionchanged:: 7.2
+
+               "clustered" is supported.
 
         **cov_config : dict
             Additional parameters to pass to the covariance estimator. All
@@ -2608,6 +2652,12 @@ class IVSystemGMM(_SystemModelBase):
             (str), the name of the kernel, which is "bartlett" if it is not
             provided, and ``bandwidth`` (float), which is estimated from the data
             if it is not given. The names of the kernels are not case sensitive.
+            "clustered" also accepts ``clusters`` (array_like), the cluster
+            assignment of each observation with one or two columns,
+            ``group_debias`` (bool), which debiases by the number of groups and is
+            False by default, and ``fix_psd`` (bool), which sets the negative
+            eigenvalues of a two-way clustered covariance to zero and is False by
+            default.
 
         Returns
         -------
@@ -2627,7 +2677,9 @@ class IVSystemGMM(_SystemModelBase):
             is also raised if the estimated bandwidth is not finite. Pass
             ``bandwidth`` to use the kernel with fewer observations.
             ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``
-            also raise it.
+            also raise it, as do a clustered weight matrix that is singular, since
+            there are too few clusters, and labels of ``clusters`` that do not match
+            the labels of the inputs.
             A key of ``cov_config`` that the covariance estimator that ``cov_type``
             selects does not accept also raises it. The message names the key and lists
             the accepted keys. This is checked before the model is estimated. Releases
@@ -2652,9 +2704,10 @@ class IVSystemGMM(_SystemModelBase):
         if not (np.isfinite(tol) and tol >= 0):
             raise ValueError(f"tol must be non-negative and finite. Got {tol}.")
         cov_type = lower_option(cov_type)
-        check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
-        if cov_type not in GMM_TYPES:
-            raise unknown_option_error("cov_type", cov_type, GMM_TYPES)
+        check_cov_config(cov_config, cov_type, _LS_COV_KEYS, KERNEL_LOOKUP)
+        if cov_type not in COV_TYPES:
+            raise unknown_option_error("cov_type", cov_type, COV_TYPES)
+        self._check_clusters(cov_config)
         # Parameter estimation
         wx, wy, wz = self._wx, self._wy, self._wz
         k = len(wx)
@@ -2695,6 +2748,7 @@ class IVSystemGMM(_SystemModelBase):
                 self._weight_est.sigma(eps, wx) if self._sigma is None else self._sigma
             )
             w = self._weight_est.weight_matrix(wx, wz, eps, sigma=sigma)
+            self._check_clustered_weight(w)
             beta = self._blocked_gmm(
                 wx,
                 wy,
@@ -2723,7 +2777,8 @@ class IVSystemGMM(_SystemModelBase):
             iters += 1
 
         cov_type = COV_TYPES[cov_type]
-        # Only the kernel covariance takes kernel and bandwidth
+        # Only the kernel covariance takes kernel and bandwidth, and only the
+        # clustered covariance takes clusters, group_debias and fix_psd
         cov: GMMHomoskedasticCovariance
         if cov_type == "kernel":
             cov = GMMKernelCovariance(
@@ -2734,6 +2789,16 @@ class IVSystemGMM(_SystemModelBase):
                 sigma=sigma,
                 constraints=self._constraints,
                 **cast("_GMMKernelCovConfig", cov_config),
+            )
+        elif cov_type == "clustered":
+            cov = GMMClusteredCovariance(
+                wx,
+                wz,
+                eps,
+                w,
+                sigma=sigma,
+                constraints=self._constraints,
+                **cast("_GMMClusteredCovConfig", cov_config),
             )
         else:
             cov = GMM_COV_EST[cov_type](
@@ -2757,9 +2822,13 @@ class IVSystemGMM(_SystemModelBase):
             loc += nb
         eps = np.hstack(_eps)
         iters += 1
+        param_cov = cov.cov
+        negative_variance_warning(
+            self._param_names, getattr(cov, "_psd_check", None), stacklevel=2
+        )
         return self._finalize_results(
             beta,
-            cov.cov,
+            param_cov,
             weps,
             eps,
             cast("np.ndarray", w),
@@ -2768,6 +2837,22 @@ class IVSystemGMM(_SystemModelBase):
             cov_type,
             cov_config,
             cov,
+        )
+
+    def _check_clustered_weight(self, w: linearmodels.typing.data.Float64Array) -> None:
+        """Raise a ValueError if there are too few clusters to invert the weights."""
+        if not isinstance(self._weight_est, OneWayClusteredWeightMatrix):
+            return
+        if not _is_singular(w):
+            return
+        config = self._weight_est.config
+        nclusters = len(np.unique(config["clusters"]))
+        raise ValueError(
+            f"The clustered covariance of the {w.shape[0]} moment conditions is "
+            f"singular, so it cannot be used as the weight matrix. Its rank is at most "
+            f"the number of clusters, which is {nclusters}, and one less if the moment "
+            "conditions are centered. Use more clusters than moment conditions, or a "
+            "weight_type that does not use clusters."
         )
 
     @staticmethod
@@ -2801,7 +2886,7 @@ class IVSystemGMM(_SystemModelBase):
         sigma: linearmodels.typing.data.Float64Array,
         iter_count: int,
         cov_type: str,
-        cov_config: dict[str, bool | float | str],
+        cov_config: Mapping[str, object],
         cov_est: GMMHeteroskedasticCovariance | GMMHomoskedasticCovariance,
     ) -> GMMSystemResults:
         """Collect results to return after GLS estimation"""
@@ -2872,7 +2957,7 @@ class IVSystemGMM(_SystemModelBase):
         *,
         weights: dict[str, linearmodels.typing.data.ArrayLike] | None = None,
         weight_type: str = "robust",
-        **weight_config: bool | str | float,
+        **weight_config: bool | str | float | linearmodels.typing.data.ArrayLike,
     ) -> IVSystemGMM:
         """
         Specify a system GMM model using the formula interface.
@@ -2901,6 +2986,7 @@ class IVSystemGMM(_SystemModelBase):
             * "unadjusted", "homoskedastic" - Assume moments are homoskedastic
             * "robust", "heteroskedastic" - Allow for heteroskedasticity
             * "kernel", "hac" - Allow for heteroskedasticity and autocorrelation
+            * "clustered" - Allow for one-way cluster dependence
 
         **weight_config : dict
             Additional keyword arguments to pass to the moment condition weight
@@ -2908,7 +2994,8 @@ class IVSystemGMM(_SystemModelBase):
             (bool), which are False by default. "kernel" also accepts ``kernel``
             (str), the name of the kernel, which is "bartlett" if it is not
             provided, ``bandwidth`` (float), and ``optimal_bw`` (bool). The names of
-            the kernels are not case sensitive. See the parameters of
+            the kernels are not case sensitive. "clustered" requires ``clusters``
+            (array_like). See the parameters of
             :class:`~linearmodels.system.model.IVSystemGMM`.
 
         Returns
