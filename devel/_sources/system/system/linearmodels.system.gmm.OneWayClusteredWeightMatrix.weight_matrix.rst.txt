@@ -1,0 +1,8 @@
+:orphan:
+
+linearmodels.system.gmm.OneWayClusteredWeightMatrix.weight\_matrix
+==================================================================
+
+.. currentmodule:: linearmodels.system.gmm
+
+.. automethod:: OneWayClusteredWeightMatrix.weight_matrix

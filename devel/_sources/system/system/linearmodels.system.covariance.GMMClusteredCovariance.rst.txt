@@ -1,0 +1,30 @@
+﻿linearmodels.system.covariance.GMMClusteredCovariance
+=====================================================
+
+.. currentmodule:: linearmodels.system.covariance
+
+.. autoclass:: GMMClusteredCovariance
+   :exclude-members: 
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+
+   
+   
+   
+   
+   
+   .. rubric:: Properties
+
+   .. autosummary::
+      :toctree:
+
+      ~GMMClusteredCovariance.cov
+      ~GMMClusteredCovariance.cov_config
+   
+   
+   

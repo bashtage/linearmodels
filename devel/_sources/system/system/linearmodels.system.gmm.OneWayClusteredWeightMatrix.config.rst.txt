@@ -1,0 +1,6 @@
+linearmodels.system.gmm.OneWayClusteredWeightMatrix.config
+==========================================================
+
+.. currentmodule:: linearmodels.system.gmm
+
+.. autoproperty:: OneWayClusteredWeightMatrix.config

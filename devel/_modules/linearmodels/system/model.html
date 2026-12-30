@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system.model - linearmodels v7.2 (+280)</title>
+        <title>linearmodels.system.model - linearmodels v7.2 (+283)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+280)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+280)
+            linearmodels v7.2 (+283)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+280)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+280)
+    linearmodels v7.2 (+283)
   </label>
   
     <div class="md-nav__source">
@@ -565,6 +565,7 @@
     <span class="n">reference_labels</span><span class="p">,</span>
     <span class="n">row_labels</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_singular</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">check_cov_config</span><span class="p">,</span>
     <span class="n">lower_option</span><span class="p">,</span>
@@ -589,6 +590,7 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.system.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ClusteredCovariance</span><span class="p">,</span>
+    <span class="n">GMMClusteredCovariance</span><span class="p">,</span>
     <span class="n">GMMHeteroskedasticCovariance</span><span class="p">,</span>
     <span class="n">GMMHomoskedasticCovariance</span><span class="p">,</span>
     <span class="n">GMMKernelCovariance</span><span class="p">,</span>
@@ -600,6 +602,7 @@
     <span class="n">HeteroskedasticWeightMatrix</span><span class="p">,</span>
     <span class="n">HomoskedasticWeightMatrix</span><span class="p">,</span>
     <span class="n">KernelWeightMatrix</span><span class="p">,</span>
+    <span class="n">OneWayClusteredWeightMatrix</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.system.results</span><span class="w"> </span><span class="kn">import</span> <span class="n">GMMSystemResults</span><span class="p">,</span> <span class="n">SystemResults</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels.typing.data</span>
@@ -633,12 +636,14 @@
     <span class="s2">"unadjusted"</span><span class="p">:</span> <span class="n">HomoskedasticWeightMatrix</span><span class="p">,</span>
     <span class="s2">"robust"</span><span class="p">:</span> <span class="n">HeteroskedasticWeightMatrix</span><span class="p">,</span>
     <span class="s2">"kernel"</span><span class="p">:</span> <span class="n">KernelWeightMatrix</span><span class="p">,</span>
+    <span class="s2">"clustered"</span><span class="p">:</span> <span class="n">OneWayClusteredWeightMatrix</span><span class="p">,</span>
 <span class="p">}</span>
 
 <span class="n">GMM_COV_EST</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"unadjusted"</span><span class="p">:</span> <span class="n">GMMHomoskedasticCovariance</span><span class="p">,</span>
     <span class="s2">"robust"</span><span class="p">:</span> <span class="n">GMMHeteroskedasticCovariance</span><span class="p">,</span>
     <span class="s2">"kernel"</span><span class="p">:</span> <span class="n">GMMKernelCovariance</span><span class="p">,</span>
+    <span class="s2">"clustered"</span><span class="p">:</span> <span class="n">GMMClusteredCovariance</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -657,6 +662,12 @@
     <span class="n">optimal_bw</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_ClusteredWeightConfig</span><span class="p">(</span><span class="n">_WeightConfig</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The options of the clustered weight matrix of IVSystemGMM."""</span>
+
+    <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span>
+
+
 <span class="k">class</span><span class="w"> </span><span class="nc">_GMMCovConfig</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The options of the unadjusted and robust covariances of IVSystemGMM."""</span>
 
@@ -670,6 +681,14 @@
     <span class="n">bandwidth</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_GMMClusteredCovConfig</span><span class="p">(</span><span class="n">_GMMCovConfig</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The options of the clustered covariance of IVSystemGMM."""</span>
+
+    <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">group_debias</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span>
+
+
 <span class="n">_LS_KEYS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"unadjusted"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"debiased"</span><span class="p">,),</span>
     <span class="s2">"robust"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"debiased"</span><span class="p">,),</span>
@@ -677,12 +696,6 @@
     <span class="s2">"clustered"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"debiased"</span><span class="p">,</span> <span class="s2">"clusters"</span><span class="p">,</span> <span class="s2">"group_debias"</span><span class="p">,</span> <span class="s2">"fix_psd"</span><span class="p">),</span>
 <span class="p">}</span>
 <span class="n">_LS_COV_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">_LS_KEYS</span><span class="p">[</span><span class="n">cov</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">cov</span> <span class="ow">in</span> <span class="n">COV_TYPES</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-<span class="n">_GMM_COV_KEYS</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="n">name</span><span class="p">:</span> <span class="n">keys</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">keys</span> <span class="ow">in</span> <span class="n">_LS_COV_KEYS</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">COV_TYPES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="ow">in</span> <span class="n">GMM_W_EST</span>
-<span class="p">}</span>
-
-<span class="c1"># The names in COV_TYPES that IVSystemGMM supports, which excludes "clustered"</span>
-<span class="n">GMM_TYPES</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">cov</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">cov</span> <span class="ow">in</span> <span class="n">COV_TYPES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">cov</span> <span class="ow">in</span> <span class="n">GMM_W_EST</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_missing_weights</span><span class="p">(</span>
@@ -2932,6 +2945,11 @@
 <span class="sd">        * "unadjusted", "homoskedastic" - Assume moments are homoskedastic</span>
 <span class="sd">        * "robust", "heteroskedastic" - Allow for heteroskedasticity</span>
 <span class="sd">        * "kernel", "hac" - Allow for heteroskedasticity and autocorrelation</span>
+<span class="sd">        * "clustered" - Allow for one-way cluster dependence</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           "clustered" is supported.</span>
 
 <span class="sd">    **weight_config : dict</span>
 <span class="sd">        Additional keyword arguments to pass to the moment condition weight</span>
@@ -2940,10 +2958,13 @@
 <span class="sd">        adjustments. Both are False by default. "kernel" also accepts ``kernel``</span>
 <span class="sd">        (str), the name of the kernel, which is "bartlett" if it is not provided,</span>
 <span class="sd">        ``bandwidth`` (float), and ``optimal_bw`` (bool). The names of the kernels</span>
-<span class="sd">        are not case sensitive. See</span>
+<span class="sd">        are not case sensitive. "clustered" requires ``clusters`` (array_like), the</span>
+<span class="sd">        cluster of each observation. See</span>
 <span class="sd">        :class:`~linearmodels.system.gmm.HomoskedasticWeightMatrix`,</span>
-<span class="sd">        :class:`~linearmodels.system.gmm.HeteroskedasticWeightMatrix` and</span>
-<span class="sd">        :class:`~linearmodels.system.gmm.KernelWeightMatrix` for the details.</span>
+<span class="sd">        :class:`~linearmodels.system.gmm.HeteroskedasticWeightMatrix`,</span>
+<span class="sd">        :class:`~linearmodels.system.gmm.KernelWeightMatrix` and</span>
+<span class="sd">        :class:`~linearmodels.system.gmm.OneWayClusteredWeightMatrix` for the</span>
+<span class="sd">        details.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -3002,10 +3023,20 @@
 
 <span class="sd">    The weight matrix is the inverse of an estimate of the covariance of the</span>
 <span class="sd">    moment conditions. ``weight_type`` selects the estimator: "unadjusted"</span>
-<span class="sd">    ("homoskedastic"), "robust" ("heteroskedastic") or "kernel" (``"hac"``), and</span>
-<span class="sd">    ``weight_config`` contains its options. These are ``center`` and</span>
-<span class="sd">    ``debiased`` for all of them, and ``kernel``, ``bandwidth`` and</span>
-<span class="sd">    ``optimal_bw`` for "kernel".</span>
+<span class="sd">    ("homoskedastic"), "robust" ("heteroskedastic"), "kernel" (``"hac"``) or</span>
+<span class="sd">    "clustered", and ``weight_config`` contains its options. These are ``center``</span>
+<span class="sd">    and ``debiased`` for all of them, ``kernel``, ``bandwidth`` and</span>
+<span class="sd">    ``optimal_bw`` for "kernel", and ``clusters`` for "clustered".</span>
+
+<span class="sd">    The clusters of a clustered weight matrix or covariance are those of the</span>
+<span class="sd">    observations, so the moment conditions of an observation in all of the</span>
+<span class="sd">    equations are in the same cluster. ``clusters`` has an element for each</span>
+<span class="sd">    observation that is used to estimate the model, after the observations with</span>
+<span class="sd">    missing values are dropped. A clustered weight matrix has rank at most equal to</span>
+<span class="sd">    the number of clusters, and it must be inverted, so that ``fit`` raises a</span>
+<span class="sd">    ``ValueError`` if there are fewer clusters than moment conditions in all of the</span>
+<span class="sd">    equations together. A clustered covariance (``cov_type="clustered"``) does not</span>
+<span class="sd">    have to be inverted and can be used with other weights.</span>
 
 <span class="sd">    The bandwidth of a kernel weight matrix (``weight_type="kernel"``) is</span>
 <span class="sd">    ``bandwidth`` if it is given in ``weight_config``, and ``nobs - 2`` if</span>
@@ -3055,6 +3086,8 @@
 <span class="sd">    Dates and time deltas are compared by value, so that the same dates at</span>
 <span class="sd">    different resolutions, e.g., ``datetime64[us]`` and ``datetime64[ns]``, are</span>
 <span class="sd">    the same labels.</span>
+<span class="sd">    The same rule applies to ``clusters`` passed to ``fit`` or in</span>
+<span class="sd">    ``weight_config``.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -3067,15 +3100,15 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">sigma</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">weight_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"robust"</span><span class="p">,</span>
-        <span class="o">**</span><span class="n">weight_config</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">weight_config</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">equations</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">)</span>
         <span class="n">weight_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">weight_type</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_weight_type</span> <span class="o">=</span> <span class="n">weight_type</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_weight_config</span> <span class="o">=</span> <span class="n">weight_config</span>
 
-        <span class="k">if</span> <span class="n">weight_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">GMM_TYPES</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">unknown_option_error</span><span class="p">(</span><span class="s2">"weight_type"</span><span class="p">,</span> <span class="n">weight_type</span><span class="p">,</span> <span class="n">GMM_TYPES</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">weight_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">COV_TYPES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">unknown_option_error</span><span class="p">(</span><span class="s2">"weight_type"</span><span class="p">,</span> <span class="n">weight_type</span><span class="p">,</span> <span class="n">COV_TYPES</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">weight_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unadjusted"</span><span class="p">,</span> <span class="s2">"homoskedastic"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">sigma</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
@@ -3094,11 +3127,17 @@
         <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_weight_bandwidth</span><span class="p">:</span>
             <span class="n">weight_config</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">weight_config</span><span class="p">,</span> <span class="s2">"optimal_bw"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
-        <span class="c1"># Only the kernel weight matrix takes kernel, bandwidth and optimal_bw</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_clusters</span><span class="p">(</span><span class="n">weight_config</span><span class="p">)</span>
+        <span class="c1"># Only the kernel weight matrix takes kernel, bandwidth and optimal_bw, and</span>
+        <span class="c1"># only the clustered weight matrix takes clusters</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span><span class="p">:</span> <span class="n">HomoskedasticWeightMatrix</span>
         <span class="k">if</span> <span class="n">weight_type</span> <span class="o">==</span> <span class="s2">"kernel"</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span> <span class="o">=</span> <span class="n">KernelWeightMatrix</span><span class="p">(</span>
                 <span class="o">**</span><span class="n">cast</span><span class="p">(</span><span class="s2">"_KernelWeightConfig"</span><span class="p">,</span> <span class="n">weight_config</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">weight_type</span> <span class="o">==</span> <span class="s2">"clustered"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span> <span class="o">=</span> <span class="n">OneWayClusteredWeightMatrix</span><span class="p">(</span>
+                <span class="o">**</span><span class="n">cast</span><span class="p">(</span><span class="s2">"_ClusteredWeightConfig"</span><span class="p">,</span> <span class="n">weight_config</span><span class="p">)</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span> <span class="o">=</span> <span class="n">GMM_W_EST</span><span class="p">[</span><span class="n">weight_type</span><span class="p">](</span>
@@ -3114,7 +3153,7 @@
         <span class="n">tol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">initial_weight</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">cov_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"robust"</span><span class="p">,</span>
-        <span class="o">**</span><span class="n">cov_config</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">cov_config</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GMMSystemResults</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Estimate model parameters.</span>
@@ -3151,6 +3190,11 @@
 <span class="sd">              covariance estimator</span>
 <span class="sd">            * "kernel", "hac" - Heteroskedasticity and autocorrelation</span>
 <span class="sd">              robust covariance estimator</span>
+<span class="sd">            * "clustered" - Allows for 1 and 2-way clustering of errors</span>
+
+<span class="sd">            .. versionchanged:: 7.2</span>
+
+<span class="sd">               "clustered" is supported.</span>
 
 <span class="sd">        **cov_config : dict</span>
 <span class="sd">            Additional parameters to pass to the covariance estimator. All</span>
@@ -3159,6 +3203,12 @@
 <span class="sd">            (str), the name of the kernel, which is "bartlett" if it is not</span>
 <span class="sd">            provided, and ``bandwidth`` (float), which is estimated from the data</span>
 <span class="sd">            if it is not given. The names of the kernels are not case sensitive.</span>
+<span class="sd">            "clustered" also accepts ``clusters`` (array_like), the cluster</span>
+<span class="sd">            assignment of each observation with one or two columns,</span>
+<span class="sd">            ``group_debias`` (bool), which debiases by the number of groups and is</span>
+<span class="sd">            False by default, and ``fix_psd`` (bool), which sets the negative</span>
+<span class="sd">            eigenvalues of a two-way clustered covariance to zero and is False by</span>
+<span class="sd">            default.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -3178,7 +3228,9 @@
 <span class="sd">            is also raised if the estimated bandwidth is not finite. Pass</span>
 <span class="sd">            ``bandwidth`` to use the kernel with fewer observations.</span>
 <span class="sd">            ``iter_limit`` less than 1 and a negative, NaN or infinite ``tol``</span>
-<span class="sd">            also raise it.</span>
+<span class="sd">            also raise it, as do a clustered weight matrix that is singular, since</span>
+<span class="sd">            there are too few clusters, and labels of ``clusters`` that do not match</span>
+<span class="sd">            the labels of the inputs.</span>
 <span class="sd">            A key of ``cov_config`` that the covariance estimator that ``cov_type``</span>
 <span class="sd">            selects does not accept also raises it. The message names the key and lists</span>
 <span class="sd">            the accepted keys. This is checked before the model is estimated. Releases</span>
@@ -3203,9 +3255,10 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">tol</span><span class="p">)</span> <span class="ow">and</span> <span class="n">tol</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tol must be non-negative and finite. Got </span><span class="si">{</span><span class="n">tol</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">cov_type</span><span class="p">)</span>
-        <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_GMM_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">cov_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">GMM_TYPES</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">unknown_option_error</span><span class="p">(</span><span class="s2">"cov_type"</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">GMM_TYPES</span><span class="p">)</span>
+        <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_LS_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cov_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">COV_TYPES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">unknown_option_error</span><span class="p">(</span><span class="s2">"cov_type"</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">COV_TYPES</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_clusters</span><span class="p">(</span><span class="n">cov_config</span><span class="p">)</span>
         <span class="c1"># Parameter estimation</span>
         <span class="n">wx</span><span class="p">,</span> <span class="n">wy</span><span class="p">,</span> <span class="n">wz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wz</span>
         <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">wx</span><span class="p">)</span>
@@ -3246,6 +3299,7 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span><span class="o">.</span><span class="n">sigma</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="n">wx</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sigma</span>
             <span class="p">)</span>
             <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span><span class="o">.</span><span class="n">weight_matrix</span><span class="p">(</span><span class="n">wx</span><span class="p">,</span> <span class="n">wz</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_check_clustered_weight</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
             <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_blocked_gmm</span><span class="p">(</span>
                 <span class="n">wx</span><span class="p">,</span>
                 <span class="n">wy</span><span class="p">,</span>
@@ -3274,7 +3328,8 @@
             <span class="n">iters</span> <span class="o">+=</span> <span class="mi">1</span>
 
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">COV_TYPES</span><span class="p">[</span><span class="n">cov_type</span><span class="p">]</span>
-        <span class="c1"># Only the kernel covariance takes kernel and bandwidth</span>
+        <span class="c1"># Only the kernel covariance takes kernel and bandwidth, and only the</span>
+        <span class="c1"># clustered covariance takes clusters, group_debias and fix_psd</span>
         <span class="n">cov</span><span class="p">:</span> <span class="n">GMMHomoskedasticCovariance</span>
         <span class="k">if</span> <span class="n">cov_type</span> <span class="o">==</span> <span class="s2">"kernel"</span><span class="p">:</span>
             <span class="n">cov</span> <span class="o">=</span> <span class="n">GMMKernelCovariance</span><span class="p">(</span>
@@ -3285,6 +3340,16 @@
                 <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">,</span>
                 <span class="n">constraints</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_constraints</span><span class="p">,</span>
                 <span class="o">**</span><span class="n">cast</span><span class="p">(</span><span class="s2">"_GMMKernelCovConfig"</span><span class="p">,</span> <span class="n">cov_config</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">cov_type</span> <span class="o">==</span> <span class="s2">"clustered"</span><span class="p">:</span>
+            <span class="n">cov</span> <span class="o">=</span> <span class="n">GMMClusteredCovariance</span><span class="p">(</span>
+                <span class="n">wx</span><span class="p">,</span>
+                <span class="n">wz</span><span class="p">,</span>
+                <span class="n">eps</span><span class="p">,</span>
+                <span class="n">w</span><span class="p">,</span>
+                <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">,</span>
+                <span class="n">constraints</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_constraints</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">cast</span><span class="p">(</span><span class="s2">"_GMMClusteredCovConfig"</span><span class="p">,</span> <span class="n">cov_config</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">cov</span> <span class="o">=</span> <span class="n">GMM_COV_EST</span><span class="p">[</span><span class="n">cov_type</span><span class="p">](</span>
@@ -3308,9 +3373,13 @@
             <span class="n">loc</span> <span class="o">+=</span> <span class="n">nb</span>
         <span class="n">eps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span><span class="n">_eps</span><span class="p">)</span>
         <span class="n">iters</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">param_cov</span> <span class="o">=</span> <span class="n">cov</span><span class="o">.</span><span class="n">cov</span>
+        <span class="n">negative_variance_warning</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_param_names</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cov</span><span class="p">,</span> <span class="s2">"_psd_check"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_finalize_results</span><span class="p">(</span>
             <span class="n">beta</span><span class="p">,</span>
-            <span class="n">cov</span><span class="o">.</span><span class="n">cov</span><span class="p">,</span>
+            <span class="n">param_cov</span><span class="p">,</span>
             <span class="n">weps</span><span class="p">,</span>
             <span class="n">eps</span><span class="p">,</span>
             <span class="n">cast</span><span class="p">(</span><span class="s2">"np.ndarray"</span><span class="p">,</span> <span class="n">w</span><span class="p">),</span>
@@ -3321,6 +3390,22 @@
             <span class="n">cov</span><span class="p">,</span>
         <span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_clustered_weight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">w</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Raise a ValueError if there are too few clusters to invert the weights."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span><span class="p">,</span> <span class="n">OneWayClusteredWeightMatrix</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_singular</span><span class="p">(</span><span class="n">w</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weight_est</span><span class="o">.</span><span class="n">config</span>
+        <span class="n">nclusters</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]))</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The clustered covariance of the </span><span class="si">{</span><span class="n">w</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> moment conditions is "</span>
+            <span class="sa">f</span><span class="s2">"singular, so it cannot be used as the weight matrix. Its rank is at most "</span>
+            <span class="sa">f</span><span class="s2">"the number of clusters, which is </span><span class="si">{</span><span class="n">nclusters</span><span class="si">}</span><span class="s2">, and one less if the moment "</span>
+            <span class="s2">"conditions are centered. Use more clusters than moment conditions, or a "</span>
+            <span class="s2">"weight_type that does not use clusters."</span>
+        <span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_blocked_gmm</span><span class="p">(</span>
@@ -3353,7 +3438,7 @@
         <span class="n">sigma</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
         <span class="n">iter_count</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">cov_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-        <span class="n">cov_config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span><span class="p">],</span>
+        <span class="n">cov_config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
         <span class="n">cov_est</span><span class="p">:</span> <span class="n">GMMHeteroskedasticCovariance</span> <span class="o">|</span> <span class="n">GMMHomoskedasticCovariance</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GMMSystemResults</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Collect results to return after GLS estimation"""</span>
@@ -3426,7 +3511,7 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">weights</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">weight_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"robust"</span><span class="p">,</span>
-        <span class="o">**</span><span class="n">weight_config</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">weight_config</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IVSystemGMM</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Specify a system GMM model using the formula interface.</span>
@@ -3455,6 +3540,7 @@
 <span class="sd">            * "unadjusted", "homoskedastic" - Assume moments are homoskedastic</span>
 <span class="sd">            * "robust", "heteroskedastic" - Allow for heteroskedasticity</span>
 <span class="sd">            * "kernel", "hac" - Allow for heteroskedasticity and autocorrelation</span>
+<span class="sd">            * "clustered" - Allow for one-way cluster dependence</span>
 
 <span class="sd">        **weight_config : dict</span>
 <span class="sd">            Additional keyword arguments to pass to the moment condition weight</span>
@@ -3462,7 +3548,8 @@
 <span class="sd">            (bool), which are False by default. "kernel" also accepts ``kernel``</span>
 <span class="sd">            (str), the name of the kernel, which is "bartlett" if it is not</span>
 <span class="sd">            provided, ``bandwidth`` (float), and ``optimal_bw`` (bool). The names of</span>
-<span class="sd">            the kernels are not case sensitive. See the parameters of</span>
+<span class="sd">            the kernels are not case sensitive. "clustered" requires ``clusters``</span>
+<span class="sd">            (array_like). See the parameters of</span>
 <span class="sd">            :class:`~linearmodels.system.model.IVSystemGMM`.</span>
 
 <span class="sd">        Returns</span>

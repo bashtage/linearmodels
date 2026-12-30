@@ -54,6 +54,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   and their standard errors are NaN, as in 7.1. With ``fix_psd=True`` the warning says
   that the negative eigenvalues were set to zero. ``fix_psd`` is False by default, so
   results do not change (:issue:`831`, :issue:`863`, :issue:`901`).
+- ``IVSystemGMM`` supports clustered data. ``weight_type="clustered"`` weights the
+  moment conditions by the inverse of their one-way clustered covariance, and
+  ``fit(cov_type="clustered")`` estimates a one- or two-way clustered covariance of the
+  parameters. Both take ``clusters``, and the covariance also takes ``group_debias``
+  and ``fix_psd``, as in ``SUR`` and ``IV3SLS``. The moment conditions of all of the
+  equations are summed within a cluster (:issue:`373`).
 
 .. rubric:: Changes that alter results
 

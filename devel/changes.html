@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Log - linearmodels v7.2 (+280)</title>
+        <title>Change Log - linearmodels v7.2 (+283)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="linearmodels v7.2 (+280)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+280)
+            linearmodels v7.2 (+283)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="linearmodels v7.2 (+280)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+280)
+    linearmodels v7.2 (+283)
   </label>
   
     <div class="md-nav__source">
@@ -1257,6 +1257,12 @@ whose variances are negative, instead of the <code class="docutils literal notra
 and their standard errors are NaN, as in 7.1. With <code class="docutils literal notranslate"><span class="pre">fix_psd=True</span></code> the warning says
 that the negative eigenvalues were set to zero. <code class="docutils literal notranslate"><span class="pre">fix_psd</span></code> is False by default, so
 results do not change (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/831">GH831</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/863">GH863</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/901">GH901</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">IVSystemGMM</span></code> supports clustered data. <code class="docutils literal notranslate"><span class="pre">weight_type=&quot;clustered&quot;</span></code> weights the
+moment conditions by the inverse of their one-way clustered covariance, and
+<code class="docutils literal notranslate"><span class="pre">fit(cov_type=&quot;clustered&quot;)</span></code> estimates a one- or two-way clustered covariance of the
+parameters. Both take <code class="docutils literal notranslate"><span class="pre">clusters</span></code>, and the covariance also takes <code class="docutils literal notranslate"><span class="pre">group_debias</span></code>
+and <code class="docutils literal notranslate"><span class="pre">fix_psd</span></code>, as in <code class="docutils literal notranslate"><span class="pre">SUR</span></code> and <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code>. The moment conditions of all of the
+equations are summed within a cluster (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/373">GH373</a>).</p></li>
 </ul>
 <p class="rubric">Changes that alter results</p>
 <ul class="simple">

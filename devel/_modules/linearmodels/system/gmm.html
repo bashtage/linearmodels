@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system.gmm - linearmodels v7.2 (+280)</title>
+        <title>linearmodels.system.gmm - linearmodels v7.2 (+283)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+280)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+280)
+            linearmodels v7.2 (+283)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+280)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+280)
+    linearmodels v7.2 (+283)
   </label>
   
     <div class="md-nav__source">
@@ -536,11 +536,12 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">cast</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">array</span><span class="p">,</span> <span class="n">empty</span><span class="p">,</span> <span class="n">errstate</span><span class="p">,</span> <span class="n">ndarray</span><span class="p">,</span> <span class="n">repeat</span><span class="p">,</span> <span class="n">sqrt</span><span class="p">,</span> <span class="n">zeros_like</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">array</span><span class="p">,</span> <span class="n">concatenate</span><span class="p">,</span> <span class="n">errstate</span><span class="p">,</span> <span class="n">ndarray</span><span class="p">,</span> <span class="n">repeat</span><span class="p">,</span> <span class="n">sqrt</span><span class="p">,</span> <span class="n">zeros_like</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.asset_pricing.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">_HACMixin</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">kernel_optimal_bandwidth</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_cluster_array</span><span class="p">,</span> <span class="n">kernel_optimal_bandwidth</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.gmm</span><span class="w"> </span><span class="kn">import</span> <span class="n">_warn_default_bandwidth</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">cov_cluster</span><span class="p">,</span> <span class="n">group_debias_coefficient</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrDict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.system._utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">blocked_inner_prod</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels.typing.data</span>
@@ -756,23 +757,24 @@
 <span class="sd">            with shape (nmoments, nmoments).</span>
 <span class="sd">        """</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">k_total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">z</span><span class="p">)</span>
-        <span class="n">ze</span> <span class="o">=</span> <span class="n">empty</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="n">k_total</span><span class="p">))</span>
-        <span class="n">loc</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">k</span><span class="p">):</span>
-            <span class="n">e</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[:,</span> <span class="p">[</span><span class="n">i</span><span class="p">]]</span>
-            <span class="n">zk</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-            <span class="n">ze</span><span class="p">[:,</span> <span class="n">loc</span> <span class="p">:</span> <span class="n">loc</span> <span class="o">+</span> <span class="n">zk</span><span class="p">]</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">e</span>
-            <span class="n">loc</span> <span class="o">+=</span> <span class="n">zk</span>
-        <span class="n">mu</span> <span class="o">=</span> <span class="n">ze</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="n">ze</span> <span class="o">-=</span> <span class="n">mu</span>
+        <span class="n">ze</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_moment_conditions</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">=</span> <span class="n">ze</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">ze</span> <span class="o">/</span> <span class="n">nobs</span>
         <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_debias_scale</span><span class="p">(</span><span class="n">nobs</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">*=</span> <span class="n">scale</span>
 
         <span class="k">return</span> <span class="n">w</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_moment_conditions</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">z</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">],</span>
+        <span class="n">eps</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Moment conditions of all equations, centered if requested."""</span>
+        <span class="n">ze</span> <span class="o">=</span> <span class="n">concatenate</span><span class="p">([</span><span class="n">z</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">eps</span><span class="p">[:,</span> <span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">))],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span><span class="p">:</span>
+            <span class="n">ze</span> <span class="o">-=</span> <span class="n">ze</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ze</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_debias_scale</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -918,17 +920,7 @@
 <span class="sd">            with shape (nmoments, nmoments).</span>
 <span class="sd">        """</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">k_total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">z</span><span class="p">)</span>
-        <span class="n">ze</span> <span class="o">=</span> <span class="n">empty</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="n">k_total</span><span class="p">))</span>
-        <span class="n">loc</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">k</span><span class="p">):</span>
-            <span class="n">e</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[:,</span> <span class="p">[</span><span class="n">i</span><span class="p">]]</span>
-            <span class="n">zk</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-            <span class="n">ze</span><span class="p">[:,</span> <span class="n">loc</span> <span class="p">:</span> <span class="n">loc</span> <span class="o">+</span> <span class="n">zk</span><span class="p">]</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">e</span>
-            <span class="n">loc</span> <span class="o">+=</span> <span class="n">zk</span>
-        <span class="n">mu</span> <span class="o">=</span> <span class="n">ze</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="n">ze</span> <span class="o">-=</span> <span class="n">mu</span>
+        <span class="n">ze</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_moment_conditions</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">eps</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_optimal_bandwidth</span><span class="p">(</span><span class="n">ze</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kernel_cov</span><span class="p">(</span><span class="n">ze</span><span class="p">)</span>
         <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_debias_scale</span><span class="p">(</span><span class="n">nobs</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
@@ -982,6 +974,144 @@
 <span class="sd">        """</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">AttrDict</span><span class="p">([(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">items</span><span class="p">()])</span>
         <span class="n">out</span><span class="p">[</span><span class="s2">"bandwidth"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bandwidth</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="OneWayClusteredWeightMatrix">
+<a class="viewcode-back" href="../../../system/system/linearmodels.system.gmm.OneWayClusteredWeightMatrix.html#linearmodels.system.gmm.OneWayClusteredWeightMatrix">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">OneWayClusteredWeightMatrix</span><span class="p">(</span><span class="n">HeteroskedasticWeightMatrix</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Clustered (one-way) weight estimation.</span>
+
+<span class="sd">    .. versionadded:: 7.2</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    clusters : array_like</span>
+<span class="sd">        Cluster membership. Either a 1-d array with an element for each</span>
+<span class="sd">        observation or a 2-d array with a single column, since only one-way</span>
+<span class="sd">        clustering is supported.</span>
+<span class="sd">    center : bool, optional</span>
+<span class="sd">        Flag indicating whether to center the moment conditions by subtracting</span>
+<span class="sd">        the mean before computing the weight matrix. The default is False.</span>
+<span class="sd">    debiased : bool, optional</span>
+<span class="sd">        Flag indicating whether to use small-sample adjustments, for the number</span>
+<span class="sd">        of regressors and for the number of clusters. The default is False.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If ``clusters`` is not array_like, or has a complex dtype.</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If ``clusters`` has more than one column.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    linearmodels.iv.gmm.OneWayClusteredWeightMatrix</span>
+<span class="sd">        Clustered weight estimation for a single equation.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The weight matrix estimator is</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">      W   &amp; = n^{-1}\sum_{c=1}^{G}\left(\sum_{i \in c}g_i\right)'</span>
+<span class="sd">              \left(\sum_{i \in c}g_i\right) \\</span>
+<span class="sd">      g_i &amp; = (z_{1i}\epsilon_{1i},z_{2i}\epsilon_{2i},\ldots,z_{ki}\epsilon_{ki})</span>
+
+<span class="sd">    where :math:`g_i` is the vector of scores across all equations for</span>
+<span class="sd">    observation i, and G is the number of clusters. :math:`z_{ji}` is the vector</span>
+<span class="sd">    of instruments for equation j and :math:`\epsilon_{ji}` is the error for</span>
+<span class="sd">    equation j for observation i. This form allows for arbitrary dependence</span>
+<span class="sd">    between the moment conditions of the observations in a cluster, both within</span>
+<span class="sd">    an equation and across the equations.</span>
+
+<span class="sd">    The rank of the estimator is at most the number of clusters, so there must be</span>
+<span class="sd">    at least as many clusters as moment conditions, counted over all of the</span>
+<span class="sd">    equations, for its inverse to exist.</span>
+
+<span class="sd">    If ``debiased`` is True, the elements that belong to equations i and j are</span>
+<span class="sd">    multiplied by</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">      \frac{n-1}{n-\sqrt{k_ik_j}}\frac{G}{G-1}</span>
+
+<span class="sd">    where :math:`k_i` is the number of regressors in equation i.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">,</span>
+        <span class="n">center</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">debiased</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">center</span><span class="p">,</span> <span class="n">debiased</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="s2">"Clustered (One-way) Weighting"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span> <span class="o">=</span> <span class="n">as_cluster_array</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+<div class="viewcode-block" id="OneWayClusteredWeightMatrix.weight_matrix">
+<a class="viewcode-back" href="../../../system/system/linearmodels.system.gmm.OneWayClusteredWeightMatrix.weight_matrix.html#linearmodels.system.gmm.OneWayClusteredWeightMatrix.weight_matrix">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">weight_matrix</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">x</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">],</span>
+        <span class="n">z</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">],</span>
+        <span class="n">eps</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">sigma</span><span class="p">:</span> <span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Construct a GMM weight matrix for a model.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        x : sequence of ndarray</span>
+<span class="sd">            The regressors (exog and endog) of each equation in the system, with</span>
+<span class="sd">            shape (nobs, k_i) for equation i.</span>
+<span class="sd">        z : sequence of ndarray</span>
+<span class="sd">            The instruments (exog and instruments) of each equation in the</span>
+<span class="sd">            system, with shape (nobs, nz_i) for equation i.</span>
+<span class="sd">        eps : ndarray</span>
+<span class="sd">            Model errors, with shape (nobs, neqn).</span>
+<span class="sd">        sigma : ndarray, optional</span>
+<span class="sd">            Not used by this estimator. It is accepted so that all the weight</span>
+<span class="sd">            matrix estimators have the same signature.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ndarray</span>
+<span class="sd">            Weight matrix, which is the covariance of the GMM moment conditions</span>
+<span class="sd">            with shape (nmoments, nmoments).</span>
+<span class="sd">        """</span>
+        <span class="n">nobs</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">clusters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span>
+        <span class="k">if</span> <span class="n">clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">nobs</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"clusters has the wrong nobs. Expected </span><span class="si">{</span><span class="n">nobs</span><span class="si">}</span><span class="s2">, "</span>
+                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">clusters</span> <span class="o">=</span> <span class="n">clusters</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">nobs</span><span class="p">)</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moment_conditions</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">eps</span><span class="p">),</span> <span class="n">clusters</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_debiased</span><span class="p">:</span>
+            <span class="n">w</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_debias_scale</span><span class="p">(</span><span class="n">nobs</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span> <span class="o">*</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">w</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AttrDict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Weight estimator configuration.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        AttrDict</span>
+<span class="sd">            Dictionary containing weight estimator configuration information.</span>
+<span class="sd">        """</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">AttrDict</span><span class="p">([(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">items</span><span class="p">()])</span>
+        <span class="n">out</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span>
         <span class="k">return</span> <span class="n">out</span></div>
 
 </code></pre></div>

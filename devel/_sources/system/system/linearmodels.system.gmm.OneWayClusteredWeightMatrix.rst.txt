@@ -1,0 +1,31 @@
+﻿linearmodels.system.gmm.OneWayClusteredWeightMatrix
+===================================================
+
+.. currentmodule:: linearmodels.system.gmm
+
+.. autoclass:: OneWayClusteredWeightMatrix
+   :exclude-members: sigma,weight_matrix,
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+
+      ~OneWayClusteredWeightMatrix.sigma
+      ~OneWayClusteredWeightMatrix.weight_matrix
+   
+   
+   
+   
+   
+   .. rubric:: Properties
+
+   .. autosummary::
+      :toctree:
+
+      ~OneWayClusteredWeightMatrix.config
+   
+   
+   

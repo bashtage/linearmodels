@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.system.covariance - linearmodels v7.2 (+280)</title>
+        <title>linearmodels.system.covariance - linearmodels v7.2 (+283)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+280)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+280)
+            linearmodels v7.2 (+283)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+280)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+280)
+    linearmodels v7.2 (+283)
   </label>
   
     <div class="md-nav__source">
@@ -542,7 +542,11 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.asset_pricing.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">_HACMixin</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">cov_cluster</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.panel.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">cluster_union</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">_two_way_psd</span><span class="p">,</span> <span class="n">group_debias_coefficient</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_PSDCheck</span><span class="p">,</span>
+    <span class="n">_two_way_psd</span><span class="p">,</span>
+    <span class="n">group_debias_coefficient</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_ndarray</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.shared.utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrDict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.system._utility</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -975,9 +979,111 @@
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_ClusteredMixin</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Clusters, and the covariance of the moments that is clustered by them.</span>
+
+<span class="sd">    It is inherited together with a covariance estimator that sets ``_eps`` and</span>
+<span class="sd">    ``_cov_config``.</span>
+<span class="sd">    """</span>
+
+    <span class="n">_eps</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span>
+    <span class="n">_cov_config</span><span class="p">:</span> <span class="n">AttrDict</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_init_clusters</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">group_debias</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Set the options of the clustered covariance."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span> <span class="o">=</span> <span class="n">group_debias</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_nclusters</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_clusters</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_psd_check</span><span class="p">:</span> <span class="n">_PSDCheck</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_clusters</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check cluster dimension and ensure ndarray."""</span>
+        <span class="k">if</span> <span class="n">clusters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">empty</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_eps</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">_clusters</span> <span class="o">=</span> <span class="n">as_ndarray</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="s2">"clusters"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">ndim</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">CLUSTERS_FORMAT</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">_clusters</span> <span class="o">=</span> <span class="n">_clusters</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span>
+        <span class="k">if</span> <span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">CLUSTERS_FORMAT</span><span class="p">)</span>
+
+        <span class="n">df</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">_clusters</span><span class="p">)</span>
+        <span class="n">nunique</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">both</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">ngroups</span>
+            <span class="k">if</span> <span class="n">both</span> <span class="o">==</span> <span class="n">nunique</span><span class="o">.</span><span class="n">max</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"clusters must be non-nested. You must drop nested "</span>
+                    <span class="s2">"the nested cluster before computing the clustered"</span>
+                    <span class="s2">"covariance."</span>
+                <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_nclusters</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">nunique</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_clusters</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_clustered_cov</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">moments</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Clustered covariance of the moments. There is at least 1 cluster variable."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span><span class="p">:</span>
+                <span class="n">s</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+            <span class="k">return</span> <span class="n">s</span>
+
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">xeex0</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+            <span class="n">xeex1</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
+
+            <span class="n">clusters01</span> <span class="o">=</span> <span class="n">cluster_union</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">)</span>
+            <span class="n">xeex01</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="n">clusters01</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span><span class="p">:</span>
+                <span class="n">xeex0</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+                <span class="n">xeex1</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
+                <span class="n">xeex01</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="n">clusters01</span><span class="p">)</span>
+
+            <span class="k">return</span> <span class="n">xeex0</span> <span class="o">+</span> <span class="n">xeex1</span> <span class="o">-</span> <span class="n">xeex01</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_finalize_cov</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">cov</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check the covariance of the parameters if it is two-way clustered."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="c1"># The model reports the check when it finalizes the results</span>
+            <span class="n">cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_psd_check</span> <span class="o">=</span> <span class="n">_two_way_psd</span><span class="p">(</span><span class="n">cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">cov</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">cov_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AttrDict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Configuration of the covariance estimator."""</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">AttrDict</span><span class="p">([(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span><span class="o">.</span><span class="n">items</span><span class="p">()])</span>
+        <span class="n">out</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span>
+        <span class="n">out</span><span class="p">[</span><span class="s2">"group_debias"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span>
+        <span class="n">out</span><span class="p">[</span><span class="s2">"fix_psd"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_fix_psd</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise a TypeError if fix_psd is not a bool."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">bool_</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fix_psd must be a bool, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="ClusteredCovariance">
 <a class="viewcode-back" href="../../../system/system/linearmodels.system.covariance.ClusteredCovariance.html#linearmodels.system.covariance.ClusteredCovariance">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">ClusteredCovariance</span><span class="p">(</span><span class="n">HeteroskedasticCovariance</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ClusteredCovariance</span><span class="p">(</span><span class="n">_ClusteredMixin</span><span class="p">,</span> <span class="n">HeteroskedasticCovariance</span><span class="p">):</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Clustered covariance estimation for system regression.</span>
 
@@ -1083,9 +1189,7 @@
         <span class="n">group_debias</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">bool_</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fix_psd must be a bool, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span>
+        <span class="n">_check_fix_psd</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">x</span><span class="p">,</span>
             <span class="n">eps</span><span class="p">,</span>
@@ -1095,85 +1199,23 @@
             <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
             <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span> <span class="o">=</span> <span class="n">group_debias</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_nclusters</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_clusters</span><span class="p">(</span><span class="n">clusters</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_init_clusters</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="n">group_debias</span><span class="p">,</span> <span class="n">fix_psd</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_str_extra</span><span class="p">[</span><span class="s2">"Number of Grouping Variables"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">num_cl</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">nc</span><span class="si">}</span><span class="s2"> (Variable </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">nc</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_nclusters</span><span class="p">)]</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_str_extra</span><span class="p">[</span><span class="s2">"Number of Groups"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">num_cl</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_str_extra</span><span class="p">[</span><span class="s2">"Group Debias"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_check_clusters</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span> <span class="o">|</span> <span class="kc">None</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Check cluster dimension and ensure ndarray."""</span>
-        <span class="k">if</span> <span class="n">clusters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">empty</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_eps</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-        <span class="n">_clusters</span> <span class="o">=</span> <span class="n">as_ndarray</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="s2">"clusters"</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">ndim</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">CLUSTERS_FORMAT</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">_clusters</span> <span class="o">=</span> <span class="n">_clusters</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
-        <span class="n">shape</span> <span class="o">=</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span>
-        <span class="k">if</span> <span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">CLUSTERS_FORMAT</span><span class="p">)</span>
-
-        <span class="n">df</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span><span class="n">_clusters</span><span class="p">)</span>
-        <span class="n">nunique</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="n">both</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">ngroups</span>
-            <span class="k">if</span> <span class="n">both</span> <span class="o">==</span> <span class="n">nunique</span><span class="o">.</span><span class="n">max</span><span class="p">():</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">"clusters must be non-nested. You must drop nested "</span>
-                    <span class="s2">"the nested cluster before computing the clustered"</span>
-                    <span class="s2">"covariance."</span>
-                <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_nclusters</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">nunique</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">_clusters</span>
-
     <span class="k">def</span><span class="w"> </span><span class="nf">_xeex</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="c1"># Heteroskedastic but not clustered</span>
             <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_xeex</span><span class="p">()</span>
-        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">s</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span><span class="p">:</span>
-                <span class="n">s</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
-            <span class="k">return</span> <span class="n">s</span>
-
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">xeex0</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
-            <span class="n">xeex1</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
-
-            <span class="n">clusters01</span> <span class="o">=</span> <span class="n">cluster_union</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">)</span>
-            <span class="n">xeex01</span> <span class="o">=</span> <span class="n">cov_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">,</span> <span class="n">clusters01</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span><span class="p">:</span>
-                <span class="n">xeex0</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
-                <span class="n">xeex1</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
-                <span class="n">xeex01</span> <span class="o">*=</span> <span class="n">group_debias_coefficient</span><span class="p">(</span><span class="n">clusters01</span><span class="p">)</span>
-
-            <span class="k">return</span> <span class="n">xeex0</span> <span class="o">+</span> <span class="n">xeex1</span> <span class="o">-</span> <span class="n">xeex01</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clustered_cov</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">cov</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Covariance of the parameter estimates."""</span>
-        <span class="n">cov</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">cov</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="c1"># The model reports the check when it finalizes the results</span>
-            <span class="n">cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_psd_check</span> <span class="o">=</span> <span class="n">_two_way_psd</span><span class="p">(</span><span class="n">cov</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">cov</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">cov_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AttrDict</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Configuration of the covariance estimator."""</span>
-        <span class="n">out</span> <span class="o">=</span> <span class="n">AttrDict</span><span class="p">([(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span><span class="o">.</span><span class="n">items</span><span class="p">()])</span>
-        <span class="n">out</span><span class="p">[</span><span class="s2">"clusters"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span>
-        <span class="n">out</span><span class="p">[</span><span class="s2">"group_debias"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_debias</span>
-        <span class="n">out</span><span class="p">[</span><span class="s2">"fix_psd"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fix_psd</span>
-        <span class="k">return</span> <span class="n">out</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_finalize_cov</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">cov</span><span class="p">)</span></div>
 
 
 
@@ -1470,6 +1512,104 @@
         <span class="n">out</span> <span class="o">=</span> <span class="n">AttrDict</span><span class="p">([(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span><span class="o">.</span><span class="n">items</span><span class="p">()])</span>
         <span class="n">out</span><span class="p">[</span><span class="s2">"bandwidth"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bandwidth</span>
         <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="GMMClusteredCovariance">
+<a class="viewcode-back" href="../../../system/system/linearmodels.system.covariance.GMMClusteredCovariance.html#linearmodels.system.covariance.GMMClusteredCovariance">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">GMMClusteredCovariance</span><span class="p">(</span><span class="n">_ClusteredMixin</span><span class="p">,</span> <span class="n">GMMHeteroskedasticCovariance</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Clustered covariance estimator for IV system estimation.</span>
+
+<span class="sd">    .. versionadded:: 7.2</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    x : list of ndarray</span>
+<span class="sd">        Regressors of each equation, with shape (nobs, k_i) for equation i.</span>
+<span class="sd">    z : list of ndarray</span>
+<span class="sd">        Instruments of each equation, with shape (nobs, nz_i) for equation i.</span>
+<span class="sd">    eps : ndarray</span>
+<span class="sd">        Residuals with shape (nobs, neq), where each column corresponds to an</span>
+<span class="sd">        equation in the system.</span>
+<span class="sd">    w : ndarray</span>
+<span class="sd">        Weighting matrix used in estimation, with shape (nmoments, nmoments).</span>
+<span class="sd">    sigma : ndarray, optional</span>
+<span class="sd">        Residual covariance used in estimation, with shape (neq, neq). It is</span>
+<span class="sd">        required by ``GMMHomoskedasticCovariance``, which uses it to estimate the</span>
+<span class="sd">        covariance of the moment conditions. The other estimators ignore it.</span>
+<span class="sd">    debiased : bool, optional</span>
+<span class="sd">        Flag indicating to apply a small sample adjustment. The default is False.</span>
+<span class="sd">    constraints : LinearConstraint, optional</span>
+<span class="sd">        Constraints used in estimation. The default is no constraints.</span>
+<span class="sd">    clusters : array_like, optional</span>
+<span class="sd">        Array of cluster ids, with shape (nobs,) or (nobs, ncluster) where</span>
+<span class="sd">        ncluster is 1 or 2. The default is no clusters, which gives the</span>
+<span class="sd">        heteroskedasticity robust covariance.</span>
+<span class="sd">    group_debias : bool, optional</span>
+<span class="sd">        Flag indicating whether to debias by the number of groups. The default is</span>
+<span class="sd">        False.</span>
+<span class="sd">    fix_psd : bool, optional</span>
+<span class="sd">        Flag indicating whether to set the negative eigenvalues of a two-way</span>
+<span class="sd">        clustered covariance to zero, so that it is positive semi-definite. It</span>
+<span class="sd">        has no effect with one-way clustering. The default is False.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If ``fix_psd`` is not a bool.</span>
+
+<span class="sd">    See Also</span>
+<span class="sd">    --------</span>
+<span class="sd">    linearmodels.system.covariance.ClusteredCovariance</span>
+<span class="sd">        Clustered covariance of SUR and IV3SLS, which describes two-way</span>
+<span class="sd">        clustering and ``fix_psd``.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The covariance is estimated by</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">      (X'ZW^{-1}Z'X)^{-1}(X'ZW^{-1}\Omega_{\mathcal{G}}W^{-1}Z'X)(X'ZW^{-1}Z'X)^{-1}</span>
+
+<span class="sd">    where :math:`\Omega_{\mathcal{G}}` is a clustered estimator of the covariance</span>
+<span class="sd">    of the moment conditions. The moment conditions of all of the equations are</span>
+<span class="sd">    summed within a cluster, so that they can be dependent both within an equation</span>
+<span class="sd">    and across the equations.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">x</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ndarray</span><span class="p">],</span>
+        <span class="n">z</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ndarray</span><span class="p">],</span>
+        <span class="n">eps</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+        <span class="n">w</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">sigma</span><span class="p">:</span> <span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">debiased</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">constraints</span><span class="p">:</span> <span class="n">LinearConstraint</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">clusters</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">IntArray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">group_debias</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">fix_psd</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_check_fix_psd</span><span class="p">(</span><span class="n">fix_psd</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="n">sigma</span><span class="p">,</span> <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span> <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="s2">"GMM Clustered Covariance"</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_init_clusters</span><span class="p">(</span><span class="n">clusters</span><span class="p">,</span> <span class="n">group_debias</span><span class="p">,</span> <span class="n">fix_psd</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_omega</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clusters</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># Heteroskedastic but not clustered</span>
+            <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_omega</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clustered_cov</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">cov</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Covariance of the parameter estimates."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_finalize_cov</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">cov</span><span class="p">)</span></div>
 
 </code></pre></div>
 

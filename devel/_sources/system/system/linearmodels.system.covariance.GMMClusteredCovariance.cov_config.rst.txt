@@ -1,0 +1,6 @@
+linearmodels.system.covariance.GMMClusteredCovariance.cov\_config
+=================================================================
+
+.. currentmodule:: linearmodels.system.covariance
+
+.. autoproperty:: GMMClusteredCovariance.cov_config

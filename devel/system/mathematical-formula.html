@@ -12,7 +12,7 @@
       
       
       
-        <link rel="prev" href="system/linearmodels.system.gmm.KernelWeightMatrix.kernel.html">
+        <link rel="prev" href="system/linearmodels.system.gmm.OneWayClusteredWeightMatrix.config.html">
       
       
         <link rel="next" href="../input-alignment.html">
@@ -23,7 +23,7 @@
     
   
       
-        <title>Seemingly Unrelated Regression (SUR/SURE) - linearmodels v7.2 (+280)</title>
+        <title>Seemingly Unrelated Regression (SUR/SURE) - linearmodels v7.2 (+283)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+280)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+280)
+            linearmodels v7.2 (+283)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+280)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+280)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+280)
+    linearmodels v7.2 (+283)
   </label>
   
     <div class="md-nav__source">
@@ -954,6 +954,30 @@
   
   <span class="md-ellipsis">
     <span title="/system/mathematical-formula.rst#heteroskedastic-weighting (reference label)"><span>Heteroskedastic Weighting</span></span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="#clustered-weighting" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span title="/system/mathematical-formula.rst#clustered-weighting (reference label)"><span>Clustered Weighting</span></span>
     
   </span>
   
@@ -1880,23 +1904,33 @@ from</p>
 \[\hat{W}=N^{-1}\sum\hat{g}_{i}\hat{g}_{i}^{\prime}\]</div>
 <p>which allows cross-sectional dependence but no dependence across
 observation index.</p>
+<h2 id="clustered-weighting">Clustered Weighting<a class="headerlink" href="#clustered-weighting" title="Link to this heading">¶</a></h2>
+<p>When the moment conditions are dependent within groups of observations, the
+weighting matrix is estimated from</p>
+<div class="math notranslate nohighlight">
+\[\hat{W}=N^{-1}\sum_{c=1}^{G}\left(\sum_{i\in c}\hat{g}_{i}\right)\left(\sum_{i\in c}\hat{g}_{i}\right)^{\prime}\]</div>
+<p>where <span class="math notranslate nohighlight">\(G\)</span> is the number of clusters. Since <span class="math notranslate nohighlight">\(\hat{g}_{i}\)</span>
+contains the moment conditions of all of the equations, this allows
+dependence within a cluster both in an equation and across the equations.
+The rank of <span class="math notranslate nohighlight">\(\hat{W}\)</span> is at most <span class="math notranslate nohighlight">\(G\)</span>, and so there must be at
+least as many clusters as moment conditions.</p>
 <p>The efficient estimates are computed using the same expression only with
 <span class="math notranslate nohighlight">\(\hat{W}\)</span>,</p>
 <div class="math notranslate nohighlight">
 \[\hat{\beta}=\left(X^{\prime}Z\hat{W}^{-1}Z^{\prime}X\right)^{-1}\left(X^{\prime}Z\hat{W}^{-1}Z^{\prime}Y\right).\]</div>
-<p>Both weighting estimators can be centered which will enforce an exact
+<p>The weighting estimators can be centered which will enforce an exact
 mean 0 to the moment conditions. When models are over-identified, this
 can improve accuracy of 2-step estimators.</p>
 <h2 id="parameter-covariance">Parameter Covariance<a class="headerlink" href="#parameter-covariance" title="Link to this heading">¶</a></h2>
-<p>Covariance estimators are available for either homoskedastic or
-heteroskedastic data. The only difference is in how the covariance of
-the moments is computed. In either case, the parameter covariance can be
+<p>Covariance estimators are available for homoskedastic, heteroskedastic or
+clustered data. The only difference is in how the covariance of the
+moments is computed. In each case, the parameter covariance can be
 estimated by</p>
 <div class="math notranslate nohighlight">
 \[\widehat{Var\left(\hat{\beta}\right)}=N^{-1}\left(\frac{X^{\prime}Z}{N}\hat{W}^{-1}\frac{Z^{\prime}X}{N}\right)^{-1}\left(\frac{X^{\prime}Z}{N}\hat{W}^{-1}\hat{\Omega}\hat{W}^{-1}\frac{Z^{\prime}X}{N}\right)\left(\frac{X^{\prime}Z}{N}\hat{W}^{-1}\frac{Z^{\prime}X}{N}\right)^{-1}.\]</div>
-<p>The covariance of the scores <span class="math notranslate nohighlight">\(\hat{\Omega}\)</span> estimated using either
-the homoskedastic weighting formula or the heteroskedastic weighting
-formula immediately above. This allow the choice of weighting matrix to
+<p>The covariance of the scores <span class="math notranslate nohighlight">\(\hat{\Omega}\)</span> estimated using the
+homoskedastic, the heteroskedastic or the clustered weighting formula
+immediately above. This allow the choice of weighting matrix to
 be set separately from the score covariance estimator, although in most
 cases these should be the same, and so the covariance of the estimated
 parameters will simplify to</p>
