@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+283)</title>
+        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+291)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+291)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+283)
+            linearmodels v7.2 (+291)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+291)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+283)
+    linearmodels v7.2 (+291)
   </label>
   
     <div class="md-nav__source">
@@ -982,7 +982,8 @@
 <span class="sd">            not case sensitive. "heteroskedastic" is an alias of "robust". See Notes.</span>
 <span class="sd">        debiased : bool, optional</span>
 <span class="sd">            Flag indicating whether to debias the covariance estimator using</span>
-<span class="sd">            a degree of freedom adjustment. The default is True. See Notes.</span>
+<span class="sd">            a degree of freedom adjustment, and to use the t distribution for</span>
+<span class="sd">            p-values and confidence intervals. The default is True. See Notes.</span>
 <span class="sd">        **cov_config : dict</span>
 <span class="sd">            Additional covariance-specific options for the kernel covariance</span>
 <span class="sd">            estimator: ``kernel`` (str) and ``bandwidth`` (float). The other</span>
@@ -1038,6 +1039,11 @@
 <span class="sd">        by the geometric mean of the two scales, so that the covariance matrix</span>
 <span class="sd">        remains positive semi-definite. If ``debiased`` is False, the covariance</span>
 <span class="sd">        is divided by nobs.</span>
+
+<span class="sd">        If ``debiased`` is True, the p-values and confidence intervals use the t</span>
+<span class="sd">        distribution with the degrees of freedom of these divisors: nobs - nfactor</span>
+<span class="sd">        - 1 for the alphas and the loadings, and nobs - 1 for the risk premia. If</span>
+<span class="sd">        ``debiased`` is False, they use the normal distribution.</span>
 
 <span class="sd">        .. versionchanged:: 7.1</span>
 
@@ -1167,6 +1173,12 @@
             <span class="n">cov_type</span><span class="o">=</span><span class="n">cov_type</span><span class="p">,</span>
             <span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span>
             <span class="n">nobs</span><span class="o">=</span><span class="n">nobs</span><span class="p">,</span>
+            <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
+            <span class="c1"># The reference distribution of the t-statistics uses the degrees of</span>
+            <span class="c1"># freedom of the divisor of the covariance: the time-series regressions</span>
+            <span class="c1"># have nfactor + 1 regressors, and the risk premia are sample means</span>
+            <span class="n">df_resid</span><span class="o">=</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+            <span class="n">rp_df_resid</span><span class="o">=</span><span class="n">nobs</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
             <span class="n">rp_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span>
             <span class="n">cov_est</span><span class="o">=</span><span class="n">cov_est</span><span class="p">,</span>
         <span class="p">)</span>
@@ -1219,7 +1231,8 @@
         <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">sigma_arr</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">sigma_arr</span> <span class="o">-</span> <span class="n">sigma_arr</span><span class="o">.</span><span class="n">T</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mf">1e-8</span> <span class="o">*</span> <span class="n">scale</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sigma must be symmetric."</span><span class="p">)</span>
-        <span class="n">vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigvalsh</span><span class="p">((</span><span class="n">sigma_arr</span> <span class="o">+</span> <span class="n">sigma_arr</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">sigma_arr</span> <span class="o">=</span> <span class="p">(</span><span class="n">sigma_arr</span> <span class="o">+</span> <span class="n">sigma_arr</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="n">vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigvalsh</span><span class="p">(</span><span class="n">sigma_arr</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">vals</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">nportfolio</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span> <span class="o">*</span> <span class="n">vals</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"sigma must be positive definite."</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">sigma_arr</span>
@@ -1541,7 +1554,10 @@
 <span class="sd">            not case sensitive. "heteroskedastic" is an alias of "robust".</span>
 <span class="sd">        debiased : bool, optional</span>
 <span class="sd">            Flag indicating whether to debias the covariance estimator using</span>
-<span class="sd">            a degree of freedom adjustment. The default is True.</span>
+<span class="sd">            a degree of freedom adjustment, and to use the t distribution for</span>
+<span class="sd">            p-values and confidence intervals. The default is True. The divisor</span>
+<span class="sd">            of the covariance and the degrees of freedom of the t distribution</span>
+<span class="sd">            are nobs - nfactor - 1.</span>
 <span class="sd">        **cov_config : dict</span>
 <span class="sd">            Additional covariance-specific options for the kernel covariance</span>
 <span class="sd">            estimator: ``kernel`` (str) and ``bandwidth`` (float). The other</span>
@@ -1704,6 +1720,10 @@
             <span class="n">cov_type</span><span class="o">=</span><span class="n">cov_type</span><span class="p">,</span>
             <span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span>
             <span class="n">nobs</span><span class="o">=</span><span class="n">nobs</span><span class="p">,</span>
+            <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
+            <span class="c1"># The covariance of all parameters is divided by nobs - nfactor - 1</span>
+            <span class="n">df_resid</span><span class="o">=</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+            <span class="n">rp_df_resid</span><span class="o">=</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
             <span class="n">rp_names</span><span class="o">=</span><span class="n">rp_names</span><span class="p">,</span>
             <span class="n">cov_est</span><span class="o">=</span><span class="n">cov_est_inst</span><span class="p">,</span>
         <span class="p">)</span>
@@ -2021,7 +2041,10 @@
 <span class="sd">            not case sensitive. "heteroskedastic" is an alias of "robust".</span>
 <span class="sd">        debiased : bool, optional</span>
 <span class="sd">            Flag indicating whether to debias the covariance estimator using</span>
-<span class="sd">            a degree of freedom adjustment. The default is True.</span>
+<span class="sd">            a degree of freedom adjustment, and to use the t distribution for</span>
+<span class="sd">            p-values and confidence intervals. The default is True. The divisor</span>
+<span class="sd">            of the covariance and the degrees of freedom of the t distribution</span>
+<span class="sd">            are nobs - nfactor.</span>
 <span class="sd">        starting : array_like, optional</span>
 <span class="sd">            Starting values to use in optimization. If not provided, two-pass</span>
 <span class="sd">            estimates are used.</span>
@@ -2261,6 +2284,10 @@
             <span class="n">cov_type</span><span class="o">=</span><span class="n">cov_type</span><span class="p">,</span>
             <span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span>
             <span class="n">nobs</span><span class="o">=</span><span class="n">nobs</span><span class="p">,</span>
+            <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
+            <span class="c1"># The covariance of all parameters is divided by nobs - nfactor</span>
+            <span class="n">df_resid</span><span class="o">=</span><span class="n">nobs</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+            <span class="n">rp_df_resid</span><span class="o">=</span><span class="n">nobs</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
             <span class="n">rp_names</span><span class="o">=</span><span class="n">rp_names</span><span class="p">,</span>
             <span class="nb">iter</span><span class="o">=</span><span class="n">iters</span><span class="p">,</span>
             <span class="n">cov_est</span><span class="o">=</span><span class="n">cov_est_inst</span><span class="p">,</span>

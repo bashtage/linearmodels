@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.results - linearmodels v7.2 (+283)</title>
+        <title>linearmodels.asset_pricing.results - linearmodels v7.2 (+291)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+291)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+283)
+            linearmodels v7.2 (+291)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+291)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+283)
+    linearmodels v7.2 (+291)
   </label>
   
     <div class="md-nav__source">
@@ -583,6 +583,65 @@
     <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variances</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_pvalues</span><span class="p">(</span>
+    <span class="n">tstats</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span> <span class="n">debiased</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Two-sided p-values of t-statistics.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    tstats : ndarray</span>
+<span class="sd">        The t-statistics.</span>
+<span class="sd">    debiased : bool</span>
+<span class="sd">        Whether the covariance was debiased.</span>
+<span class="sd">    df_resid : int</span>
+<span class="sd">        Degrees of freedom of the t distribution.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ndarray</span>
+<span class="sd">        The p-values from the t distribution with ``df_resid`` degrees of freedom</span>
+<span class="sd">        if ``debiased`` is True, else from the standard normal. NaN where the</span>
+<span class="sd">        t-statistic is NaN.</span>
+<span class="sd">    """</span>
+    <span class="n">abs_tstats</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">tstats</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">debiased</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span>
+            <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">t</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="n">abs_tstats</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="n">abs_tstats</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ci_quantiles</span><span class="p">(</span>
+    <span class="n">debiased</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Quantiles for a 95% confidence interval.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    debiased : bool</span>
+<span class="sd">        Whether the covariance was debiased.</span>
+<span class="sd">    df_resid : int</span>
+<span class="sd">        Degrees of freedom of the t distribution.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ndarray</span>
+<span class="sd">        The 2.5% and 97.5% quantiles, with shape (1, 2), of the t distribution</span>
+<span class="sd">        with ``df_resid`` degrees of freedom if ``debiased`` is True, else of the</span>
+<span class="sd">        standard normal.</span>
+<span class="sd">    """</span>
+    <span class="n">probs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.025</span><span class="p">,</span> <span class="mf">0.975</span><span class="p">]])</span>
+    <span class="k">if</span> <span class="n">debiased</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">stats</span><span class="o">.</span><span class="n">t</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="n">probs</span><span class="p">))</span>
+
+
 <div class="viewcode-block" id="LinearFactorModelResults">
 <a class="viewcode-back" href="../../../asset-pricing/asset-pricing/linearmodels.asset_pricing.results.LinearFactorModelResults.html#linearmodels.asset_pricing.results.LinearFactorModelResults">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LinearFactorModelResults</span><span class="p">(</span><span class="n">_SummaryStr</span><span class="p">):</span>
@@ -616,6 +675,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_rp_names</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">rp_names</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_alpha_vcv</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">alpha_vcv</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cov_est</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">cov_est</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debiased</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">debiased</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_df_resid</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">df_resid</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rp_df_resid</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">rp_df_resid</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Summary</span><span class="p">:</span>
@@ -685,8 +747,8 @@
         <span class="n">rp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">risk_premia</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="n">se</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">risk_premia_se</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="n">tstats</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">risk_premia_tstats</span><span class="p">)</span>
-        <span class="n">pvalues</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">tstats</span><span class="p">))</span>
-        <span class="n">ci</span> <span class="o">=</span> <span class="n">rp</span> <span class="o">+</span> <span class="n">se</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">([[</span><span class="mf">0.025</span><span class="p">,</span> <span class="mf">0.975</span><span class="p">]])</span>
+        <span class="n">pvalues</span> <span class="o">=</span> <span class="n">_pvalues</span><span class="p">(</span><span class="n">tstats</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_debiased</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rp_df_resid</span><span class="p">)</span>
+        <span class="n">ci</span> <span class="o">=</span> <span class="n">rp</span> <span class="o">+</span> <span class="n">se</span> <span class="o">*</span> <span class="n">_ci_quantiles</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_debiased</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rp_df_resid</span><span class="p">)</span>
         <span class="n">param_data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">rp</span><span class="p">,</span> <span class="n">se</span><span class="p">,</span> <span class="n">tstats</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">pvalues</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">ci</span><span class="p">]</span>
         <span class="n">data</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">param_data</span><span class="p">:</span>
@@ -720,14 +782,16 @@
         <span class="n">se</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">,</span>
         <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">param_names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+        <span class="n">debiased</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">df_resid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">first</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SimpleTable</span><span class="p">:</span>
         <span class="c1"># The standard error is 0 when the parameter is known, as for the alphas of a</span>
         <span class="c1"># model that is just identified, and the t-statistic is not defined</span>
         <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
             <span class="n">tstats</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">se</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">params</span> <span class="o">/</span> <span class="n">se</span><span class="p">)</span>
-        <span class="n">pvalues</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">tstats</span><span class="p">))</span>
-        <span class="n">ci</span> <span class="o">=</span> <span class="n">params</span> <span class="o">+</span> <span class="n">se</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">([[</span><span class="mf">0.025</span><span class="p">,</span> <span class="mf">0.975</span><span class="p">]])</span>
+        <span class="n">pvalues</span> <span class="o">=</span> <span class="n">_pvalues</span><span class="p">(</span><span class="n">tstats</span><span class="p">,</span> <span class="n">debiased</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">)</span>
+        <span class="n">ci</span> <span class="o">=</span> <span class="n">params</span> <span class="o">+</span> <span class="n">se</span> <span class="o">*</span> <span class="n">_ci_quantiles</span><span class="p">(</span><span class="n">debiased</span><span class="p">,</span> <span class="n">df_resid</span><span class="p">)</span>
         <span class="n">param_data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">params</span><span class="p">,</span> <span class="n">se</span><span class="p">,</span> <span class="n">tstats</span><span class="p">,</span> <span class="n">pvalues</span><span class="p">,</span> <span class="n">ci</span><span class="p">]</span>
 
         <span class="n">data</span> <span class="o">=</span> <span class="p">[]</span>
@@ -774,6 +838,8 @@
                     <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">se</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">row</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">],</span>
                     <span class="n">row</span><span class="p">,</span>
                     <span class="n">param_names</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_debiased</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_df_resid</span><span class="p">,</span>
                     <span class="n">first</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
@@ -862,11 +928,26 @@
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        The p-values use the normal distribution for the t-statistics. The p-value</span>
-<span class="sd">        is NaN where the t-statistic is NaN.</span>
+<span class="sd">        If the model was fit with ``debiased=True``, the default, the p-values use</span>
+<span class="sd">        the t distribution with the degrees of freedom of the divisor of the</span>
+<span class="sd">        covariance: nobs - nfactor - 1 for ``TradedFactorModel`` and</span>
+<span class="sd">        ``LinearFactorModel``, and nobs - nfactor for ``LinearFactorModelGMM``. The</span>
+<span class="sd">        p-values and confidence intervals of the risk premia in ``summary`` use the</span>
+<span class="sd">        t distribution with nobs - 1 degrees of freedom for ``TradedFactorModel``,</span>
+<span class="sd">        since the risk premia are sample means, and with the same degrees of</span>
+<span class="sd">        freedom as the other parameters for the other models. If the model was</span>
+<span class="sd">        fit with ``debiased=False``, the p-values use the normal distribution. The</span>
+<span class="sd">        p-value is NaN where the t-statistic is NaN.</span>
+
+<span class="sd">        .. versionchanged:: 7.2</span>
+
+<span class="sd">           The p-values and confidence intervals used the normal distribution</span>
+<span class="sd">           even if the model was fit with ``debiased=True``.</span>
 <span class="sd">        """</span>
         <span class="n">pvals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tstats</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">pvals</span><span class="o">.</span><span class="n">loc</span><span class="p">[:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">pvals</span><span class="p">))</span>
+        <span class="n">pvals</span><span class="o">.</span><span class="n">loc</span><span class="p">[:,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">_pvalues</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pvals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_debiased</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_df_resid</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">pvals</span></div>
 
 

@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Log - linearmodels v7.2 (+283)</title>
+        <title>Change Log - linearmodels v7.2 (+291)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+291)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+283)
+            linearmodels v7.2 (+291)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+291)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+283)
+    linearmodels v7.2 (+291)
   </label>
   
     <div class="md-nav__source">
@@ -1343,6 +1343,13 @@ the equations differ by a factor of about 1e15 or more, where 7.1 reported NaN. 
 weighted residuals of GLS and the McElroy R-squared are more accurate when the
 equations have very different scales, and change by rounding error otherwise
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/885">GH885</a>).</p></li>
+<li><p>Berndt’s R-squared of the system models, <code class="docutils literal notranslate"><span class="pre">system_rsquared[&quot;berndt&quot;]</span></code>, uses the
+covariance of the residuals of the model, as documented. 7.1 used the covariance that
+weighted the GLS estimates, which is that of the previous step or the <code class="docutils literal notranslate"><span class="pre">sigma</span></code> that is
+provided. The change is usually small. It can be large with <code class="docutils literal notranslate"><span class="pre">full_cov=False</span></code>, for
+which 7.1 ignored the correlation of the residuals, and with a <code class="docutils literal notranslate"><span class="pre">sigma</span></code> on another
+scale, for which 7.1 could report a negative value. The measure does not change with
+<code class="docutils literal notranslate"><span class="pre">method=&quot;ols&quot;</span></code>, or with <code class="docutils literal notranslate"><span class="pre">iterate=True</span></code> if the estimates converge (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/968">GH968</a>).</p></li>
 <li><p>A missing value of a categorical variable in a formula, such as <code class="docutils literal notranslate"><span class="pre">C(g)</span></code> or a column
 of strings, is a missing value of its observation, which is dropped with a
 <code class="docutils literal notranslate"><span class="pre">MissingValueWarning</span></code>, as when the same data are given as arrays. <code class="docutils literal notranslate"><span class="pre">predict</span></code> with
@@ -1350,6 +1357,17 @@ of strings, is a missing value of its observation, which is dropped with a
 variables, which kept the observation in the base level. The formulas of the IV,
 panel, system and asset pricing models and of <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> are affected
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/891">GH891</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/895">GH895</a>).</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">debiased=True</span></code>, the default, the p-values and confidence intervals of
+<code class="docutils literal notranslate"><span class="pre">TradedFactorModel</span></code>, <code class="docutils literal notranslate"><span class="pre">LinearFactorModel</span></code> and <code class="docutils literal notranslate"><span class="pre">LinearFactorModelGMM</span></code> use the t
+distribution, with the degrees of freedom of the divisor of the covariance:
+nobs - nfactor - 1 for the alphas and loadings of <code class="docutils literal notranslate"><span class="pre">TradedFactorModel</span></code> and for all
+parameters of <code class="docutils literal notranslate"><span class="pre">LinearFactorModel</span></code>, nobs - 1 for the risk premia of
+<code class="docutils literal notranslate"><span class="pre">TradedFactorModel</span></code>, which are sample means, and nobs - nfactor for
+<code class="docutils literal notranslate"><span class="pre">LinearFactorModelGMM</span></code>. 7.1 used the normal distribution, as the IV and panel
+models do only with <code class="docutils literal notranslate"><span class="pre">debiased=False</span></code>. The p-values are larger, for example by
+about 0.005 (0.0504 against 0.0455) for a t-statistic of 2 with 60 observations and
+3 factors. The estimates, standard errors, t-statistics and J-statistics do not change
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/832">GH832</a>).</p></li>
 </ul>
 <p class="rubric">Backward-incompatible changes</p>
 <ul class="simple">
@@ -1448,6 +1466,16 @@ equation with a label. 7.1 raised a <code class="docutils literal notranslate"><
 dropped absorbed variables. 7.1 raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>).</p></li>
 <li><p>The panel models accept data whose two index levels have the same name when a value is
 missing, and drop the observation. 7.1 raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/953">GH953</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LinearFactorModel</span></code> uses the symmetric part of a <code class="docutils literal notranslate"><span class="pre">sigma</span></code> that is symmetric only up
+to rounding error. 7.1 used one of its triangles, and could raise a <code class="docutils literal notranslate"><span class="pre">LinAlgError</span></code>
+when <code class="docutils literal notranslate"><span class="pre">sigma</span></code> is nearly singular (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/966">GH966</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">IVSystemGMM</span></code> can be estimated when the residual variance of an equation is exactly
+0, for example with a dependent variable of zeros and <code class="docutils literal notranslate"><span class="pre">iter_limit=1</span></code>, or when
+<code class="docutils literal notranslate"><span class="pre">sigma</span></code> has a variance of 0. 7.1 raised a <code class="docutils literal notranslate"><span class="pre">LinAlgError</span></code>. The McElroy R-squared is
+NaN in these cases (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/948">GH948</a>).</p></li>
+<li><p>The IV models raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that says that more observations are needed when
+<code class="docutils literal notranslate"><span class="pre">debiased</span></code> is True and there are as many regressors as observations. 7.1 raised a
+<code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/931">GH931</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">summary</span></code> of a system equation without endogenous variables no longer raises a
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when the equation has instruments (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">summary</span></code> of the panel models shows “–” for a robust F statistic that is not
@@ -1555,11 +1583,12 @@ echuq (<a class="extlink-issue reference external" href="https://github.com/bash
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/907">GH907</a>), Swapnil-byte-798 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/876">GH876</a>), Cyber-Marty (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/883">GH883</a>),
 mekala27-45 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/910">GH910</a>), gaetaniarthur (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/912">GH912</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>), cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>), charlescoverdale (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>), Egbertjing
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>), HRtech-lab (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>) and yinbowen-dc
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>,
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>), HRtech-lab (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>), yuanshane76-lang
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/966">GH966</a>), resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/968">GH968</a>) and yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/931">GH931</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/953">GH953</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/948">GH948</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/953">GH953</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
 </ul>
 <h2 id="version-7-1">Version 7.1<a class="headerlink" href="#version-7-1" title="Link to this heading">¶</a></h2>
 <p>Released on 2026-10-16.</p>

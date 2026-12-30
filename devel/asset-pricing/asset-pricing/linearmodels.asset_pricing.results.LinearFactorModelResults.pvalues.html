@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.results.LinearFactorModelResults.pvalues - linearmodels v7.2 (+283)</title>
+        <title>linearmodels.asset_pricing.results.LinearFactorModelResults.pvalues - linearmodels v7.2 (+291)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+283)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+291)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+283)
+            linearmodels v7.2 (+291)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+283)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+283)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+291)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+291)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+283)
+    linearmodels v7.2 (+291)
   </label>
   
     <div class="md-nav__source">
@@ -1486,8 +1486,20 @@
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">LinearFactorModelResults.</span></span><span class="sig-name descname"><span class="pre">pvalues</span></span><span class="p"> <span class="pre">:</span> </span><span class="desctype"><a class="reference external" href="https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v3.1)"><span class="pre">DataFrame</span></a></span><a class="reference internal" href="../../_modules/linearmodels/asset_pricing/results.html#LinearFactorModelResults.pvalues"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#linearmodels.asset_pricing.results.LinearFactorModelResults.pvalues" title="Link to this definition">¶</a></dt>
 <dd><p>Parameter p-values.</p>
 <p class="rubric">Notes</p>
-<p>The p-values use the normal distribution for the t-statistics. The p-value
-is NaN where the t-statistic is NaN.</p>
+<p>If the model was fit with <code class="docutils literal notranslate"><span class="pre">debiased=True</span></code>, the default, the p-values use
+the t distribution with the degrees of freedom of the divisor of the
+covariance: nobs - nfactor - 1 for <code class="docutils literal notranslate"><span class="pre">TradedFactorModel</span></code> and
+<code class="docutils literal notranslate"><span class="pre">LinearFactorModel</span></code>, and nobs - nfactor for <code class="docutils literal notranslate"><span class="pre">LinearFactorModelGMM</span></code>. The
+p-values and confidence intervals of the risk premia in <code class="docutils literal notranslate"><span class="pre">summary</span></code> use the
+t distribution with nobs - 1 degrees of freedom for <code class="docutils literal notranslate"><span class="pre">TradedFactorModel</span></code>,
+since the risk premia are sample means, and with the same degrees of
+freedom as the other parameters for the other models. If the model was
+fit with <code class="docutils literal notranslate"><span class="pre">debiased=False</span></code>, the p-values use the normal distribution. The
+p-value is NaN where the t-statistic is NaN.</p>
+<div class="admonition versionchanged">
+<p class="admonition-title"><span class="versionmodified changed">Changed in version 7.2: </span>The p-values and confidence intervals used the normal distribution
+even if the model was fit with <code class="docutils literal notranslate"><span class="pre">debiased=True</span></code>.</p>
+</div>
 </dd></dl>
 
 
