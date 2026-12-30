@@ -1366,8 +1366,6 @@ class _SystemModelBase:
         debiased: bool,
         r2s: Sequence[float],
     ) -> Series:
-        sigma_resid = sigma
-
         # System regression on a constant using weights if provided
         wy, w = self._wy, self._w
         wi = [
@@ -1442,11 +1440,13 @@ class _SystemModelBase:
         dhrymes = (r2s_arr[varies] * tot_eps_const_sq[varies]).sum()
         dhrymes /= tot_eps_const_sq[varies].sum()
 
-        # Berndt
-        sigma_y = (eps_const.T @ eps_const / nobs) * self._sigma_scale(debiased)
+        # Berndt uses the fitted residuals and the constant-only residuals.
+        scale = self._sigma_scale(debiased)
+        sigma_y = (eps_const.T @ eps_const / nobs) * scale
         berndt = np.nan
         # Avoid division by 0. The matrix is singular if an equation has no variance
         if varies.all() and np.linalg.det(sigma_y) > 0:
+            sigma_resid = (eps.T @ eps / nobs) * scale
             berndt = 1 - np.linalg.det(sigma_resid) / np.linalg.det(sigma_y)
 
         mcelroy = np.nan

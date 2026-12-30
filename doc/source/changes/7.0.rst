@@ -140,6 +140,13 @@ be added to 7.1. 7.2 also contains the fixes below.
   weighted residuals of GLS and the McElroy R-squared are more accurate when the
   equations have very different scales, and change by rounding error otherwise
   (:issue:`885`).
+- Berndt's R-squared of the system models, ``system_rsquared["berndt"]``, uses the
+  covariance of the residuals of the model, as documented. 7.1 used the covariance that
+  weighted the GLS estimates, which is that of the previous step or the ``sigma`` that is
+  provided. The change is usually small. It can be large with ``full_cov=False``, for
+  which 7.1 ignored the correlation of the residuals, and with a ``sigma`` on another
+  scale, for which 7.1 could report a negative value. The measure does not change with
+  ``method="ols"``, or with ``iterate=True`` if the estimates converge (:issue:`968`).
 - A missing value of a categorical variable in a formula, such as ``C(g)`` or a column
   of strings, is a missing value of its observation, which is dropped with a
   ``MissingValueWarning``, as when the same data are given as arrays. ``predict`` with
@@ -257,6 +264,16 @@ be added to 7.1. 7.2 also contains the fixes below.
   dropped absorbed variables. 7.1 raised a ``ValueError`` (:issue:`942`).
 - The panel models accept data whose two index levels have the same name when a value is
   missing, and drop the observation. 7.1 raised a ``ValueError`` (:issue:`953`).
+- ``LinearFactorModel`` uses the symmetric part of a ``sigma`` that is symmetric only up
+  to rounding error. 7.1 used one of its triangles, and could raise a ``LinAlgError``
+  when ``sigma`` is nearly singular (:issue:`966`).
+- ``IVSystemGMM`` can be estimated when the residual variance of an equation is exactly
+  0, for example with a dependent variable of zeros and ``iter_limit=1``, or when
+  ``sigma`` has a variance of 0. 7.1 raised a ``LinAlgError``. The McElroy R-squared is
+  NaN in these cases (:issue:`948`).
+- The IV models raise a ``ValueError`` that says that more observations are needed when
+  ``debiased`` is True and there are as many regressors as observations. 7.1 raised a
+  ``ZeroDivisionError`` (:issue:`931`).
 - ``summary`` of a system equation without endogenous variables no longer raises a
   ``TypeError`` when the equation has instruments (:issue:`959`).
 - ``summary`` of the panel models shows "--" for a robust F statistic that is not
@@ -364,11 +381,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   :issue:`907`), Swapnil-byte-798 (:issue:`876`), Cyber-Marty (:issue:`883`),
   mekala27-45 (:issue:`910`), gaetaniarthur (:issue:`912`, :issue:`913`, :issue:`914`,
   :issue:`923`), cgn2shs (:issue:`917`), charlescoverdale (:issue:`919`), Egbertjing
-  (:issue:`921`), yqia03 (:issue:`924`), HRtech-lab (:issue:`949`) and yinbowen-dc
-  (:issue:`926`, :issue:`928`, :issue:`929`, :issue:`930`, :issue:`932`, :issue:`933`,
+  (:issue:`921`), yqia03 (:issue:`924`), HRtech-lab (:issue:`949`), yuanshane76-lang
+  (:issue:`966`), resenorlando (:issue:`968`) and yinbowen-dc (:issue:`926`,
+  :issue:`928`, :issue:`929`, :issue:`930`, :issue:`931`, :issue:`932`, :issue:`933`,
   :issue:`935`, :issue:`936`, :issue:`937`, :issue:`938`, :issue:`939`, :issue:`940`,
-  :issue:`941`, :issue:`942`, :issue:`950`, :issue:`951`, :issue:`952`, :issue:`953`,
-  :issue:`959`).
+  :issue:`941`, :issue:`942`, :issue:`948`, :issue:`950`, :issue:`951`, :issue:`952`,
+  :issue:`953`, :issue:`959`).
 
 Version 7.1
 -----------
