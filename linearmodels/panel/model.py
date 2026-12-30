@@ -5567,6 +5567,10 @@ class FamaMacBeth(_PanelModelBase):
         check can reduce the time required to validate a model specification.
         Results may be numerically unstable if this check is skipped and
         the matrix is not full rank. The default is True.
+    drop_collinear : bool, optional
+        Flag indicating whether to drop collinear regressors in rank-deficient
+        cross-sectional regressions, setting their coefficients to 0 for that
+        period rather than dropping the entire period. The default is False.
 
     Raises
     ------
@@ -5611,8 +5615,11 @@ class FamaMacBeth(_PanelModelBase):
     regressors must vary across the entities of the period, so that they are
     not collinear: a regressor that depends only on time is collinear with the
     constant. Periods whose cross-section is rank deficient are dropped with a
-    warning, and T counts only the periods that are used. It is an error if no
-    period can be used.
+    warning, and T counts only the periods that are used. If
+    ``drop_collinear`` is True, collinear regressors within a period are
+    dropped via orthogonalization (retaining any explicit constant column
+    first) and assigned a coefficient of 0 for that period, so the remaining
+    regressors are estimated. It is an error if no period can be used.
 
     Parameter inference is made using the set of T parameter estimates with
     either the standard covariance estimator or a kernel-based covariance,
@@ -5685,9 +5692,53 @@ class FamaMacBeth(_PanelModelBase):
         *,
         weights: PanelArrayLike | None = None,
         check_rank: bool = True,
+        drop_collinear: bool = False,
     ):
+        self._drop_collinear = bool(drop_collinear)
         super().__init__(dependent, exog, weights=weights, check_rank=check_rank)
         self._validate_blocks()
+
+    def _explicit_constant_index(self) -> int | None:
+        if self._constant and self._constant_index is not None:
+            col = self.exog.values2d[:, self._constant_index]
+            if col.size > 0 and np.ptp(col) == 0 and col[0] != 0:
+                return self._constant_index
+        return None
+
+    @staticmethod
+    def _retained_columns(
+        exog: linearmodels.typing.data.Float64Array,
+        constant: int | None = None,
+    ) -> list[int]:
+        nobs, ncol = exog.shape
+        if nobs == 0 or ncol == 0:
+            return []
+        tol = max(nobs, ncol) * np.finfo(float).eps
+        order = list(range(ncol))
+        if constant is not None:
+            order.remove(constant)
+            order.insert(0, constant)
+        norms = np.linalg.norm(exog, axis=0)
+        basis = np.empty((nobs, min(nobs, ncol)))
+        nbasis = 0
+        retained: list[int] = []
+        for j in order:
+            norm = float(norms[j])
+            if norm == 0.0:
+                continue
+            resid = exog[:, j] / norm
+            if nbasis > 0:
+                for _ in range(2):
+                    resid = resid - basis[:, :nbasis] @ (basis[:, :nbasis].T @ resid)
+            size = float(np.linalg.norm(resid))
+            if size >= tol:
+                retained.append(j)
+                basis[:, nbasis] = resid / size
+                nbasis += 1
+                if nbasis == nobs:
+                    break
+        retained.sort()
+        return retained
 
     def _validate_blocks(self) -> None:
         exog = self.exog.dataframe
@@ -5695,11 +5746,14 @@ class FamaMacBeth(_PanelModelBase):
         wx_df = DataFrame(
             root_w * self.exog.values2d, index=exog.index, columns=exog.columns
         )
+        explicit_const = self._explicit_constant_index()
 
         def validate_block(
             ex: linearmodels.typing.data.Float64Array | DataFrame,
         ) -> bool:
             _ex = np.asarray(ex, dtype=float)
+            if self._drop_collinear:
+                return bool(self._retained_columns(_ex, explicit_const))
 
             def _mr(ex: linearmodels.typing.data.Float64Array) -> int:
                 """lstsq based matrix_rank"""
@@ -5922,18 +5976,33 @@ class FamaMacBeth(_PanelModelBase):
 
         has_constant = self.has_constant
         loadings = self._constant_loadings() if has_constant else None
+        explicit_const = self._explicit_constant_index()
 
         def single(z: DataFrame) -> Series:
             exog = z.iloc[:, 1:].values
             cols = [*list(z.columns), "r2", "adv_r2"]
-            if exog.shape[0] < exog.shape[1]:
-                return Series([np.nan] * (len(z.columns) + 2), index=cols)
-            dep = z.iloc[:, :1].values
-            params, _, rank, _ = _lstsq(exog, dep)
             nexog = exog.shape[1]
-            if rank != nexog:
-                return Series([np.nan] * (len(z.columns) + 2), index=cols)
-            err = dep - exog @ params
+            params: linearmodels.typing.data.Float64Array
+            if self._drop_collinear:
+                retain = self._retained_columns(exog, explicit_const)
+                if not retain:
+                    return Series([np.nan] * (len(z.columns) + 2), index=cols)
+                dep = z.iloc[:, :1].values
+                exog_sub = exog[:, retain]
+                params_sub = _lstsq(exog_sub, dep)[0]
+                params = np.zeros((nexog, 1))
+                params[retain] = params_sub
+                err = dep - exog_sub @ params_sub
+                nreg = len(retain)
+            else:
+                if exog.shape[0] < nexog:
+                    return Series([np.nan] * (len(z.columns) + 2), index=cols)
+                dep = z.iloc[:, :1].values
+                params, _, rank, _ = _lstsq(exog, dep)
+                if rank != nexog:
+                    return Series([np.nan] * (len(z.columns) + 2), index=cols)
+                err = dep - exog @ params
+                nreg = nexog
             sse = float(np.squeeze(err.T @ err))
             if loadings is not None:
                 # The constant of the weighted data is not a column of ones
@@ -5944,8 +6013,8 @@ class FamaMacBeth(_PanelModelBase):
                 tss = float(np.squeeze(dep.T @ dep))
             nobs = exog.shape[0]
             r2 = r_squared(sse, tss, float(np.squeeze(dep.T @ dep)), nobs)
-            if nobs - nexog > 0 and not np.isnan(r2):
-                adj_r2 = 1 - (sse / (nobs - nexog)) / (tss / (nobs - int(has_constant)))
+            if nobs - nreg > 0 and not np.isnan(r2):
+                adj_r2 = 1 - (sse / (nobs - nreg)) / (tss / (nobs - int(has_constant)))
             else:
                 adj_r2 = np.nan
             return Series(np.r_[np.nan, params.ravel(), r2, adj_r2], index=cols)
@@ -6051,6 +6120,7 @@ class FamaMacBeth(_PanelModelBase):
         *,
         weights: PanelArrayLike | None = None,
         check_rank: bool = True,
+        drop_collinear: bool = False,
     ) -> FamaMacBeth:
         """
         Create a model from a formula.
@@ -6077,6 +6147,11 @@ class FamaMacBeth(_PanelModelBase):
             check can reduce the time required to validate a model
             specification. Results may be numerically unstable if this check
             is skipped and the matrix is not full rank. The default is True.
+        drop_collinear : bool, optional
+            Flag indicating whether to drop collinear regressors in
+            rank-deficient cross-sectional regressions, setting their
+            coefficients to 0 for that period rather than dropping the entire
+            period. The default is False.
 
         Returns
         -------
@@ -6105,7 +6180,13 @@ class FamaMacBeth(_PanelModelBase):
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
         dependent, exog = parser.data
-        mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
+        mod = cls(
+            dependent,
+            exog,
+            weights=weights,
+            check_rank=check_rank,
+            drop_collinear=drop_collinear,
+        )
         mod.formula = formula
         mod._model_specs = parser.model_specs
         return mod
