@@ -24,8 +24,10 @@ from numpy import (
     eye,
     finfo,
     float64,
+    frexp,
     isfinite,
     isscalar,
+    ldexp,
     logical_not,
     nan,
     ndarray,
@@ -561,16 +563,31 @@ class _IVModelBase:
             (
                 self._wz,
                 "instruments [exog instruments]  do not have full column rank",
-                self._supports_qr,
+                True,
             ),
         )
         # The error that fit raises for a method that cannot estimate the model. The
         # model is only rejected here if no method can estimate it
         self._rank_errors: dict[str, str] = {}
         # The orthonormal basis of the weighted instruments, which fit uses with
-        # method="qr". Its first columns are a basis of the weighted exog
+        # method="qr" and in IVJIVE. Its first columns are a basis of the weighted exog
         self._qr_z_basis: linearmodels.typing.data.Float64Array | None = None
-        for a, message, keep_basis in checks:
+        for a, message, is_instrument in checks:
+            keep_basis = is_instrument and self._keep_z_basis
+            if (is_instrument and not self._supports_qr) or self._diagnostic_qr:
+                # GMM and JIVE use the matrix_rank tolerance on unit-length
+                # instruments, including when they are first-stage regressors.
+                # Scale by powers of two first to avoid overflow and underflow.
+                _, exponent = frexp(abs(a).max(axis=0))
+                tol = max(a.shape) * finfo(float64).eps
+                _, scaled_ok, basis = rank_tests(
+                    ldexp(a, -exponent), tol, basis=keep_basis
+                )
+                if not scaled_ok:
+                    raise ValueError(message)
+                if keep_basis:
+                    self._qr_z_basis = basis
+                continue
             # "qr" tests the columns scaled to unit length, so not their units
             pinv_ok, qr_ok, basis = rank_tests(a, _RANK_TOLERANCE, basis=keep_basis)
             qr_ok = qr_ok and self._supports_qr
@@ -586,6 +603,12 @@ class _IVModelBase:
 
     # The k-class models can be estimated with method="qr"
     _supports_qr = False
+    # Auxiliary QR fits for models that use the matrix_rank tolerance
+    _diagnostic_qr = False
+    # Models that retain the orthonormal basis Q of the weighted instruments
+    _keep_z_basis = False
+    # Default numerical method used by _estimate_kappa
+    _kappa_method: Literal["pinv", "qr"] = "pinv"
 
     def _drop_missing(self) -> linearmodels.typing.data.BoolArray:
         data = (self.dependent, self.exog, self.endog, self.instruments, self.weights)
@@ -687,7 +710,7 @@ class _IVModelBase:
         return f_statistic(params, cov, debiased, nobs - nvar, const_loc)
 
     def _estimate_kappa(
-        self, method: Literal["pinv", "qr"] = "pinv"
+        self, method: Literal["pinv", "qr"] | None = None
     ) -> tuple[float, linearmodels.typing.data.Float64Array]:
         """
         The value of kappa in LIML, which is the same for any estimator
@@ -695,8 +718,8 @@ class _IVModelBase:
         Parameters
         ----------
         method : {"pinv", "qr"}, optional
-            The numerical method. The default is "pinv", which the models without
-            ``method`` use.
+            The numerical method. If None, uses the model's default ("qr" for
+            IVJIVE and "pinv" for the other models).
 
         Returns
         -------
@@ -733,6 +756,8 @@ class _IVModelBase:
         regressor when kappa is computed, which does not change kappa, so that the
         rounding error is not used, see issue 823.
         """
+        if method is None:
+            method = self._kappa_method
         y, x, z = self._wy, self._wx, self._wz
         is_exog = self._regressor_is_exog
         e = c_[y, x[:, ~is_exog]]
@@ -984,6 +1009,7 @@ class _IVLSModelBase(_IVModelBase):
         )
 
     _supports_qr = True
+    _keep_z_basis = True
 
     @staticmethod
     def estimate_parameters(
@@ -3171,6 +3197,18 @@ class _OLS(IVLIML):
         self._result_container = OLSResults
 
 
+class _FirstStageOLS(_OLS):
+    """OLS for GMM and JIVE first-stage regressions."""
+
+    _diagnostic_qr = True
+
+
+class _Diagnostic2SLS(IV2SLS):
+    """Auxiliary 2SLS for Shea's R-squared and JIVE exogeneity tests."""
+
+    _diagnostic_qr = True
+
+
 def _gmm_model_from_formula(
     cls: type[IVGMM | IVGMMCUE],
     formula: str,
@@ -3492,6 +3530,9 @@ class IVJIVE(_IVModelBase):
     >>> res = mod.fit()
     """
 
+    _keep_z_basis = True
+    _kappa_method: Literal["pinv", "qr"] = "qr"
+
     def __init__(
         self,
         dependent: IVDataLike,
@@ -3655,13 +3696,13 @@ class IVJIVE(_IVModelBase):
         cov_type = lower_option(cov_type)
         check_cov_config(cov_config, cov_type, _GMM_COV_KEYS, KERNEL_LOOKUP)
         self._check_clusters(cov_config)
-        wy, wx, wz = self._wy, self._wx, self._wz
+        wy, wx = self._wy, self._wx
 
-        # The leverages and the first-stage predictions from an orthonormal
-        # basis of Z. This is much more accurate than forming (Z'Z)^{-1} when
-        # the instruments are highly correlated, which is common with many
-        # instruments
-        q, _ = qr(wz)
+        # The leverages and the first-stage predictions from the orthonormal
+        # basis of Z computed during input validation. This is much more
+        # accurate than forming (Z'Z)^{-1} when the instruments are highly
+        # correlated, which is common with many instruments
+        q = cast("linearmodels.typing.data.Float64Array", self._qr_z_basis)
         leverage = (q * q).sum(axis=1)
         if npany(leverage >= 1.0 - 1e-10):
             nbad = int((leverage >= 1.0 - 1e-10).sum())

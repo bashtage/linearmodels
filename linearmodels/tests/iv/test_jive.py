@@ -22,6 +22,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 import pandas as pd
 import pytest
 from scipy import stats
+from scipy.linalg import eigh, svd
 
 from linearmodels.datasets import card
 from linearmodels.iv import IV2SLS, IVJIVE, IVLIML, compare
@@ -867,9 +868,188 @@ def test_overidentification_tests_agree_with_2sls_data():
     # only depends on the data
     y, exog, endog, z = simulate(15)
     jive = IVJIVE(y, exog, endog, z).fit()
-    tsls = IV2SLS(y, exog, endog, z).fit()
-    assert_allclose(jive.anderson_rubin.stat, tsls.anderson_rubin.stat)
-    assert_allclose(jive.basmann_f.stat, tsls.basmann_f.stat)
+    tsls = IV2SLS(y, exog, endog, z).fit(method="qr")
+    assert_allclose(jive.anderson_rubin.stat, tsls.anderson_rubin.stat, rtol=1e-12)
+    assert_allclose(jive.basmann_f.stat, tsls.basmann_f.stat, rtol=1e-12)
+
+
+def _reference_ar_basmann_f(y, exog, endog, z, weights=None):
+    """Independent Anderson-Rubin and Basmann F from SVD residuals and eigh."""
+    w = np.column_stack([y, endog])
+    full_z = np.column_stack([exog, z]) if exog is not None else z
+    x1 = exog
+    if weights is not None:
+        sw = np.sqrt(weights)[:, None]
+        w = w * sw
+        full_z = full_z * sw
+        if x1 is not None:
+            x1 = x1 * sw
+
+    def resid(m, target):
+        if m is None or m.shape[1] == 0:
+            return target
+        u, _, _ = svd(m, full_matrices=False)
+        return target - u @ (u.T @ target)
+
+    r1 = resid(x1, w)
+    rz = resid(full_z, w)
+    kappa = float(eigh(r1.T @ r1, rz.T @ rz, eigvals_only=True).min())
+    nobs = y.shape[0]
+    ninstr = z.shape[1]
+    nendog = endog.shape[1]
+    nexog = 0 if exog is None else exog.shape[1]
+    ar = nobs * np.log(kappa)
+    basmann_f = (kappa - 1.0) * (nobs - ninstr - nexog) / (ninstr - nendog)
+    return ar, basmann_f
+
+
+def _two_endog_scale_data(seed, nobs=200):
+    rng = np.random.default_rng(seed)
+    z = rng.standard_normal((nobs, 4))
+    u = rng.standard_normal((nobs, 3))
+    x = z @ rng.normal(size=(4, 2)) + u[:, :2]
+    y = 1 + x @ [0.5, 0.5] + u @ [0.5, 0.5, 1]
+    return y, np.ones((nobs, 1)), x, z
+
+
+@pytest.mark.parametrize("seed", [11, 260])
+@pytest.mark.parametrize("weighted", [False, True])
+@pytest.mark.parametrize("scale", [1e-6, 1.0, 1e6])
+def test_overidentification_tests_are_invariant_to_units(seed, weighted, scale):
+    # GH 962: Anderson-Rubin and Basmann F of IVJIVE used the pinv kappa path,
+    # which lost accuracy with 2+ endogenous regressors on different scales and
+    # could even produce negative statistics (e.g. seed 260, scale 1e6).
+    y, exog, endog, z = _two_endog_scale_data(seed)
+    weights = (
+        np.random.default_rng(seed + 100).uniform(0.2, 3.0, y.shape[0])
+        if weighted
+        else None
+    )
+    expected_ar, expected_f = _reference_ar_basmann_f(
+        y, exog, endog, z, weights=weights
+    )
+    scaled_endog = endog * np.array([1.0, scale])
+    jive = IVJIVE(y, exog, scaled_endog, z, weights=weights).fit()
+    qr = IV2SLS(y, exog, scaled_endog, z, weights=weights).fit(method="qr")
+
+    assert jive.anderson_rubin.stat > 0
+    assert jive.basmann_f.stat > 0
+    # QR kappa matches the independent SVD/eigh reference to ~1e-12
+    assert_allclose(jive.anderson_rubin.stat, expected_ar, rtol=1e-9, atol=1e-11)
+    assert_allclose(jive.basmann_f.stat, expected_f, rtol=1e-9, atol=1e-11)
+    # Same QR kappa calculation as IV2SLS(..., method="qr")
+    assert_allclose(jive.anderson_rubin.stat, qr.anderson_rubin.stat, rtol=1e-12)
+    assert_allclose(jive.basmann_f.stat, qr.basmann_f.stat, rtol=1e-12)
+
+
+def test_overidentification_tests_no_exog_and_scaled_instruments():
+    # Combine scaled endogenous regressors (1e6), badly scaled instruments
+    # (1e14), and no exogenous regressors in IVJIVE.
+    y, _, endog, z = _two_endog_scale_data(11)
+    expected_ar, expected_f = _reference_ar_basmann_f(y, None, endog, z)
+    scaled_endog = endog * np.array([1.0, 1e6])
+    scaled_z = z * np.array([1.0, 1.0, 1.0, 1e14])
+    res = IVJIVE(y, None, scaled_endog, scaled_z).fit()
+    assert_allclose(res.anderson_rubin.stat, expected_ar, rtol=1e-9, atol=1e-11)
+    assert_allclose(res.basmann_f.stat, expected_f, rtol=1e-9, atol=1e-11)
+
+
+@pytest.mark.parametrize("scale", [1e-170, 1e155])
+def test_jive_extreme_instrument_units(scale):
+    # Squaring the entries of the instruments would underflow or overflow.
+    y, _, endog, z = _two_endog_scale_data(11)
+    base = IVJIVE(y, None, endog, z).fit()
+    scaled = IVJIVE(y, None, endog, z * scale).fit()
+    assert_allclose(scaled.params, base.params, rtol=1e-12, atol=1e-12)
+    assert_allclose(
+        scaled.anderson_rubin.stat, base.anderson_rubin.stat, rtol=1e-10, atol=1e-11
+    )
+    assert_allclose(scaled.basmann_f.stat, base.basmann_f.stat, rtol=1e-10, atol=1e-11)
+    pd.testing.assert_frame_equal(
+        scaled.first_stage.diagnostics, base.first_stage.diagnostics, rtol=1e-10
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "sargan",
+        "basmann",
+        "wooldridge_score",
+        "wooldridge_regression",
+        "wooldridge_overid",
+        "durbin",
+        "wu_hausman",
+        "anderson_rubin_wald",
+    ],
+)
+@pytest.mark.parametrize("weighted", [False, True])
+def test_jive_diagnostics_are_invariant_to_instrument_units(name, weighted):
+    # GH 962: exercise both the projections and the auxiliary regressions
+    # with instruments that the unscaled rank check would reject.
+    rng = np.random.default_rng(567)
+    nobs = 200
+    exog = np.column_stack([np.ones(nobs), rng.standard_normal(nobs)])
+    z = rng.standard_normal((nobs, 3))
+    x = z @ [1.0, -0.3, 0.5] + rng.standard_normal(nobs)
+    y = 1 + exog[:, 1] + 0.4 * x + rng.standard_normal(nobs)
+    weights = None
+    units = [1.0, 1.0, 1e16]
+    if weighted:
+        weights = rng.uniform(0.2, 3.0, nobs)
+        x = np.column_stack([x, z[:, 1] + rng.standard_normal(nobs)])
+        units = [1e-14, 1.0, -1e14]
+
+    def statistic(instruments):
+        result = IVJIVE(y, exog, x, instruments, weights=weights).fit(debiased=weighted)
+        test = getattr(result, name)
+        if name in ("durbin", "wu_hausman"):
+            return test(result.model.endog.cols[0] if weighted else None)
+        return test() if name == "anderson_rubin_wald" else test
+
+    base = statistic(z)
+    scaled = statistic(z * units)
+    assert np.isfinite(base.stat)
+    assert scaled.dist_name == base.dist_name
+    assert_allclose(scaled.stat, base.stat, rtol=1e-10, atol=1e-12)
+    assert_allclose(scaled.pval, base.pval, rtol=1e-10, atol=1e-12)
+
+
+def test_overidentification_tests_with_spanned_scaled_endog():
+    # Two endogenous regressors where the second lies in the span of the
+    # instruments and is on a different scale (interaction with GH 823 / 881).
+    rng = np.random.default_rng(7)
+    nobs = 300
+    w = rng.standard_normal(nobs)
+    exog = np.column_stack([np.ones(nobs), w])
+    z = rng.standard_normal((nobs, 3))
+    u = rng.standard_normal(nobs)
+    x1 = z @ [0.7, 0.4, 0.3] + 0.6 * u + rng.standard_normal(nobs)
+    x2 = z[:, 0] - z[:, 1]
+    y = 1 + x1 + x2 + 0.5 * w + u
+    endog = np.column_stack([x1, x2])
+    base = IV2SLS(y, exog, endog, z).fit(method="qr")
+    scaled = IVJIVE(y, exog, endog * np.array([1.0, 1e6]), z).fit()
+    assert_allclose(
+        scaled.anderson_rubin.stat, base.anderson_rubin.stat, rtol=1e-10, atol=1e-11
+    )
+    assert_allclose(scaled.basmann_f.stat, base.basmann_f.stat, rtol=1e-10, atol=1e-11)
+
+
+def test_jive_reuses_qr_basis_of_weighted_instruments():
+    y, exog, endog, z = _two_endog_scale_data(11)
+    weights = np.random.default_rng(12).uniform(0.3, 2.5, y.shape[0])
+    mod = IVJIVE(y, exog, endog, z, weights=weights)
+    basis = mod._qr_z_basis
+    assert basis is not None
+    assert_allclose(basis.T @ basis, np.eye(basis.shape[1]), atol=1e-14)
+    assert_allclose(basis @ (basis.T @ mod._wz), mod._wz, rtol=1e-12, atol=1e-12)
+    before = basis.copy()
+    first = mod.fit()
+    second = mod.fit()
+    assert_array_equal(mod._qr_z_basis, before)
+    assert_allclose(first.anderson_rubin.stat, second.anderson_rubin.stat, rtol=1e-14)
+    assert_allclose(first.basmann_f.stat, second.basmann_f.stat, rtol=1e-14)
 
 
 def test_first_stage_is_the_same_as_for_2sls():
