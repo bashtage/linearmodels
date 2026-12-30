@@ -485,7 +485,7 @@ class OneWayClusteredWeightMatrix(HeteroskedasticWeightMatrix):
 
     .. math::
 
-      \frac{n-1}{\sqrt{(n-k_i)(n-k_j)}}\frac{G}{G-1}
+      \frac{n-1}{n-\sqrt{k_ik_j}}\frac{G}{G-1}
 
     where :math:`k_i` is the number of regressors in equation i.
     """
