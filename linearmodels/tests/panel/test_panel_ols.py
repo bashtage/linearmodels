@@ -15,6 +15,7 @@ from linearmodels.shared.exceptions import MemoryWarning, SingletonWarning
 from linearmodels.shared.hypotheses import WaldTestStatistic
 from linearmodels.shared.utility import AttrDict
 from linearmodels.tests._utility import warns_if_missing
+from linearmodels.tests.panel._data_checks import assert_equal_results
 from linearmodels.tests.panel._utility import (
     access_attributes,
     assert_frame_similar,
@@ -1753,3 +1754,121 @@ def test_absorbed_with_weights(path):
             weights=data["rand"],
             drop_absorbed=True,
         ).fit(**fit_options)
+
+
+@pytest.mark.parametrize("kind", ["dataframe", "panel_data", "ndarray", "xarray"])
+@pytest.mark.parametrize(
+    "fit_kwargs",
+    [
+        pytest.param({}, id="means"),
+        pytest.param({"use_lsdv": True}, id="lsdv"),
+        pytest.param({"use_lsmr": True}, id="lsmr"),
+    ],
+)
+@pytest.mark.parametrize("weighted", [False, True], ids=["unweighted", "weighted"])
+def test_empty_other_effects_matches_none(kind, fit_kwargs, weighted):
+    xr = pytest.importorskip("xarray")
+    rng = np.random.default_rng(12345)
+    nentity, nperiod = 5, 4
+    idx = pd.MultiIndex.from_product(
+        [range(nentity), range(nperiod)], names=["entity", "time"]
+    )
+    y = pd.Series(rng.standard_normal(len(idx)), index=idx, name="y")
+    x = pd.DataFrame(
+        {"const": 1.0, "x1": rng.standard_normal(len(idx))},
+        index=idx,
+    )
+    w = pd.Series(0.5 + rng.random(len(idx)), index=idx, name="w") if weighted else None
+
+    if kind == "dataframe":
+        empty_effects = pd.DataFrame(index=idx)
+    elif kind == "panel_data":
+        empty_effects = PanelData(pd.DataFrame(index=idx))
+    elif kind == "ndarray":
+        empty_effects = np.empty((0, nperiod, nentity))
+    else:
+        empty_effects = xr.DataArray(
+            np.empty((0, nperiod, nentity)),
+            coords={"var": [], "time": range(nperiod), "entity": range(nentity)},
+            dims=["var", "time", "entity"],
+        )
+
+    mod = PanelOLS(y, x, weights=w, other_effects=empty_effects, singletons=False)
+    expected_mod = PanelOLS(y, x, weights=w, singletons=False)
+
+    assert not mod.other_effects
+    assert mod._other_effect_cats is None
+    assert "Num Other Effects: 0" in str(mod)
+
+    res = mod.fit(**fit_kwargs)
+    expected = expected_mod.fit(**fit_kwargs)
+    assert_equal_results(res, expected)
+    assert res.included_effects == []
+    assert res.other_info is None
+
+
+@pytest.mark.parametrize(
+    ("entity_effects", "time_effects"),
+    [(True, False), (False, True), (True, True)],
+    ids=["entity", "time", "both"],
+)
+def test_empty_other_effects_with_entity_and_time_effects(entity_effects, time_effects):
+    rng = np.random.default_rng(42)
+    idx = pd.MultiIndex.from_product([range(6), range(5)], names=["entity", "time"])
+    # Drop two observations to exercise unbalanced panels as well
+    idx = idx[2:]
+    y = pd.Series(rng.standard_normal(len(idx)), index=idx, name="y")
+    x = pd.DataFrame({"x1": rng.standard_normal(len(idx))}, index=idx)
+    empty_effects = pd.DataFrame(index=idx)
+
+    mod = PanelOLS(
+        y,
+        x,
+        entity_effects=entity_effects,
+        time_effects=time_effects,
+        other_effects=empty_effects,
+        singletons=False,
+    )
+    expected_mod = PanelOLS(
+        y,
+        x,
+        entity_effects=entity_effects,
+        time_effects=time_effects,
+        singletons=False,
+    )
+    assert not mod.other_effects
+    assert mod._other_effect_cats is None
+    assert_equal_results(mod.fit(), expected_mod.fit())
+
+
+def test_empty_other_effects_edge_cases():
+    rng = np.random.default_rng(7)
+    idx = pd.MultiIndex.from_product([range(5), range(4)], names=["entity", "time"])
+    y = pd.Series(rng.standard_normal(len(idx)), index=idx, name="y")
+    x = pd.DataFrame({"x1": rng.standard_normal(len(idx))}, index=idx)
+    empty_df = pd.DataFrame(index=idx)
+
+    # Empty exog + empty other_effects with no entity/time effects has nothing to fit
+    with pytest.raises(ValueError, match="exog has no columns"):
+        PanelOLS(y, empty_df, other_effects=empty_df)
+
+    # Empty exog + empty other_effects + entity_effects still fits entity effects only
+    mod_eff_only = PanelOLS(y, empty_df, entity_effects=True, other_effects=empty_df)
+    expected_eff_only = PanelOLS(y, empty_df, entity_effects=True)
+    assert not mod_eff_only.other_effects
+    assert_equal_results(mod_eff_only.fit(), expected_eff_only.fit())
+
+    # Formula interface with 0-column other_effects matches no other_effects
+    frame = pd.DataFrame({"y": y, "x1": x["x1"]}, index=idx)
+    mod_f = PanelOLS.from_formula("y ~ 1 + x1", frame, other_effects=empty_df)
+    expected_f = PanelOLS.from_formula("y ~ 1 + x1", frame)
+    assert not mod_f.other_effects
+    assert_equal_results(mod_f.fit(), expected_f.fit())
+
+    # Shape and label alignment are still validated for 0-column other_effects
+    with pytest.raises(ValueError, match=r"other_effects has \d+ rows, but dependent"):
+        PanelOLS(y, x, other_effects=pd.DataFrame(index=idx[:-1]))
+    with pytest.raises(ValueError, match="other_effects"):
+        PanelOLS(y, x, other_effects=pd.DataFrame(index=idx[::-1]))
+    with pytest.raises(ValueError, match="other_effects must have the same number"):
+        PanelOLS(y, x, other_effects=np.empty((0, 3, 5)))
