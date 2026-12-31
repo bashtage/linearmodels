@@ -132,6 +132,7 @@ SYSTEM_COV_TYPES = [
     "unadjusted",
 ]
 ASSET_PRICING_COV_TYPES = ["heteroskedastic", "kernel", "robust"]
+LFM_COV_TYPES = ["heteroskedastic", "kernel", "robust", "shanken"]
 
 
 @pytest.fixture(scope="module")
@@ -440,7 +441,7 @@ SITES = {
     "LinearFactorModel.fit(cov_type)": Site(
         lambda d, v: factor(LinearFactorModel, d).fit(cov_type=v),
         "cov_type",
-        ASSET_PRICING_COV_TYPES,
+        LFM_COV_TYPES,
     ),
     "LinearFactorModelGMM.fit(cov_type)": Site(
         lambda d, v: factor(LinearFactorModelGMM, d).fit(cov_type=v),
