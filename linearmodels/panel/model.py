@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from linearmodels.compat.scipy import csc_array, csr_array, diags_array
+from linearmodels.compat.scipy import csc_array, diags_array
 
 from collections.abc import Mapping
 from typing import Any, NamedTuple, Union, cast
@@ -24,7 +24,6 @@ from pandas import (
 )
 from pandas.api.types import is_numeric_dtype
 from scipy.linalg import lstsq as sp_lstsq
-from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import lsmr
 
 from linearmodels.iv.covariance import KERNEL_LOOKUP
@@ -48,6 +47,7 @@ from linearmodels.panel.results import (
 )
 from linearmodels.panel.utility import (
     AbsorbingEffectWarning,
+    _count_effect_components,
     absorbing_warn_msg,
     check_absorbed,
     dummy_matrix,
@@ -130,21 +130,6 @@ def _lstsq(
     else:
         cond = rcond
     return sp_lstsq(x, y, cond=cond, lapack_driver="gelsy")
-
-
-def _count_effect_components(effects: linearmodels.typing.NumericArray) -> int:
-    """Count the connected components of the bipartite graph of two effects."""
-    # Factorize the observed levels so that unused levels are not vertices.
-    left, left_groups = factorize(effects[:, 0])
-    right, right_groups = factorize(effects[:, 1])
-    nleft = len(left_groups)
-    n_groups = nleft + len(right_groups)
-    # Offset the second dimension to give the two partitions disjoint vertices.
-    graph = csr_array(
-        (np.ones(effects.shape[0], dtype=bool), (left, right + nleft)),
-        shape=(n_groups, n_groups),
-    )
-    return int(connected_components(graph, directed=False, return_labels=False))
 
 
 def panel_structure_stats(

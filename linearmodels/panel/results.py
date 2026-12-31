@@ -1332,9 +1332,9 @@ class PanelEffectsResults(PanelResults):
 
         data = {}
         offset = 0
-        for name, factor_codes, k in zip(names, reindexed, counts, strict=True):
+        for name, level_codes, k in zip(names, reindexed, counts, strict=True):
             level_vals = solution[offset : offset + k]
-            data[name] = level_vals[factor_codes]
+            data[name] = level_vals[level_codes]
             offset += k
 
         return DataFrame(data, index=self._index, columns=names)

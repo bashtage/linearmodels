@@ -79,6 +79,10 @@ be added to 7.1. 7.2 also contains the fixes below.
   as do the standard errors when all effects are counted, including with
   ``auto_df=False`` and ``count_effects=True``. Models with positive residual degrees
   of freedom could raise a ``ValueError`` (:issue:`978`).
+- ``AbsorbingLS`` counts the rank of two effects in the same way. For disconnected
+  effects, ``df_absorbed``, ``df_model`` and ``df_resid`` change, as do the p-values and
+  confidence intervals, and the standard errors with ``debiased=True``. The count with
+  three or more effects does not change, and is an upper bound (:issue:`980`).
 - ``PanelOLS``, with ``auto_df=True``, and ``AbsorbingLS``, with ``debiased=True``, do
   not count the effects that are nested in the clusters of a clustered covariance when
   the model has more than one effect, and each of the other effects counts its number of
