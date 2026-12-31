@@ -75,12 +75,14 @@ estimators. If :math:`d` is the number of effects, the covariance is scaled by
 ``False``, so that the effects are counted whether or not ``debiased`` is
 ``True``. With ``debiased=True``, the unadjusted and robust standard errors are
 those of the regression that includes a dummy variable for each effect. The
-number of effects is the number of entities for entity effects, the number of
-time periods for time effects and the number of groups for each of the other
-effects. One is subtracted from the number of each of the effects after the first,
-and from the number of the first if the model has a constant, because the
-effects are not separately identified. Counting the effects is not needed when
-they are nested in the clusters, which is described next.
+number of effects is the number of observed entities for entity effects, the number
+of observed time periods for time effects and the number of observed groups for a
+single other effect. With two effects it is the total number of observed groups
+less the number of connected components of their bipartite graph, in which each
+observation joins one group of each effect. One more is subtracted if the regressors
+include or imply a constant. The model degrees of freedom are the number of regressors
+plus the degrees of freedom of all the effects. Counting the effects in the covariance
+is not needed when they are nested in the clusters, which is described next.
 
 Clustered Covariance with Fixed Effects
 =======================================
@@ -161,8 +163,11 @@ Estimated Effects
 =================
 ``estimated_effects`` in the results is the combined effect of all of the
 effects in the model. It is a ``DataFrame`` with one column, the sum of the
-entity, time and other effects of each observation, and the effects are not
-available separately. It is ``NaN`` for
+entity, time and other effects of each observation. For
+:class:`~linearmodels.panel.model.PanelOLS`,
+:attr:`~linearmodels.panel.results.PanelEffectsResults.separate_effects`
+decomposes the combined effect into one column per included effect.
+``estimated_effects`` is ``NaN`` for
 :class:`~linearmodels.panel.model.PooledOLS`,
 :class:`~linearmodels.panel.model.FirstDifferenceOLS` and
 :class:`~linearmodels.panel.model.FamaMacBeth`, and 0 for a
@@ -196,50 +201,26 @@ Splitting Entity and Time Effects
 *********************************
 The sum of an entity effect and a time effect is exactly additive, so the two
 can be recovered from the combined effect, up to a constant that can be moved
-from one to the other. The function below regresses the estimated effects on a
-set of dummy variables for the entities and a set for the time periods, using
-sparse matrices. The fit is exact, also in an unbalanced panel. Compare the
-differences of the effects, or normalize them, for example by setting the first
-time effect to 0.
+from one to the other. :attr:`~linearmodels.panel.results.PanelEffectsResults.separate_effects`
+performs this decomposition directly using sparse least squares and returns a
+``DataFrame`` aligned to the estimation index with one column per included
+effect (exact in both balanced and unbalanced panels). Compare the differences
+of the effects, or normalize them, for example by setting the first time effect
+to 0:
 
 .. code-block:: python
 
-    import numpy as np
-    import pandas as pd
     import statsmodels.api as sm
-    from scipy.sparse import csr_array, hstack
-    from scipy.sparse.linalg import lsqr
 
     from linearmodels import PanelOLS
     from linearmodels.datasets import wage_panel
 
-
-    def split_effects(res):
-        effects = res.estimated_effects.iloc[:, 0]
-        entity = pd.Categorical(effects.index.get_level_values(0))
-        time = pd.Categorical(effects.index.get_level_values(1))
-
-        def dummies(cat):
-            n = len(cat)
-            return csr_array(
-                (np.ones(n), (np.arange(n), cat.codes)), shape=(n, len(cat.categories))
-            )
-
-        design = hstack([dummies(entity), dummies(time)]).tocsr()
-        solution = lsqr(
-            design, effects.to_numpy(), atol=1e-14, btol=1e-14, iter_lim=10000
-        )[0]
-        k = len(entity.categories)
-        return (
-            pd.Series(solution[:k], index=entity.categories),
-            pd.Series(solution[k:], index=time.categories),
-        )
-
-
     data = wage_panel.load().set_index(["nr", "year"])
     exog = sm.add_constant(data[["expersq"]])
     mod = PanelOLS(data.lwage, exog, entity_effects=True, time_effects=True)
-    entity_effects, time_effects = split_effects(mod.fit())
+    res = mod.fit()
+    effects = res.separate_effects
+    time_effects = effects["time"].groupby(level="year").first()
     time_effects - time_effects.iloc[0]
 
 .. _panel-absorbing-ls:

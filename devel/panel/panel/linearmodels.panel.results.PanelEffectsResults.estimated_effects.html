@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.results.PanelEffectsResults.estimated_effects - linearmodels v7.2 (+299)</title>
+        <title>linearmodels.panel.results.PanelEffectsResults.estimated_effects - linearmodels v7.2 (+309)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -1521,6 +1521,30 @@
   
   
     <li class="md-nav__item">
+      <a href="linearmodels.panel.results.PanelEffectsResults.separate_effects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span title="/panel/panel/linearmodels.panel.results.paneleffectsresults.separate_effects.rst (reference label)"><span>linearmodels.<wbr>panel.<wbr>results.<wbr>Panel<wbr>Effects<wbr>Results.<wbr>separate_<wbr>effects</span></span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="linearmodels.panel.results.PanelEffectsResults.std_errors.html" class="md-nav__link">
         
   
@@ -2232,9 +2256,11 @@
 <p class="rubric">Notes</p>
 <p>The combined effect of all of the effects in the model, in one column.
 It is the sum of the entity, time and other effects of each
-observation. The effects are not available separately.
-See <a class="reference internal" href="../faq.html#panel-estimated-effects"><span class="std std-ref">Estimated Effects</span></a> for how to recover the entity and
-time effects of a model that has both.</p>
+observation. For <code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> models, use
+<code class="docutils literal notranslate"><span class="pre">PanelEffectsResults.separate_effects</span></code> to decompose the combined
+effect into one column per included effect. See
+<a class="reference internal" href="../faq.html#panel-estimated-effects"><span class="std std-ref">Estimated Effects</span></a> for details on identification and
+normalization.</p>
 <p>The estimated effects have no standard errors or any other inference.
 They are not estimated consistently when the number of time periods is
 fixed. The effect of an entity is estimated from its observations, so

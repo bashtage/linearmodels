@@ -1,0 +1,31 @@
+﻿linearmodels.asset\_pricing.covariance.ShankenCovariance
+========================================================
+
+.. currentmodule:: linearmodels.asset_pricing.covariance
+
+.. autoclass:: ShankenCovariance
+   :exclude-members: 
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :toctree:
+
+   
+   
+   
+   
+   
+   .. rubric:: Properties
+
+   .. autosummary::
+      :toctree:
+
+      ~ShankenCovariance.config
+      ~ShankenCovariance.cov
+      ~ShankenCovariance.shanken_factor
+   
+   
+   

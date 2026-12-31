@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Log - linearmodels v7.2 (+299)</title>
+        <title>Change Log - linearmodels v7.2 (+309)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -1263,9 +1263,25 @@ moment conditions by the inverse of their one-way clustered covariance, and
 parameters. Both take <code class="docutils literal notranslate"><span class="pre">clusters</span></code>, and the covariance also takes <code class="docutils literal notranslate"><span class="pre">group_debias</span></code>
 and <code class="docutils literal notranslate"><span class="pre">fix_psd</span></code>, as in <code class="docutils literal notranslate"><span class="pre">SUR</span></code> and <code class="docutils literal notranslate"><span class="pre">IV3SLS</span></code>. The moment conditions of all of the
 equations are summed within a cluster (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/373">GH373</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LinearFactorModel.fit</span></code> accepts <code class="docutils literal notranslate"><span class="pre">cov_type=&quot;shanken&quot;</span></code>, the covariance of Shanken
+(1992) for two-pass estimates. It corrects the standard errors of the risk premia for
+the estimation of the loadings, and assumes that the residuals are homoskedastic and
+not correlated over time. The J-statistic uses it too. The estimator is
+<code class="docutils literal notranslate"><span class="pre">ShankenCovariance</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/289">GH289</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/977">GH977</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">separate_effects</span></code> of the <code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> results splits <code class="docutils literal notranslate"><span class="pre">estimated_effects</span></code> into one
+column for each effect. With two effects, only the differences between the groups of
+an effect are identified, since a constant can be moved from one effect to the other
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/392">GH392</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/975">GH975</a>).</p></li>
 </ul>
 <p class="rubric">Changes that alter results</p>
 <ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> counts the rank of two effects using the connected components of the
+graph of their observed groups. 7.1 assumed that the graph was connected, which
+overcounted the model degrees of freedom by one less than the number of components.
+For disconnected panels, the residual degrees of freedom and the F tests change,
+as do the standard errors when all effects are counted, including with
+<code class="docutils literal notranslate"><span class="pre">auto_df=False</span></code> and <code class="docutils literal notranslate"><span class="pre">count_effects=True</span></code>. Models with positive residual degrees
+of freedom could raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/978">GH978</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code>, with <code class="docutils literal notranslate"><span class="pre">auto_df=True</span></code>, and <code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code>, with <code class="docutils literal notranslate"><span class="pre">debiased=True</span></code>, do
 not count the effects that are nested in the clusters of a clustered covariance when
 the model has more than one effect, and each of the other effects counts its number of
@@ -1273,7 +1289,7 @@ groups less one. 7.1 counted every effect of such a model, for example the entit
 effects of a model with entity and time effects and <code class="docutils literal notranslate"><span class="pre">cluster_entity=True</span></code>, which
 gave larger standard errors, by about 12% with 200 entities and 5 periods.
 <code class="docutils literal notranslate"><span class="pre">auto_df=False</span></code> and <code class="docutils literal notranslate"><span class="pre">count_effects=True</span></code> give the earlier standard errors in
-<code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/918">GH918</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>).</p></li>
+<code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> when the graph of the effects is connected (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/918">GH918</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>).</p></li>
 <li><p>The panel models place an unlabelled grid of <code class="docutils literal notranslate"><span class="pre">dependent</span></code> or <code class="docutils literal notranslate"><span class="pre">exog</span></code> values, given
 for each time period and entity, on the observations by time period and entity, as
 they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
@@ -1510,6 +1526,9 @@ model needs at least one equation when <code class="docutils literal notranslate
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/865">GH865</a>).</p></li>
+<li><p>The IV models store fewer copies of the data. This reduces the memory that a model
+keeps by a further 25% to 45%, and by about half in a model without endogenous
+regressors (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/974">GH974</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">IVJIVE</span></code> now uses the QR decomposition of the weighted instruments to compute
 the LIML kappa used in its <code class="docutils literal notranslate"><span class="pre">anderson_rubin</span></code> and <code class="docutils literal notranslate"><span class="pre">basmann_f</span></code> tests. <code class="docutils literal notranslate"><span class="pre">IVGMM</span></code>,
 <code class="docutils literal notranslate"><span class="pre">IVGMMCUE</span></code> and <code class="docutils literal notranslate"><span class="pre">IVJIVE</span></code> now check the rank of the weighted instruments after
@@ -1594,14 +1613,15 @@ leninworld (<a class="extlink-issue reference external" href="https://github.com
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/903">GH903</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/905">GH905</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/909">GH909</a>), CustomBooch (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/901">GH901</a>), MohamedO6
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/906">GH906</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/907">GH907</a>), Swapnil-byte-798 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/876">GH876</a>), Cyber-Marty
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/883">GH883</a>), mekala27-45 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/910">GH910</a>), gaetaniarthur (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/912">GH912</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/913">GH913</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>), cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>), charlescoverdale (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>),
-Egbertjing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>), HRtech-lab (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>),
-jjohnnystwsss (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/965">GH965</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/967">GH967</a>), yuanshane76-lang (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/966">GH966</a>),
-resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/968">GH968</a>) and yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/931">GH931</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/948">GH948</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/953">GH953</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/955">GH955</a>,
-<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/958">GH958</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/914">GH914</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/923">GH923</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/971">GH971</a>), cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>), charlescoverdale
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/919">GH919</a>), Egbertjing (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/921">GH921</a>), yqia03 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/924">GH924</a>), HRtech-lab
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/949">GH949</a>), jjohnnystwsss (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/965">GH965</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/967">GH967</a>), yuanshane76-lang
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/966">GH966</a>), resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/968">GH968</a>), AFudle (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/974">GH974</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/975">GH975</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/977">GH977</a>), israelcervantes31416 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/978">GH978</a>) and yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/926">GH926</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/928">GH928</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/929">GH929</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/930">GH930</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/931">GH931</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/932">GH932</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/935">GH935</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/936">GH936</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/938">GH938</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/939">GH939</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/940">GH940</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/941">GH941</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/942">GH942</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/948">GH948</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/950">GH950</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/951">GH951</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/952">GH952</a>,
+<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/953">GH953</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/955">GH955</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/958">GH958</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/959">GH959</a>).</p></li>
 </ul>
 <h2 id="version-7-1">Version 7.1<a class="headerlink" href="#version-7-1" title="Link to this heading">¶</a></h2>
 <p>Released on 2026-10-16.</p>

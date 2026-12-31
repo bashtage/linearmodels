@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.panel.model - linearmodels v7.2 (+299)</title>
+        <title>linearmodels.panel.model - linearmodels v7.2 (+309)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -531,7 +531,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.compat.scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">csc_array</span><span class="p">,</span> <span class="n">diags_array</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.compat.scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">csc_array</span><span class="p">,</span> <span class="n">csr_array</span><span class="p">,</span> <span class="n">diags_array</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
@@ -553,6 +553,7 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pandas.api.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_numeric_dtype</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">lstsq</span> <span class="k">as</span> <span class="n">sp_lstsq</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.csgraph</span><span class="w"> </span><span class="kn">import</span> <span class="n">connected_components</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">lsmr</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="n">KERNEL_LOOKUP</span>
@@ -658,6 +659,21 @@
     <span class="k">else</span><span class="p">:</span>
         <span class="n">cond</span> <span class="o">=</span> <span class="n">rcond</span>
     <span class="k">return</span> <span class="n">sp_lstsq</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">cond</span><span class="o">=</span><span class="n">cond</span><span class="p">,</span> <span class="n">lapack_driver</span><span class="o">=</span><span class="s2">"gelsy"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_count_effect_components</span><span class="p">(</span><span class="n">effects</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">NumericArray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Count the connected components of the bipartite graph of two effects."""</span>
+    <span class="c1"># Factorize the observed levels so that unused levels are not vertices.</span>
+    <span class="n">left</span><span class="p">,</span> <span class="n">left_groups</span> <span class="o">=</span> <span class="n">factorize</span><span class="p">(</span><span class="n">effects</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+    <span class="n">right</span><span class="p">,</span> <span class="n">right_groups</span> <span class="o">=</span> <span class="n">factorize</span><span class="p">(</span><span class="n">effects</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
+    <span class="n">nleft</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">left_groups</span><span class="p">)</span>
+    <span class="n">n_groups</span> <span class="o">=</span> <span class="n">nleft</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">right_groups</span><span class="p">)</span>
+    <span class="c1"># Offset the second dimension to give the two partitions disjoint vertices.</span>
+    <span class="n">graph</span> <span class="o">=</span> <span class="n">csr_array</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">effects</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">),</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span> <span class="o">+</span> <span class="n">nleft</span><span class="p">)),</span>
+        <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">n_groups</span><span class="p">,</span> <span class="n">n_groups</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">connected_components</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">directed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">return_labels</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">panel_structure_stats</span><span class="p">(</span>
@@ -3127,8 +3143,9 @@
 <span class="sd">      overall mean. ``fitted_values`` are 0, and ``resids`` and ``idiosyncratic`` are</span>
 <span class="sd">      the dependent variable less its effects.</span>
 <span class="sd">    * ``df_model`` is the number of effects, which is ``N`` for entity effects, ``T``</span>
-<span class="sd">      for time effects and ``N + T - 1`` for both, and ``df_resid`` is ``nobs``</span>
-<span class="sd">      less ``df_model``.</span>
+<span class="sd">      for time effects and ``N + T - C`` for both, where ``C`` is the number of</span>
+<span class="sd">      connected components of the bipartite graph of observed entities and periods.</span>
+<span class="sd">      ``df_resid`` is ``nobs`` less ``df_model``.</span>
 <span class="sd">    * ``rsquared``, ``rsquared_within``, ``rsquared_between`` and ``rsquared_overall``</span>
 <span class="sd">      are 0 when they are defined, since the effects are removed from the dependent</span>
 <span class="sd">      variable and there is nothing else to explain it. The squared correlations</span>
@@ -4044,9 +4061,12 @@
 <span class="sd">        covariance of Stata's ``xtreg, fe vce(cluster ...)``.</span>
 <span class="sd">        See :ref:`panel-small-sample`.</span>
 
-<span class="sd">        PanelOLS counts the effects that it estimates in the degrees of</span>
-<span class="sd">        freedom, which is ``extra_df`` of the covariance estimator. If d is</span>
-<span class="sd">        the number of effects, the covariance is scaled by n / (n - d - k)</span>
+<span class="sd">        The rank of two effects is the total number of their observed groups less</span>
+<span class="sd">        the number of connected components of the bipartite graph of the groups.</span>
+<span class="sd">        A constant in the span of the regressors is counted with the regressors.</span>
+<span class="sd">        PanelOLS counts the effects that it estimates in the degrees of freedom,</span>
+<span class="sd">        which is ``extra_df`` of the covariance estimator. If d is the degrees</span>
+<span class="sd">        of freedom of the effects, the covariance is scaled by n / (n - d - k)</span>
 <span class="sd">        if ``debiased`` is True and by n / (n - d) if it is False. If</span>
 <span class="sd">        ``auto_df`` is True, the effects that are nested in the clusters are</span>
 <span class="sd">        not counted, and if some are, each of the other effects counts its</span>
@@ -4156,26 +4176,6 @@
                     <span class="n">low_memory</span><span class="o">=</span><span class="n">low_memory</span>
                 <span class="p">)</span>
 
-        <span class="n">neffects</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="c1"># The number of groups of each effect, in the order of _collect_effects</span>
-        <span class="n">effect_groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="n">drop_first</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_constant</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity_effects</span><span class="p">:</span>
-            <span class="n">neffects</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nentity</span> <span class="o">-</span> <span class="n">drop_first</span>
-            <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nentity</span><span class="p">)</span>
-            <span class="n">drop_first</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_effects</span><span class="p">:</span>
-            <span class="n">neffects</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">drop_first</span>
-            <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nobs</span><span class="p">)</span>
-            <span class="n">drop_first</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_effects</span><span class="p">:</span>
-            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="n">oe</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span><span class="o">.</span><span class="n">dataframe</span>
-            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">oe</span><span class="p">:</span>
-                <span class="n">neffects</span> <span class="o">+=</span> <span class="n">oe</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="o">-</span> <span class="n">drop_first</span>
-                <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">oe</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">())</span>
-                <span class="n">drop_first</span> <span class="o">=</span> <span class="kc">True</span>
-
         <span class="n">has_effects</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity_effects</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_effects</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_effects</span>
         <span class="k">if</span> <span class="n">has_effects</span> <span class="ow">and</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="c1"># The regressors before the effects were removed set the scale of each</span>
@@ -4214,6 +4214,25 @@
                     <span class="c1"># Adjust exog</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">exog</span> <span class="o">=</span> <span class="n">PanelData</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">dataframe</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="n">retain</span><span class="p">])</span>
                     <span class="n">x_effects</span> <span class="o">=</span> <span class="n">x_effects</span><span class="p">[:,</span> <span class="n">retain</span><span class="p">]</span>
+
+        <span class="c1"># The number of observed groups of each effect, in the order of</span>
+        <span class="c1"># _collect_effects. The sample and the retained regressors are now known.</span>
+        <span class="n">effect_groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity_effects</span><span class="p">:</span>
+            <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nentity</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_effects</span><span class="p">:</span>
+            <span class="n">effect_groups</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">nobs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_effects</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="n">oe</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_other_effect_cats</span><span class="o">.</span><span class="n">dataframe</span>
+            <span class="n">effect_groups</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">oe</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">oe</span><span class="p">)</span>
+        <span class="n">neffects</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">effect_groups</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">effect_groups</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="c1"># There is one linear dependence between the dummies per connected</span>
+            <span class="c1"># component of the graph of the two effects.</span>
+            <span class="n">neffects</span> <span class="o">-=</span> <span class="n">_count_effect_components</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_collect_effects</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">effect_groups</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_constant</span><span class="p">:</span>
+            <span class="n">neffects</span> <span class="o">-=</span> <span class="mi">1</span>
 
         <span class="n">params</span> <span class="o">=</span> <span class="n">_lstsq</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">dataframe</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>

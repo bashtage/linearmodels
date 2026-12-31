@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.model.PanelOLS - linearmodels v7.2 (+299)</title>
+        <title>linearmodels.panel.model.PanelOLS - linearmodels v7.2 (+309)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -2060,8 +2060,9 @@ in a weighted model. There is no constant, so that the effects include the
 overall mean. <code class="docutils literal notranslate"><span class="pre">fitted_values</span></code> are 0, and <code class="docutils literal notranslate"><span class="pre">resids</span></code> and <code class="docutils literal notranslate"><span class="pre">idiosyncratic</span></code> are
 the dependent variable less its effects.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">df_model</span></code> is the number of effects, which is <code class="docutils literal notranslate"><span class="pre">N</span></code> for entity effects, <code class="docutils literal notranslate"><span class="pre">T</span></code>
-for time effects and <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">+</span> <span class="pre">T</span> <span class="pre">-</span> <span class="pre">1</span></code> for both, and <code class="docutils literal notranslate"><span class="pre">df_resid</span></code> is <code class="docutils literal notranslate"><span class="pre">nobs</span></code>
-less <code class="docutils literal notranslate"><span class="pre">df_model</span></code>.</p></li>
+for time effects and <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">+</span> <span class="pre">T</span> <span class="pre">-</span> <span class="pre">C</span></code> for both, where <code class="docutils literal notranslate"><span class="pre">C</span></code> is the number of
+connected components of the bipartite graph of observed entities and periods.
+<code class="docutils literal notranslate"><span class="pre">df_resid</span></code> is <code class="docutils literal notranslate"><span class="pre">nobs</span></code> less <code class="docutils literal notranslate"><span class="pre">df_model</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">rsquared</span></code>, <code class="docutils literal notranslate"><span class="pre">rsquared_within</span></code>, <code class="docutils literal notranslate"><span class="pre">rsquared_between</span></code> and <code class="docutils literal notranslate"><span class="pre">rsquared_overall</span></code>
 are 0 when they are defined, since the effects are removed from the dependent
 variable and there is nothing else to explain it. The squared correlations

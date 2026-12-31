@@ -23,7 +23,7 @@
     
   
       
-        <title>linearmodels.panel.model.PanelOLS.fit - linearmodels v7.2 (+299)</title>
+        <title>linearmodels.panel.model.PanelOLS.fit - linearmodels v7.2 (+309)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -1958,9 +1958,12 @@ F distributions for inference.</p>
 <p><code class="docutils literal notranslate"><span class="pre">debiased=True</span></code> and <code class="docutils literal notranslate"><span class="pre">group_debias=True</span></code> give the clustered
 covariance of Stata’s <code class="docutils literal notranslate"><span class="pre">xtreg,</span> <span class="pre">fe</span> <span class="pre">vce(cluster</span> <span class="pre">...)</span></code>.
 See <a class="reference internal" href="../faq.html#panel-small-sample"><span class="std std-ref">Small-sample Adjustments</span></a>.</p>
-<p>PanelOLS counts the effects that it estimates in the degrees of
-freedom, which is <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> of the covariance estimator. If d is
-the number of effects, the covariance is scaled by n / (n - d - k)
+<p>The rank of two effects is the total number of their observed groups less
+the number of connected components of the bipartite graph of the groups.
+A constant in the span of the regressors is counted with the regressors.
+PanelOLS counts the effects that it estimates in the degrees of freedom,
+which is <code class="docutils literal notranslate"><span class="pre">extra_df</span></code> of the covariance estimator. If d is the degrees
+of freedom of the effects, the covariance is scaled by n / (n - d - k)
 if <code class="docutils literal notranslate"><span class="pre">debiased</span></code> is True and by n / (n - d) if it is False. If
 <code class="docutils literal notranslate"><span class="pre">auto_df</span></code> is True, the effects that are nested in the clusters are
 not counted, and if some are, each of the other effects counts its

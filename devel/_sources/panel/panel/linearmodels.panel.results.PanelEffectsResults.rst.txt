@@ -56,6 +56,7 @@
       ~PanelEffectsResults.rsquared_overall
       ~PanelEffectsResults.rsquared_within
       ~PanelEffectsResults.s2
+      ~PanelEffectsResults.separate_effects
       ~PanelEffectsResults.std_errors
       ~PanelEffectsResults.summary
       ~PanelEffectsResults.time_info

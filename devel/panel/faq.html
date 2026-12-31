@@ -23,7 +23,7 @@
     
   
       
-        <title>Implementation Choices - linearmodels v7.2 (+299)</title>
+        <title>Implementation Choices - linearmodels v7.2 (+309)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -1090,12 +1090,14 @@ estimators. If <span class="math notranslate nohighlight">\(d\)</span> is the nu
 <code class="docutils literal notranslate"><span class="pre">False</span></code>, so that the effects are counted whether or not <code class="docutils literal notranslate"><span class="pre">debiased</span></code> is
 <code class="docutils literal notranslate"><span class="pre">True</span></code>. With <code class="docutils literal notranslate"><span class="pre">debiased=True</span></code>, the unadjusted and robust standard errors are
 those of the regression that includes a dummy variable for each effect. The
-number of effects is the number of entities for entity effects, the number of
-time periods for time effects and the number of groups for each of the other
-effects. One is subtracted from the number of each of the effects after the first,
-and from the number of the first if the model has a constant, because the
-effects are not separately identified. Counting the effects is not needed when
-they are nested in the clusters, which is described next.</p>
+number of effects is the number of observed entities for entity effects, the number
+of observed time periods for time effects and the number of observed groups for a
+single other effect. With two effects it is the total number of observed groups
+less the number of connected components of their bipartite graph, in which each
+observation joins one group of each effect. One more is subtracted if the regressors
+include or imply a constant. The model degrees of freedom are the number of regressors
+plus the degrees of freedom of all the effects. Counting the effects in the covariance
+is not needed when they are nested in the clusters, which is described next.</p>
 <h2 id="clustered-covariance-with-fixed-effects">Clustered Covariance with Fixed Effects<a class="headerlink" href="#clustered-covariance-with-fixed-effects" title="Link to this heading">¶</a></h2>
 <p>When using clustered standard errors and entity effects, it is not necessary
 to adjust for estimated effects. <code class="docutils literal notranslate"><span class="pre">PanelOLS</span></code> attempts to detect when this is
@@ -1162,8 +1164,11 @@ regressor was 0.474 and 0.562. The estimates are the same without gaps.</p>
 <h2 id="estimated-effects"><span id="panel-estimated-effects"></span>Estimated Effects<a class="headerlink" href="#estimated-effects" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">estimated_effects</span></code> in the results is the combined effect of all of the
 effects in the model. It is a <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code> with one column, the sum of the
-entity, time and other effects of each observation, and the effects are not
-available separately. It is <code class="docutils literal notranslate"><span class="pre">NaN</span></code> for
+entity, time and other effects of each observation. For
+<a class="reference internal" href="panel/linearmodels.panel.model.PanelOLS.html#linearmodels.panel.model.PanelOLS" title="linearmodels.panel.model.PanelOLS (Python class) — One- and two-way fixed effects estimator for panel data."><code class="xref py py-class docutils literal notranslate"><span class="pre">PanelOLS</span></code></a>,
+<a class="reference internal" href="panel/linearmodels.panel.results.PanelEffectsResults.separate_effects.html#linearmodels.panel.results.PanelEffectsResults.separate_effects" title="linearmodels.panel.results.PanelEffectsResults.separate_effects (Python property) — Estimated effects decomposed into one column per included effect."><code class="xref py py-attr docutils literal notranslate"><span class="pre">separate_effects</span></code></a>
+decomposes the combined effect into one column per included effect.
+<code class="docutils literal notranslate"><span class="pre">estimated_effects</span></code> is <code class="docutils literal notranslate"><span class="pre">NaN</span></code> for
 <a class="reference internal" href="panel/linearmodels.panel.model.PooledOLS.html#linearmodels.panel.model.PooledOLS" title="linearmodels.panel.model.PooledOLS (Python class) — Pooled coefficient estimator for panel data."><code class="xref py py-class docutils literal notranslate"><span class="pre">PooledOLS</span></code></a>,
 <a class="reference internal" href="panel/linearmodels.panel.model.FirstDifferenceOLS.html#linearmodels.panel.model.FirstDifferenceOLS" title="linearmodels.panel.model.FirstDifferenceOLS (Python class) — First difference model for panel data."><code class="xref py py-class docutils literal notranslate"><span class="pre">FirstDifferenceOLS</span></code></a> and
 <a class="reference internal" href="panel/linearmodels.panel.model.FamaMacBeth.html#linearmodels.panel.model.FamaMacBeth" title="linearmodels.panel.model.FamaMacBeth (Python class) — Fama-MacBeth estimator for panel data."><code class="xref py py-class docutils literal notranslate"><span class="pre">FamaMacBeth</span></code></a>, and 0 for a
@@ -1193,47 +1198,23 @@ imply. The <code class="docutils literal notranslate"><span class="pre">Effects<
 <h3 id="splitting-entity-and-time-effects">Splitting Entity and Time Effects<a class="headerlink" href="#splitting-entity-and-time-effects" title="Link to this heading">¶</a></h3>
 <p>The sum of an entity effect and a time effect is exactly additive, so the two
 can be recovered from the combined effect, up to a constant that can be moved
-from one to the other. The function below regresses the estimated effects on a
-set of dummy variables for the entities and a set for the time periods, using
-sparse matrices. The fit is exact, also in an unbalanced panel. Compare the
-differences of the effects, or normalize them, for example by setting the first
-time effect to 0.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">statsmodels.api</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sm</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse</span><span class="w"> </span><span class="kn">import</span> <span class="n">csr_array</span><span class="p">,</span> <span class="n">hstack</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">lsqr</span>
+from one to the other. <a class="reference internal" href="panel/linearmodels.panel.results.PanelEffectsResults.separate_effects.html#linearmodels.panel.results.PanelEffectsResults.separate_effects" title="linearmodels.panel.results.PanelEffectsResults.separate_effects (Python property) — Estimated effects decomposed into one column per included effect."><code class="xref py py-attr docutils literal notranslate"><span class="pre">separate_effects</span></code></a>
+performs this decomposition directly using sparse least squares and returns a
+<code class="docutils literal notranslate"><span class="pre">DataFrame</span></code> aligned to the estimation index with one column per included
+effect (exact in both balanced and unbalanced panels). Compare the differences
+of the effects, or normalize them, for example by setting the first time effect
+to 0:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">statsmodels.api</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sm</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels</span><span class="w"> </span><span class="kn">import</span> <span class="n">PanelOLS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">wage_panel</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">split_effects</span><span class="p">(</span><span class="n">res</span><span class="p">):</span>
-    <span class="n">effects</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">estimated_effects</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>
-    <span class="n">entity</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="n">effects</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">get_level_values</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-    <span class="n">time</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="n">effects</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">get_level_values</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">dummies</span><span class="p">(</span><span class="n">cat</span><span class="p">):</span>
-        <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">cat</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">csr_array</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">cat</span><span class="o">.</span><span class="n">codes</span><span class="p">)),</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">cat</span><span class="o">.</span><span class="n">categories</span><span class="p">))</span>
-        <span class="p">)</span>
-
-    <span class="n">design</span> <span class="o">=</span> <span class="n">hstack</span><span class="p">([</span><span class="n">dummies</span><span class="p">(</span><span class="n">entity</span><span class="p">),</span> <span class="n">dummies</span><span class="p">(</span><span class="n">time</span><span class="p">)])</span><span class="o">.</span><span class="n">tocsr</span><span class="p">()</span>
-    <span class="n">solution</span> <span class="o">=</span> <span class="n">lsqr</span><span class="p">(</span>
-        <span class="n">design</span><span class="p">,</span> <span class="n">effects</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-14</span><span class="p">,</span> <span class="n">btol</span><span class="o">=</span><span class="mf">1e-14</span><span class="p">,</span> <span class="n">iter_lim</span><span class="o">=</span><span class="mi">10000</span>
-    <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">entity</span><span class="o">.</span><span class="n">categories</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">(</span>
-        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">solution</span><span class="p">[:</span><span class="n">k</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">entity</span><span class="o">.</span><span class="n">categories</span><span class="p">),</span>
-        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">solution</span><span class="p">[</span><span class="n">k</span><span class="p">:],</span> <span class="n">index</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">categories</span><span class="p">),</span>
-    <span class="p">)</span>
-
-
 <span class="n">data</span> <span class="o">=</span> <span class="n">wage_panel</span><span class="o">.</span><span class="n">load</span><span class="p">()</span><span class="o">.</span><span class="n">set_index</span><span class="p">([</span><span class="s2">"nr"</span><span class="p">,</span> <span class="s2">"year"</span><span class="p">])</span>
 <span class="n">exog</span> <span class="o">=</span> <span class="n">sm</span><span class="o">.</span><span class="n">add_constant</span><span class="p">(</span><span class="n">data</span><span class="p">[[</span><span class="s2">"expersq"</span><span class="p">]])</span>
 <span class="n">mod</span> <span class="o">=</span> <span class="n">PanelOLS</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">lwage</span><span class="p">,</span> <span class="n">exog</span><span class="p">,</span> <span class="n">entity_effects</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">time_effects</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">entity_effects</span><span class="p">,</span> <span class="n">time_effects</span> <span class="o">=</span> <span class="n">split_effects</span><span class="p">(</span><span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">())</span>
+<span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+<span class="n">effects</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">separate_effects</span>
+<span class="n">time_effects</span> <span class="o">=</span> <span class="n">effects</span><span class="p">[</span><span class="s2">"time"</span><span class="p">]</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="s2">"year"</span><span class="p">)</span><span class="o">.</span><span class="n">first</span><span class="p">()</span>
 <span class="n">time_effects</span> <span class="o">-</span> <span class="n">time_effects</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 </code></pre></div>
 </div>

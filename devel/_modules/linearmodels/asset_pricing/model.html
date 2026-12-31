@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+299)</title>
+        <title>linearmodels.asset_pricing.model - linearmodels v7.2 (+309)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+299)
+            linearmodels v7.2 (+309)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+299)
+    linearmodels v7.2 (+309)
   </label>
   
     <div class="md-nav__source">
@@ -549,6 +549,7 @@
     <span class="n">HeteroskedasticWeight</span><span class="p">,</span>
     <span class="n">KernelCovariance</span><span class="p">,</span>
     <span class="n">KernelWeight</span><span class="p">,</span>
+    <span class="n">ShankenCovariance</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.asset_pricing.results</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GMMFactorModelResults</span><span class="p">,</span>
@@ -574,6 +575,13 @@
 <span class="c1"># The names of the covariance estimators of the models</span>
 <span class="n">COV_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"heteroskedastic"</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">,</span> <span class="s2">"robust"</span><span class="p">)</span>
 <span class="n">_COV_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"heteroskedastic"</span><span class="p">:</span> <span class="p">(),</span> <span class="s2">"robust"</span><span class="p">:</span> <span class="p">(),</span> <span class="s2">"kernel"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kernel"</span><span class="p">,</span> <span class="s2">"bandwidth"</span><span class="p">)}</span>
+<span class="n">_LFM_COV_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"heteroskedastic"</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">,</span> <span class="s2">"robust"</span><span class="p">,</span> <span class="s2">"shanken"</span><span class="p">)</span>
+<span class="n">_LFM_COV_KEYS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"heteroskedastic"</span><span class="p">:</span> <span class="p">(),</span>
+    <span class="s2">"robust"</span><span class="p">:</span> <span class="p">(),</span>
+    <span class="s2">"kernel"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kernel"</span><span class="p">,</span> <span class="s2">"bandwidth"</span><span class="p">),</span>
+    <span class="s2">"shanken"</span><span class="p">:</span> <span class="p">(),</span>
+<span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">callback_factory</span><span class="p">(</span>
@@ -1549,9 +1557,11 @@
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        cov_type : {"robust", "heteroskedastic", "kernel"}, optional</span>
+<span class="sd">        cov_type : {"robust", "heteroskedastic", "kernel", "shanken"}, optional</span>
 <span class="sd">            Name of covariance estimator. The default is "robust". The names are</span>
 <span class="sd">            not case sensitive. "heteroskedastic" is an alias of "robust".</span>
+<span class="sd">            "shanken" uses the classical homoskedastic Shanken (1992)</span>
+<span class="sd">            errors-in-variables corrected covariance estimator.</span>
 <span class="sd">        debiased : bool, optional</span>
 <span class="sd">            Flag indicating whether to debias the covariance estimator using</span>
 <span class="sd">            a degree of freedom adjustment, and to use the t distribution for</span>
@@ -1599,7 +1609,7 @@
 <span class="sd">        :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.</span>
 <span class="sd">        """</span>
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">cov_type</span><span class="p">)</span>
-        <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
+        <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_LFM_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
         <span class="n">nobs</span><span class="p">,</span> <span class="n">nf</span><span class="p">,</span> <span class="n">nport</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">s1</span><span class="p">,</span> <span class="n">s2</span><span class="p">,</span> <span class="n">s3</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_boundaries</span><span class="p">()</span>
         <span class="n">excess_returns</span> <span class="o">=</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_risk_free</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_debiased</span><span class="p">(</span><span class="n">debiased</span><span class="p">)</span>
@@ -1640,36 +1650,61 @@
         <span class="n">pricing_errors</span> <span class="o">=</span> <span class="n">p</span> <span class="o">-</span> <span class="n">expected</span><span class="o">.</span><span class="n">T</span>
         <span class="c1"># Moments</span>
         <span class="n">alphas</span> <span class="o">=</span> <span class="n">pricing_errors</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
-        <span class="n">moments</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="n">betas</span><span class="p">,</span> <span class="n">alphas</span><span class="p">,</span> <span class="n">pricing_errors</span><span class="p">)</span>
-        <span class="c1"># Jacobian</span>
-        <span class="n">jacobian</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_jacobian</span><span class="p">(</span><span class="n">betas</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">alphas</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">cov_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">COV_TYPES</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">unknown_option_error</span><span class="p">(</span><span class="s2">"cov_type"</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">COV_TYPES</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">cov_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"robust"</span><span class="p">,</span> <span class="s2">"heteroskedastic"</span><span class="p">):</span>
-            <span class="n">cov_est_inst</span> <span class="o">=</span> <span class="n">HeteroskedasticCovariance</span><span class="p">(</span>
-                <span class="n">moments</span><span class="p">,</span>
-                <span class="n">jacobian</span><span class="o">=</span><span class="n">jacobian</span><span class="p">,</span>
-                <span class="n">center</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="k">if</span> <span class="n">cov_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_LFM_COV_TYPES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">unknown_option_error</span><span class="p">(</span><span class="s2">"cov_type"</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_LFM_COV_TYPES</span><span class="p">)</span>
+        <span class="n">cov_est_inst</span><span class="p">:</span> <span class="n">HeteroskedasticCovariance</span> <span class="o">|</span> <span class="n">ShankenCovariance</span>
+        <span class="k">if</span> <span class="n">cov_type</span> <span class="o">==</span> <span class="s2">"shanken"</span><span class="p">:</span>
+            <span class="n">cov_est_inst</span> <span class="o">=</span> <span class="n">ShankenCovariance</span><span class="p">(</span>
+                <span class="n">eps</span><span class="p">,</span>
+                <span class="n">f</span><span class="p">,</span>
+                <span class="n">betas</span><span class="p">,</span>
+                <span class="n">lam</span><span class="p">,</span>
+                <span class="n">sigma_inv</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_sigma_inv</span><span class="p">,</span>
+                <span class="n">risk_free</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_risk_free</span><span class="p">,</span>
                 <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
                 <span class="n">df</span><span class="o">=</span><span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
             <span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>  <span class="c1"># "kernel":</span>
-            <span class="n">bandwidth</span> <span class="o">=</span> <span class="n">get_float</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="s2">"bandwidth"</span><span class="p">)</span>
-            <span class="n">kernel</span> <span class="o">=</span> <span class="n">get_string</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">)</span>
-            <span class="n">cov_est_inst</span> <span class="o">=</span> <span class="n">KernelCovariance</span><span class="p">(</span>
-                <span class="n">moments</span><span class="p">,</span>
-                <span class="n">jacobian</span><span class="o">=</span><span class="n">jacobian</span><span class="p">,</span>
-                <span class="n">center</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
-                <span class="n">df</span><span class="o">=</span><span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
-                <span class="n">kernel</span><span class="o">=</span><span class="n">kernel</span><span class="p">,</span>
-                <span class="n">bandwidth</span><span class="o">=</span><span class="n">bandwidth</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">full_vcv</span> <span class="o">=</span> <span class="n">cov_est_inst</span><span class="o">.</span><span class="n">cov</span>
+            <span class="n">nload</span> <span class="o">=</span> <span class="n">nport</span> <span class="o">*</span> <span class="p">(</span><span class="n">nf</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">alpha_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">nload</span><span class="p">,</span> <span class="n">nf</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">alpha_vcv</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">alpha_idx</span><span class="p">,</span> <span class="n">alpha_idx</span><span class="p">)]</span>
+            <span class="n">rp_cov</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">nload</span><span class="p">:,</span> <span class="n">nload</span><span class="p">:]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">moments</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_moments</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="n">betas</span><span class="p">,</span> <span class="n">alphas</span><span class="p">,</span> <span class="n">pricing_errors</span><span class="p">)</span>
+            <span class="n">jacobian</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_jacobian</span><span class="p">(</span><span class="n">betas</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">alphas</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">cov_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"robust"</span><span class="p">,</span> <span class="s2">"heteroskedastic"</span><span class="p">):</span>
+                <span class="n">cov_est_inst</span> <span class="o">=</span> <span class="n">HeteroskedasticCovariance</span><span class="p">(</span>
+                    <span class="n">moments</span><span class="p">,</span>
+                    <span class="n">jacobian</span><span class="o">=</span><span class="n">jacobian</span><span class="p">,</span>
+                    <span class="n">center</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                    <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
+                    <span class="n">df</span><span class="o">=</span><span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>  <span class="c1"># "kernel":</span>
+                <span class="n">bandwidth</span> <span class="o">=</span> <span class="n">get_float</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="s2">"bandwidth"</span><span class="p">)</span>
+                <span class="n">kernel</span> <span class="o">=</span> <span class="n">get_string</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="s2">"kernel"</span><span class="p">)</span>
+                <span class="n">cov_est_inst</span> <span class="o">=</span> <span class="n">KernelCovariance</span><span class="p">(</span>
+                    <span class="n">moments</span><span class="p">,</span>
+                    <span class="n">jacobian</span><span class="o">=</span><span class="n">jacobian</span><span class="p">,</span>
+                    <span class="n">center</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                    <span class="n">debiased</span><span class="o">=</span><span class="n">debiased</span><span class="p">,</span>
+                    <span class="n">df</span><span class="o">=</span><span class="n">fc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                    <span class="n">kernel</span><span class="o">=</span><span class="n">kernel</span><span class="p">,</span>
+                    <span class="n">bandwidth</span><span class="o">=</span><span class="n">bandwidth</span><span class="p">,</span>
+                <span class="p">)</span>
 
-        <span class="c1"># VCV</span>
-        <span class="n">full_vcv</span> <span class="o">=</span> <span class="n">cov_est_inst</span><span class="o">.</span><span class="n">cov</span>
-        <span class="n">alpha_vcv</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">s2</span><span class="p">:,</span> <span class="n">s2</span><span class="p">:]</span>
+            <span class="c1"># VCV</span>
+            <span class="n">full_vcv</span> <span class="o">=</span> <span class="n">cov_est_inst</span><span class="o">.</span><span class="n">cov</span>
+            <span class="n">alpha_vcv</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">s2</span><span class="p">:,</span> <span class="n">s2</span><span class="p">:]</span>
+            <span class="n">rp_cov</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">s1</span><span class="p">:</span><span class="n">s2</span><span class="p">,</span> <span class="n">s1</span><span class="p">:</span><span class="n">s2</span><span class="p">]</span>
+            <span class="c1"># Pivot vcv to remove unnecessary and have correct order</span>
+            <span class="n">order</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">s1</span><span class="p">),</span> <span class="p">(</span><span class="n">nport</span><span class="p">,</span> <span class="n">nf</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+            <span class="n">order</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span> <span class="n">s3</span><span class="p">)</span>
+            <span class="n">order</span> <span class="o">=</span> <span class="n">order</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+            <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">order</span><span class="p">,</span> <span class="n">s1</span><span class="p">:</span><span class="n">s2</span><span class="p">]</span>
+            <span class="n">full_vcv</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">order</span><span class="p">][:,</span> <span class="n">order</span><span class="p">]</span>
+
         <span class="c1"># The second stage estimates make the pricing errors orthogonal to the</span>
         <span class="c1"># columns of sigma^-1 [1 betas]</span>
         <span class="n">jstat</span> <span class="o">=</span> <span class="n">_j_statistic</span><span class="p">(</span><span class="n">alphas</span><span class="p">,</span> <span class="n">alpha_vcv</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sigma_inv</span> <span class="o">@</span> <span class="n">betas</span><span class="p">)</span>
@@ -1678,7 +1713,6 @@
         <span class="n">residual_ss</span> <span class="o">=</span> <span class="p">(</span><span class="n">eps</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
         <span class="n">r2</span> <span class="o">=</span> <span class="n">r_squared</span><span class="p">(</span><span class="n">residual_ss</span><span class="p">,</span> <span class="n">total_ss</span><span class="p">,</span> <span class="p">(</span><span class="n">p</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">rp</span> <span class="o">=</span> <span class="n">lam</span>
-        <span class="n">rp_cov</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">s1</span><span class="p">:</span><span class="n">s2</span><span class="p">,</span> <span class="n">s1</span><span class="p">:</span><span class="n">s2</span><span class="p">]</span>
         <span class="n">betas</span> <span class="o">=</span> <span class="n">betas</span> <span class="k">if</span> <span class="n">excess_returns</span> <span class="k">else</span> <span class="n">betas</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">alphas</span><span class="p">,</span> <span class="n">betas</span><span class="p">]</span>
         <span class="n">param_names</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1691,12 +1725,6 @@
             <span class="n">param_names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"lambda-risk_free"</span><span class="p">)</span>
         <span class="n">param_names</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="sa">f</span><span class="s2">"lambda-</span><span class="si">{</span><span class="n">factor</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">factor</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">cols</span><span class="p">])</span>
 
-        <span class="c1"># Pivot vcv to remove unnecessary and have correct order</span>
-        <span class="n">order</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">s1</span><span class="p">),</span> <span class="p">(</span><span class="n">nport</span><span class="p">,</span> <span class="n">nf</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
-        <span class="n">order</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span> <span class="n">s3</span><span class="p">)</span>
-        <span class="n">order</span> <span class="o">=</span> <span class="n">order</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-        <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">order</span><span class="p">,</span> <span class="n">s1</span><span class="p">:</span><span class="n">s2</span><span class="p">]</span>
-        <span class="n">full_vcv</span> <span class="o">=</span> <span class="n">full_vcv</span><span class="p">[</span><span class="n">order</span><span class="p">][:,</span> <span class="n">order</span><span class="p">]</span>
         <span class="n">factor_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="o">.</span><span class="n">cols</span><span class="p">)</span>
         <span class="n">rp_names</span> <span class="o">=</span> <span class="n">factor_names</span><span class="p">[:]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">excess_returns</span><span class="p">:</span>

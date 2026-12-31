@@ -1,0 +1,6 @@
+linearmodels.asset\_pricing.covariance.ShankenCovariance.config
+===============================================================
+
+.. currentmodule:: linearmodels.asset_pricing.covariance
+
+.. autoproperty:: ShankenCovariance.config
