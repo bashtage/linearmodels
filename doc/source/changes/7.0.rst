@@ -63,6 +63,13 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Changes that alter results
 
+- ``PanelOLS`` counts the rank of two effects using the connected components of the
+  graph of their observed groups. 7.1 assumed that the graph was connected, which
+  overcounted the model degrees of freedom by one less than the number of components.
+  For disconnected panels, the residual degrees of freedom and the F tests change,
+  as do the standard errors when all effects are counted, including with
+  ``auto_df=False`` and ``count_effects=True``. Models with positive residual degrees
+  of freedom could raise a ``ValueError``.
 - ``PanelOLS``, with ``auto_df=True``, and ``AbsorbingLS``, with ``debiased=True``, do
   not count the effects that are nested in the clusters of a clustered covariance when
   the model has more than one effect, and each of the other effects counts its number of
@@ -70,7 +77,7 @@ be added to 7.1. 7.2 also contains the fixes below.
   effects of a model with entity and time effects and ``cluster_entity=True``, which
   gave larger standard errors, by about 12% with 200 entities and 5 periods.
   ``auto_df=False`` and ``count_effects=True`` give the earlier standard errors in
-  ``PanelOLS`` (:issue:`918`, :issue:`919`).
+  ``PanelOLS`` when the graph of the effects is connected (:issue:`918`, :issue:`919`).
 - The panel models place an unlabelled grid of ``dependent`` or ``exog`` values, given
   for each time period and entity, on the observations by time period and entity, as
   they place a grid of weights. When the rows were sorted by time, 7.1 could pair a
