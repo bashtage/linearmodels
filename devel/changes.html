@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Log - linearmodels v7.2 (+297)</title>
+        <title>Change Log - linearmodels v7.2 (+299)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="linearmodels v7.2 (+297)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+297)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+297)
+            linearmodels v7.2 (+299)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="linearmodels v7.2 (+297)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+297)" data-md-component="logo">
+    <a href="index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+297)
+    linearmodels v7.2 (+299)
   </label>
   
     <div class="md-nav__source">
@@ -1510,6 +1510,12 @@ model needs at least one equation when <code class="docutils literal notranslate
 are 1, which is the case without weights or with constant weights. This reduces the
 memory that a model uses by about a third (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/607">GH607</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/862">GH862</a>,
 <a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/865">GH865</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">IVJIVE</span></code> now uses the QR decomposition of the weighted instruments to compute
+the LIML kappa used in its <code class="docutils literal notranslate"><span class="pre">anderson_rubin</span></code> and <code class="docutils literal notranslate"><span class="pre">basmann_f</span></code> tests. <code class="docutils literal notranslate"><span class="pre">IVGMM</span></code>,
+<code class="docutils literal notranslate"><span class="pre">IVGMMCUE</span></code> and <code class="docutils literal notranslate"><span class="pre">IVJIVE</span></code> now check the rank of the weighted instruments after
+scaling their columns to unit length, keeping the existing relative tolerance.
+Their first-stage diagnostics and the exogeneity and overidentification tests
+of <code class="docutils literal notranslate"><span class="pre">IVJIVE</span></code> also use QR to project onto the weighted instruments (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/962">GH962</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">AbsorbingLS</span></code> no longer reuses the absorbed variables of a model with other
 interactions. The key of its cache in 7.1 left out the interactions that have no
 continuous variables, so that a model could silently use the residuals of an earlier

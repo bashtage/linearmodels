@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.results - linearmodels v7.2 (+297)</title>
+        <title>linearmodels.iv.results - linearmodels v7.2 (+299)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+297)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+297)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+297)
+            linearmodels v7.2 (+299)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+297)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+297)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+297)
+    linearmodels v7.2 (+299)
   </label>
   
     <div class="md-nav__source">
@@ -546,6 +546,7 @@
     <span class="n">asarray</span><span class="p">,</span>
     <span class="n">c_</span><span class="p">,</span>
     <span class="n">diag</span><span class="p">,</span>
+    <span class="n">divide</span><span class="p">,</span>
     <span class="n">empty</span><span class="p">,</span>
     <span class="n">errstate</span><span class="p">,</span>
     <span class="n">isfinite</span><span class="p">,</span>
@@ -567,7 +568,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">linearmodels</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv._tf</span><span class="w"> </span><span class="kn">import</span> <span class="n">_tf_critical_value</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv._utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">annihilate</span><span class="p">,</span> <span class="n">proj</span><span class="p">,</span> <span class="n">resolve_method</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv._utility</span><span class="w"> </span><span class="kn">import</span> <span class="n">annihilate</span><span class="p">,</span> <span class="n">orthonormal_basis</span><span class="p">,</span> <span class="n">proj</span><span class="p">,</span> <span class="n">resolve_method</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.common</span><span class="w"> </span><span class="kn">import</span> <span class="n">_kleibergen_paap</span><span class="p">,</span> <span class="n">cragg_donald</span><span class="p">,</span> <span class="n">cragg_donald_f</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.covariance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ClusteredCovariance</span><span class="p">,</span>
@@ -1284,7 +1285,8 @@
 <span class="sd">        Numerical method used to compute the estimates, "pinv" or "qr".</span>
 
 <span class="sd">        The ``method`` of ``fit`` of IV2SLS and IVLIML, which the diagnostics of the</span>
-<span class="sd">        results also use. IVGMM, IVGMMCUE and IVJIVE always use "pinv".</span>
+<span class="sd">        results also use. IVGMM, IVGMMCUE and IVJIVE report "pinv" but use QR</span>
+<span class="sd">        for the first stage with the same rank tolerance as the model.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
 
@@ -1423,6 +1425,8 @@
 <span class="sd">        .. versionadded:: 7.2</span>
 <span class="sd">    """</span>
 
+    <span class="n">_scaled_model</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">iv</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_IVModelBase</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">dep</span><span class="p">:</span> <span class="n">IVData</span><span class="p">,</span>
@@ -1446,6 +1450,26 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_cov_type</span> <span class="o">=</span> <span class="n">cov_type</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span> <span class="o">=</span> <span class="n">cov_config</span>
 
+    <span class="nd">@cached_property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_diagnostic_instruments</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IVData</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Instruments for statistics that depend only on their span given exog."""</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scaled_model</span>
+        <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span>
+        <span class="c1"># The last columns of Q span the weighted instruments after partialling</span>
+        <span class="c1"># out exog. Use them for the joint Wald test and the rank tests so the</span>
+        <span class="c1"># cross products do not square the condition number of the instruments.</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">_qr_z_basis</span>
+        <span class="k">if</span> <span class="n">q</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">q</span> <span class="o">=</span> <span class="n">orthonormal_basis</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">q</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="p">:]</span>
+        <span class="c1"># The auxiliary regressions apply the weights themselves.</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">_sqrt_weights</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">divide</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">zeros</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="n">where</span><span class="o">=</span><span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">IVData</span><span class="p">(</span>
+            <span class="n">DataFrame</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="o">.</span><span class="n">pandas</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+        <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_weighted_arrays</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span>
@@ -1456,7 +1480,7 @@
 <span class="w">        </span><span class="sd">"""Weighted endogenous, instrument and exogenous arrays."""</span>
         <span class="n">w</span> <span class="o">=</span> <span class="n">sqrt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span>
         <span class="n">endog</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="n">instr</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">instr</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostic_instruments</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">exog</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">endog</span><span class="p">,</span> <span class="n">instr</span><span class="p">,</span> <span class="n">exog</span>
 
@@ -1707,15 +1731,20 @@
 <span class="sd">        robust to heteroskedasticity, for example ``ivreg`` in R, reports the</span>
 <span class="sd">        Wald statistic divided by :math:`q`.</span>
 <span class="sd">        """</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">_OLS</span><span class="p">,</span> <span class="n">IV2SLS</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">_OLS</span><span class="p">,</span> <span class="n">IV2SLS</span><span class="p">,</span> <span class="n">_Diagnostic2SLS</span><span class="p">,</span> <span class="n">_FirstStageOLS</span>
 
-        <span class="n">endog</span><span class="p">,</span> <span class="n">exog</span><span class="p">,</span> <span class="n">instr</span><span class="p">,</span> <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span>
+        <span class="n">ols</span> <span class="o">=</span> <span class="n">_FirstStageOLS</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scaled_model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_OLS</span>
+        <span class="n">tsls</span> <span class="o">=</span> <span class="n">_Diagnostic2SLS</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scaled_model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">IV2SLS</span>
+        <span class="n">endog</span><span class="p">,</span> <span class="n">exog</span><span class="p">,</span> <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span>
+        <span class="n">instr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostic_instruments</span>
         <span class="n">w</span> <span class="o">=</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span>
         <span class="n">z</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="n">instr</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">nz</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">ez</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
-        <span class="n">individual_results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">individual</span>
+        <span class="n">individual_results</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">individual</span> <span class="k">if</span> <span class="n">instr</span> <span class="ow">is</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_individual</span><span class="p">(</span><span class="n">instr</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="n">out_df</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span>
             <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"rsquared"</span><span class="p">,</span> <span class="s2">"partial.rsquared"</span><span class="p">,</span> <span class="s2">"f.stat"</span><span class="p">,</span> <span class="s2">"f.pval"</span><span class="p">,</span> <span class="s2">"f.dist"</span><span class="p">],</span>
             <span class="n">columns</span><span class="o">=</span><span class="p">[],</span>
@@ -1725,7 +1754,7 @@
             <span class="c1">#  https://github.com/pandas-dev/pandas-stubs/issues/97</span>
             <span class="n">y</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="n">endog</span><span class="o">.</span><span class="n">pandas</span><span class="p">[[</span><span class="n">col</span><span class="p">]]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
             <span class="n">ey</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
-            <span class="n">partial</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">ey</span><span class="p">,</span> <span class="n">ez</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="n">partial</span> <span class="o">=</span> <span class="n">ols</span><span class="p">(</span><span class="n">ey</span><span class="p">,</span> <span class="n">ez</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
                 <span class="n">cov_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_type</span><span class="p">,</span>
                 <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">,</span>
                 <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span><span class="p">,</span>
@@ -1760,10 +1789,10 @@
 
         <span class="n">dep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dep</span>
         <span class="n">method</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
-        <span class="n">r2sls</span> <span class="o">=</span> <span class="n">IV2SLS</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="n">exog</span><span class="p">,</span> <span class="n">endog</span><span class="p">,</span> <span class="n">instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">r2sls</span> <span class="o">=</span> <span class="n">tsls</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="n">exog</span><span class="p">,</span> <span class="n">endog</span><span class="p">,</span> <span class="n">instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
             <span class="n">cov_type</span><span class="o">=</span><span class="s2">"unadjusted"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span>
         <span class="p">)</span>
-        <span class="n">rols</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reg</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">rols</span> <span class="o">=</span> <span class="n">ols</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reg</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
             <span class="n">cov_type</span><span class="o">=</span><span class="s2">"unadjusted"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span>
         <span class="p">)</span>
         <span class="n">shea</span> <span class="o">=</span> <span class="p">(</span><span class="n">rols</span><span class="o">.</span><span class="n">std_errors</span> <span class="o">/</span> <span class="n">r2sls</span><span class="o">.</span><span class="n">std_errors</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
@@ -1801,24 +1830,29 @@
 <span class="sd">            Dictionary containing first stage estimation results. Keys are</span>
 <span class="sd">            the variable names of the endogenous regressors.</span>
 <span class="sd">        """</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">_OLS</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_individual</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_individual</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">instr</span><span class="p">:</span> <span class="n">IVData</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">OLSResults</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Fit the first stage in the supplied instrument coordinates."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">_OLS</span><span class="p">,</span> <span class="n">_FirstStageOLS</span>
+
+        <span class="n">ols</span> <span class="o">=</span> <span class="n">_FirstStageOLS</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scaled_model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_OLS</span>
         <span class="n">exog_instr</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span>
-            <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
-            <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">instr</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span>
+            <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">instr</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+            <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span> <span class="o">+</span> <span class="n">instr</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">res</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">OLSResults</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">pandas</span><span class="p">:</span>
             <span class="n">dep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">pandas</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
-            <span class="n">mod</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="n">exog_instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span>
+            <span class="n">mod</span> <span class="o">=</span> <span class="n">ols</span><span class="p">(</span><span class="n">dep</span><span class="p">,</span> <span class="n">exog_instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span>
             <span class="n">res</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">col</span><span class="p">)]</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
                 <span class="n">cov_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_type</span><span class="p">,</span>
                 <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">,</span>
                 <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span><span class="p">,</span>
             <span class="p">)</span>
 
-        <span class="k">return</span> <span class="n">res</span></div>
-
+        <span class="k">return</span> <span class="n">res</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Summary</span><span class="p">:</span>
@@ -1921,7 +1955,10 @@
 <span class="sd">        FirstStageResults</span>
 <span class="sd">            Object containing results for diagnosing instrument relevance issues.</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">FirstStageResults</span><span class="p">(</span>
+        <span class="c1"># The GMM and JIVE instrument check scales columns like QR, but uses</span>
+        <span class="c1"># the matrix_rank tolerance instead of the stricter k-class cutoff.</span>
+        <span class="n">scaled_rank</span> <span class="o">=</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_supports_qr</span>
+        <span class="n">stage</span> <span class="o">=</span> <span class="n">FirstStageResults</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">dependent</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="p">,</span>
@@ -1929,8 +1966,11 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_cov_type</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_cov_config</span><span class="p">,</span>
-            <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">,</span>
+            <span class="n">method</span><span class="o">=</span><span class="s2">"qr"</span> <span class="k">if</span> <span class="n">scaled_rank</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="n">scaled_rank</span><span class="p">:</span>
+            <span class="n">stage</span><span class="o">.</span><span class="n">_scaled_model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span>
+        <span class="k">return</span> <span class="n">stage</span>
 
 
 <div class="viewcode-block" id="IVResults">
@@ -1952,6 +1992,20 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">model</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kappa</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kappa"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_jive_basis</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Weighted instrument basis for JIVE. K-class tests use the fit method."""</span>
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_supports_qr</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_qr_z_basis</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_project_on_instruments</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Project weighted data on the weighted exogenous variables and instruments."""</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_jive_basis</span>
+        <span class="k">if</span> <span class="n">q</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">q</span> <span class="o">@</span> <span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">y</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">proj</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
 
 <div class="viewcode-block" id="IVResults.tf_conf_int">
 <a class="viewcode-back" href="../../../iv/iv/linearmodels.iv.results.IVResults.tf_conf_int.html#linearmodels.iv.absorbing.IVResults.tf_conf_int">[docs]</a>
@@ -2178,11 +2232,17 @@
         <span class="n">y0</span> <span class="o">=</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">dependent</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">@</span> <span class="n">value_arr</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="p">)</span>
-        <span class="n">exog_instr</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span>
-            <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
-            <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">mod</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">y0</span><span class="p">,</span> <span class="n">exog_instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_jive_basis</span>
+        <span class="k">if</span> <span class="n">q</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># The first columns of Q span the weighted exog, so the joint</span>
+            <span class="c1"># restriction on the remaining coefficients is unchanged.</span>
+            <span class="n">mod</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">y0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_sqrt_weights</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">exog_instr</span> <span class="o">=</span> <span class="n">DataFrame</span><span class="p">(</span>
+                <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+                <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">cols</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">mod</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">y0</span><span class="p">,</span> <span class="n">exog_instr</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
         <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
             <span class="c1"># A two-way clustered covariance that is not positive semi-definite</span>
             <span class="c1"># makes the test invalid below, which says so</span>
@@ -2217,7 +2277,7 @@
         <span class="n">df_denom</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">debiased</span><span class="p">:</span>
             <span class="n">stat</span> <span class="o">/=</span> <span class="n">ninstr</span>
-            <span class="n">df_denom</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">exog_instr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">df_denom</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">df_resid</span>
         <span class="n">null</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Coefficients on the endogenous variables are </span><span class="si">{</span><span class="n">value_arr</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="n">WaldTestStatistic</span><span class="p">(</span><span class="n">stat</span><span class="p">,</span> <span class="n">null</span><span class="p">,</span> <span class="n">ninstr</span><span class="p">,</span> <span class="n">df_denom</span><span class="o">=</span><span class="n">df_denom</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span></div>
 
@@ -2287,7 +2347,7 @@
         <span class="n">eps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wresids</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_zero_residuals</span><span class="p">(</span><span class="n">eps</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">_ZERO_RESIDUALS</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
-        <span class="n">u</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
+        <span class="n">u</span> <span class="o">=</span> <span class="n">eps</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_project_on_instruments</span><span class="p">(</span><span class="n">eps</span><span class="p">)</span>
         <span class="n">stat</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">u</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">u</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">eps</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">eps</span><span class="p">))</span><span class="o">.</span><span class="n">squeeze</span><span class="p">()</span>
         <span class="n">null</span> <span class="o">=</span> <span class="s2">"The model is not overidentified."</span>
 
@@ -2383,22 +2443,28 @@
             <span class="n">aug_exog</span> <span class="o">=</span> <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">assumed_exog</span><span class="p">]</span>
         <span class="n">ntested</span> <span class="o">=</span> <span class="n">assumed_exog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
-        <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv</span><span class="w"> </span><span class="kn">import</span> <span class="n">IV2SLS</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">linearmodels.iv.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">IV2SLS</span><span class="p">,</span> <span class="n">_Diagnostic2SLS</span>
 
-        <span class="n">mod</span> <span class="o">=</span> <span class="n">IV2SLS</span><span class="p">(</span>
+        <span class="n">jive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_jive_basis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">tsls</span> <span class="o">=</span> <span class="n">_Diagnostic2SLS</span> <span class="k">if</span> <span class="n">jive</span> <span class="k">else</span> <span class="n">IV2SLS</span>
+        <span class="n">mod</span> <span class="o">=</span> <span class="n">tsls</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">dependent</span><span class="p">,</span>
             <span class="n">aug_exog</span><span class="p">,</span>
             <span class="n">still_endog</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">instruments</span><span class="p">,</span>
             <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">e0</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span><span class="o">.</span><span class="n">wresids</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="kc">None</span><span class="p">]</span>
-
-        <span class="n">z2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span>
-        <span class="n">z1</span> <span class="o">=</span> <span class="n">c_</span><span class="p">[</span><span class="n">z2</span><span class="p">,</span> <span class="n">assumed_exog</span> <span class="o">*</span> <span class="n">w</span><span class="p">]</span>
-
-        <span class="n">e1</span> <span class="o">=</span> <span class="n">proj</span><span class="p">(</span><span class="n">e0</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
-        <span class="n">e2</span> <span class="o">=</span> <span class="n">proj</span><span class="p">(</span><span class="n">e2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span><span class="p">)</span>
+        <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"pinv"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"qr"</span> <span class="k">if</span> <span class="n">jive</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
+        <span class="n">e0</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span><span class="o">.</span><span class="n">wresids</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">jive</span><span class="p">:</span>
+            <span class="c1"># The auxiliary fit already factored [exog, assumed_exog, instruments].</span>
+            <span class="n">q</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">_qr_z_basis</span>
+            <span class="k">assert</span> <span class="n">q</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="n">e1</span> <span class="o">=</span> <span class="n">q</span> <span class="o">@</span> <span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">e0</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">z1</span> <span class="o">=</span> <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">assumed_exog</span> <span class="o">*</span> <span class="n">w</span><span class="p">]</span>
+            <span class="n">e1</span> <span class="o">=</span> <span class="n">proj</span><span class="p">(</span><span class="n">e0</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
+        <span class="n">e2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_project_on_instruments</span><span class="p">(</span><span class="n">e2</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">e0</span><span class="p">,</span> <span class="n">e1</span><span class="p">,</span> <span class="n">e2</span><span class="p">,</span> <span class="n">nobs</span><span class="p">,</span> <span class="n">nexog</span><span class="p">,</span> <span class="n">nendog</span><span class="p">,</span> <span class="n">ntested</span>
 
 <div class="viewcode-block" id="IVResults.durbin">
@@ -2609,7 +2675,8 @@
         <span class="n">name</span> <span class="o">=</span> <span class="s2">"Wooldridge's score test of exogeneity"</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_zero_residuals</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">InvalidTestStatistic</span><span class="p">(</span><span class="n">_ZERO_RESIDUALS</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
-        <span class="n">r</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
+        <span class="n">endog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="n">endog</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_project_on_instruments</span><span class="p">(</span><span class="n">endog</span><span class="p">)</span>
         <span class="n">r</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wx</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">ones</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">r</span> <span class="o">*</span> <span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">cov_type</span><span class="o">=</span><span class="s2">"unadjusted"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">stat</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">res</span><span class="o">.</span><span class="n">resid_ss</span>
@@ -2656,7 +2723,8 @@
         <span class="c1"># divided by the root weights since _OLS applies the weights again</span>
         <span class="c1"># when it forms its own weighted regressors.</span>
         <span class="n">method</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
-        <span class="n">r</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span> <span class="o">/</span> <span class="n">w</span>
+        <span class="n">endog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="p">(</span><span class="n">endog</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_project_on_instruments</span><span class="p">(</span><span class="n">endog</span><span class="p">))</span> <span class="o">/</span> <span class="n">w</span>
         <span class="n">augx</span> <span class="o">=</span> <span class="n">c_</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_x</span><span class="p">,</span> <span class="n">r</span><span class="p">]</span>
         <span class="n">mod</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">dependent</span><span class="p">,</span> <span class="n">augx</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">cov_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_type</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_config</span><span class="p">)</span>
@@ -2723,8 +2791,14 @@
 
         <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_sqrt_weights</span>
         <span class="n">method</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numerical_method</span>
-        <span class="n">endog_hat</span> <span class="o">=</span> <span class="n">proj</span><span class="p">(</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
-        <span class="n">q</span> <span class="o">=</span> <span class="n">instruments</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[:,</span> <span class="p">:</span> <span class="p">(</span><span class="n">ninstr</span> <span class="o">-</span> <span class="n">nendog</span><span class="p">)]</span> <span class="o">*</span> <span class="n">w</span>
+        <span class="n">endog_hat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_project_on_instruments</span><span class="p">(</span><span class="n">endog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">)</span>
+        <span class="n">basis</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_jive_basis</span>
+        <span class="k">if</span> <span class="n">basis</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># Unpivoted QR preserves the span of each prefix, including exog.</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">exog</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">q</span> <span class="o">=</span> <span class="n">basis</span><span class="p">[:,</span> <span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">ninstr</span> <span class="o">-</span> <span class="n">nendog</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">q</span> <span class="o">=</span> <span class="n">instruments</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[:,</span> <span class="p">:</span> <span class="p">(</span><span class="n">ninstr</span> <span class="o">-</span> <span class="n">nendog</span><span class="p">)]</span> <span class="o">*</span> <span class="n">w</span>
         <span class="n">q_res</span> <span class="o">=</span> <span class="n">annihilate</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">c_</span><span class="p">[</span><span class="n">exog</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="n">endog_hat</span><span class="p">],</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
         <span class="n">test_functions</span> <span class="o">=</span> <span class="n">q_res</span> <span class="o">*</span> <span class="n">eps</span>
         <span class="n">res</span> <span class="o">=</span> <span class="n">_OLS</span><span class="p">(</span><span class="n">ones</span><span class="p">((</span><span class="n">nobs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">test_functions</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>

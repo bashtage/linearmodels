@@ -19,7 +19,7 @@
     
   
       
-        <title>linearmodels.iv.model - linearmodels v7.2 (+297)</title>
+        <title>linearmodels.iv.model - linearmodels v7.2 (+299)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="linearmodels v7.2 (+297)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+297)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+297)
+            linearmodels v7.2 (+299)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="linearmodels v7.2 (+297)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+297)" data-md-component="logo">
+    <a href="../../../index.html" title="linearmodels v7.2 (+299)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+299)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+297)
+    linearmodels v7.2 (+299)
   </label>
   
     <div class="md-nav__source">
@@ -553,8 +553,10 @@
     <span class="n">eye</span><span class="p">,</span>
     <span class="n">finfo</span><span class="p">,</span>
     <span class="n">float64</span><span class="p">,</span>
+    <span class="n">frexp</span><span class="p">,</span>
     <span class="n">isfinite</span><span class="p">,</span>
     <span class="n">isscalar</span><span class="p">,</span>
+    <span class="n">ldexp</span><span class="p">,</span>
     <span class="n">logical_not</span><span class="p">,</span>
     <span class="n">nan</span><span class="p">,</span>
     <span class="n">ndarray</span><span class="p">,</span>
@@ -1090,16 +1092,31 @@
             <span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_wz</span><span class="p">,</span>
                 <span class="s2">"instruments [exog instruments]  do not have full column rank"</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_supports_qr</span><span class="p">,</span>
+                <span class="kc">True</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">)</span>
         <span class="c1"># The error that fit raises for a method that cannot estimate the model. The</span>
         <span class="c1"># model is only rejected here if no method can estimate it</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_rank_errors</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="c1"># The orthonormal basis of the weighted instruments, which fit uses with</span>
-        <span class="c1"># method="qr". Its first columns are a basis of the weighted exog</span>
+        <span class="c1"># method="qr" and in IVJIVE. Its first columns are a basis of the weighted exog</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_qr_z_basis</span><span class="p">:</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">keep_basis</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">is_instrument</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">:</span>
+            <span class="n">keep_basis</span> <span class="o">=</span> <span class="n">is_instrument</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_z_basis</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">is_instrument</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_supports_qr</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostic_qr</span><span class="p">:</span>
+                <span class="c1"># GMM and JIVE use the matrix_rank tolerance on unit-length</span>
+                <span class="c1"># instruments, including when they are first-stage regressors.</span>
+                <span class="c1"># Scale by powers of two first to avoid overflow and underflow.</span>
+                <span class="n">_</span><span class="p">,</span> <span class="n">exponent</span> <span class="o">=</span> <span class="n">frexp</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
+                <span class="n">tol</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">*</span> <span class="n">finfo</span><span class="p">(</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span>
+                <span class="n">_</span><span class="p">,</span> <span class="n">scaled_ok</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">rank_tests</span><span class="p">(</span>
+                    <span class="n">ldexp</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="o">-</span><span class="n">exponent</span><span class="p">),</span> <span class="n">tol</span><span class="p">,</span> <span class="n">basis</span><span class="o">=</span><span class="n">keep_basis</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">scaled_ok</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">keep_basis</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_qr_z_basis</span> <span class="o">=</span> <span class="n">basis</span>
+                <span class="k">continue</span>
             <span class="c1"># "qr" tests the columns scaled to unit length, so not their units</span>
             <span class="n">pinv_ok</span><span class="p">,</span> <span class="n">qr_ok</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">rank_tests</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">_RANK_TOLERANCE</span><span class="p">,</span> <span class="n">basis</span><span class="o">=</span><span class="n">keep_basis</span><span class="p">)</span>
             <span class="n">qr_ok</span> <span class="o">=</span> <span class="n">qr_ok</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_supports_qr</span>
@@ -1115,6 +1132,12 @@
 
     <span class="c1"># The k-class models can be estimated with method="qr"</span>
     <span class="n">_supports_qr</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># Auxiliary QR fits for models that use the matrix_rank tolerance</span>
+    <span class="n">_diagnostic_qr</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># Models that retain the orthonormal basis Q of the weighted instruments</span>
+    <span class="n">_keep_z_basis</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1"># Default numerical method used by _estimate_kappa</span>
+    <span class="n">_kappa_method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"pinv"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"pinv"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_drop_missing</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">BoolArray</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dependent</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">endog</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">instruments</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
@@ -1216,7 +1239,7 @@
         <span class="k">return</span> <span class="n">f_statistic</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">cov</span><span class="p">,</span> <span class="n">debiased</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">-</span> <span class="n">nvar</span><span class="p">,</span> <span class="n">const_loc</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_estimate_kappa</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"pinv"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"pinv"</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"pinv"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">linearmodels</span><span class="o">.</span><span class="n">typing</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Float64Array</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        The value of kappa in LIML, which is the same for any estimator</span>
@@ -1224,8 +1247,8 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        method : {"pinv", "qr"}, optional</span>
-<span class="sd">            The numerical method. The default is "pinv", which the models without</span>
-<span class="sd">            ``method`` use.</span>
+<span class="sd">            The numerical method. If None, uses the model's default ("qr" for</span>
+<span class="sd">            IVJIVE and "pinv" for the other models).</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1262,6 +1285,8 @@
 <span class="sd">        regressor when kappa is computed, which does not change kappa, so that the</span>
 <span class="sd">        rounding error is not used, see issue 823.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">method</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">method</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kappa_method</span>
         <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wz</span>
         <span class="n">is_exog</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_regressor_is_exog</span>
         <span class="n">e</span> <span class="o">=</span> <span class="n">c_</span><span class="p">[</span><span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">[:,</span> <span class="o">~</span><span class="n">is_exog</span><span class="p">]]</span>
@@ -1513,6 +1538,7 @@
         <span class="p">)</span>
 
     <span class="n">_supports_qr</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">_keep_z_basis</span> <span class="o">=</span> <span class="kc">True</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">estimate_parameters</span><span class="p">(</span>
@@ -3742,6 +3768,18 @@
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_FirstStageOLS</span><span class="p">(</span><span class="n">_OLS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""OLS for GMM and JIVE first-stage regressions."""</span>
+
+    <span class="n">_diagnostic_qr</span> <span class="o">=</span> <span class="kc">True</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_Diagnostic2SLS</span><span class="p">(</span><span class="n">IV2SLS</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Auxiliary 2SLS for Shea's R-squared and JIVE exogeneity tests."""</span>
+
+    <span class="n">_diagnostic_qr</span> <span class="o">=</span> <span class="kc">True</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_gmm_model_from_formula</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">IVGMM</span> <span class="o">|</span> <span class="n">IVGMMCUE</span><span class="p">],</span>
     <span class="n">formula</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -4065,6 +4103,9 @@
 <span class="sd">    &gt;&gt;&gt; res = mod.fit()</span>
 <span class="sd">    """</span>
 
+    <span class="n">_keep_z_basis</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">_kappa_method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"pinv"</span><span class="p">,</span> <span class="s2">"qr"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"qr"</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">dependent</span><span class="p">:</span> <span class="n">IVDataLike</span><span class="p">,</span>
@@ -4233,13 +4274,13 @@
         <span class="n">cov_type</span> <span class="o">=</span> <span class="n">lower_option</span><span class="p">(</span><span class="n">cov_type</span><span class="p">)</span>
         <span class="n">check_cov_config</span><span class="p">(</span><span class="n">cov_config</span><span class="p">,</span> <span class="n">cov_type</span><span class="p">,</span> <span class="n">_GMM_COV_KEYS</span><span class="p">,</span> <span class="n">KERNEL_LOOKUP</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_clusters</span><span class="p">(</span><span class="n">cov_config</span><span class="p">)</span>
-        <span class="n">wy</span><span class="p">,</span> <span class="n">wx</span><span class="p">,</span> <span class="n">wz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wz</span>
+        <span class="n">wy</span><span class="p">,</span> <span class="n">wx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wx</span>
 
-        <span class="c1"># The leverages and the first-stage predictions from an orthonormal</span>
-        <span class="c1"># basis of Z. This is much more accurate than forming (Z'Z)^{-1} when</span>
-        <span class="c1"># the instruments are highly correlated, which is common with many</span>
-        <span class="c1"># instruments</span>
-        <span class="n">q</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">qr</span><span class="p">(</span><span class="n">wz</span><span class="p">)</span>
+        <span class="c1"># The leverages and the first-stage predictions from the orthonormal</span>
+        <span class="c1"># basis of Z computed during input validation. This is much more</span>
+        <span class="c1"># accurate than forming (Z'Z)^{-1} when the instruments are highly</span>
+        <span class="c1"># correlated, which is common with many instruments</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"linearmodels.typing.data.Float64Array"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_qr_z_basis</span><span class="p">)</span>
         <span class="n">leverage</span> <span class="o">=</span> <span class="p">(</span><span class="n">q</span> <span class="o">*</span> <span class="n">q</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">npany</span><span class="p">(</span><span class="n">leverage</span> <span class="o">&gt;=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="mf">1e-10</span><span class="p">):</span>
             <span class="n">nbad</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">leverage</span> <span class="o">&gt;=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="mf">1e-10</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
