@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 7.2 - linearmodels v7.2 (+309)</title>
+        <title>Version 7.2 - linearmodels v7.2 (+312)</title>
       
     
 
@@ -91,7 +91,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="linearmodels v7.2 (+309)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+312)" class="md-header__button md-logo" aria-label="linearmodels v7.2 (+312)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            linearmodels v7.2 (+309)
+            linearmodels v7.2 (+312)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -197,10 +197,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="linearmodels v7.2 (+309)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+309)" data-md-component="logo">
+    <a href="../index.html" title="linearmodels v7.2 (+312)" class="md-nav__button md-logo" aria-label="linearmodels v7.2 (+312)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    linearmodels v7.2 (+309)
+    linearmodels v7.2 (+312)
   </label>
   
     <div class="md-nav__source">
@@ -830,6 +830,9 @@ used both variables (<a class="extlink-issue reference external" href="https://g
 when <code class="docutils literal notranslate"><span class="pre">variables</span></code> is a string. 7.1 listed its letters (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/937">GH937</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PanelData.demean</span></code> returns an array for <code class="docutils literal notranslate"><span class="pre">group=&quot;both&quot;</span></code> if <code class="docutils literal notranslate"><span class="pre">return_panel</span></code> is
 False. 7.1 ignored the option (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/933">GH933</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">kernel_optimal_bandwidth</span></code> converts integer observations to floating point
+before computing the autocovariances. Integer products and sums could overflow
+and give an incorrect bandwidth (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/981">GH981</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">kernel_weight_quadratic_spectral</span></code> returns a weight of 1 at lag 0 when the
 bandwidth is 0. 7.1 returned 0. The estimators are not affected, since they always
 give the contemporaneous term a weight of 1 (<a class="extlink-issue reference external" href="https://github.com/bashtage/linearmodels/issues/917">GH917</a>).</p></li>
