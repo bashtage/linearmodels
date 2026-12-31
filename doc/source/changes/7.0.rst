@@ -380,6 +380,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   group, which pulled the mean of a variable with missing values towards 0, and returned
   0 instead of NaN for a group without observed values. The models are not affected,
   since they drop the observations with missing values before estimation (:issue:`921`).
+- ``PanelData.time`` returns the observed time labels in time order, matching the time
+  axis of ``values3d`` and the order of ``time_ids``. Previously the labels followed
+  their first appearance in the input, so labelling the 3-d array with them could
+  attach values to the wrong periods. The time-group means, counts and dummy columns
+  follow the same time order.
 
 .. rubric:: Documentation and maintenance
 
