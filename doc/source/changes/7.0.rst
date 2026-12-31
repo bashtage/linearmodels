@@ -308,6 +308,12 @@ be added to 7.1. 7.2 also contains the fixes below.
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- ``IVJIVE`` now uses the QR decomposition of the weighted instruments to compute
+  the LIML kappa used in its ``anderson_rubin`` and ``basmann_f`` tests. ``IVGMM``,
+  ``IVGMMCUE`` and ``IVJIVE`` now check the rank of the weighted instruments after
+  scaling their columns to unit length, keeping the existing relative tolerance.
+  Their first-stage diagnostics and the exogeneity and overidentification tests
+  of ``IVJIVE`` also use QR to project onto the weighted instruments (:issue:`962`).
 - ``AbsorbingLS`` no longer reuses the absorbed variables of a model with other
   interactions. The key of its cache in 7.1 left out the interactions that have no
   continuous variables, so that a model could silently use the residuals of an earlier

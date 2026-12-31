@@ -253,18 +253,21 @@ def test_missing_weights_are_dropped_with_their_observations(name):
 
 
 # With weights over 600 orders of magnitude, a handful of the 120 observations carry
-# all of the weight, so that the weighted instruments of the IV models are rank
-# deficient. The models test the weighted columns, which the estimates use
-IV_MODELS = ["IV2SLS", "IVLIML", "IVGMM", "IVGMMCUE", "IVJIVE"]
+# all of the weight, leaving the weighted instruments with smallest-to-largest singular
+# value ratio ~2.64e-14 unscaled and ~4.20e-14 after scaling columns to unit length.
+# IV2SLS and IVLIML reject this in both "pinv" (< 120 * eps unscaled) and "qr"
+# (< 1e-9 scaled), whereas IVGMM, IVGMMCUE and IVJIVE scale the columns with the
+# 120 * eps tolerance (~2.66e-14) and accept it.
+IV_REJECTED_MANY_SCALES = ["IV2SLS", "IVLIML"]
 SCALED_CASES = [
     (name, kind)
     for name in MODELS
     for kind in EXTREME
-    if not (kind == "many scales" and name in IV_MODELS)
+    if not (kind == "many scales" and name in IV_REJECTED_MANY_SCALES)
 ]
 
 
-@pytest.mark.parametrize("name", IV_MODELS)
+@pytest.mark.parametrize("name", IV_REJECTED_MANY_SCALES)
 def test_weights_over_many_scales_leave_rank_deficient_instruments(name):
     with pytest.raises(
         ValueError, match=r"instruments .* do not have full column rank"

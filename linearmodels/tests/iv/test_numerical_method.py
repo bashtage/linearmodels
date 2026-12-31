@@ -41,7 +41,7 @@ import pytest
 from scipy.linalg import eigh, hadamard
 
 from linearmodels.formula import iv_2sls, iv_liml
-from linearmodels.iv import IV2SLS, IVGMM, IVLIML, AbsorbingLS
+from linearmodels.iv import IV2SLS, IVGMM, IVGMMCUE, IVJIVE, IVLIML, AbsorbingLS
 from linearmodels.iv._utility import annihilate, kclass_factors, orthonormal_basis, proj
 from linearmodels.iv.common import (
     cragg_donald,
@@ -275,6 +275,146 @@ def test_unscaled_rank_check_depends_on_the_units():
     with pytest.raises(ValueError, match=r'do not have full column rank.*method="qr"'):
         mod.fit(method="pinv")
     mod.fit(method="qr")
+
+
+@pytest.mark.parametrize("model", [IVGMM, IVGMMCUE, IVJIVE])
+@pytest.mark.parametrize("scale", [1e-14, 1e14])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_gmm_cue_and_jive_accept_badly_scaled_instruments(model, scale, weighted):
+    # GH 962: IVGMM, IVGMMCUE and IVJIVE scale columns to unit length before
+    # checking rank, so rescaling an instrument does not reject valid models.
+    y, exog, endog, instr = scaled_data()
+    weights = (
+        np.random.default_rng(7).uniform(0.3, 2.5, y.shape[0]) if weighted else None
+    )
+    base = model(y, exog, endog, instr, weights=weights).fit()
+    scaled_instr = instr * np.array([1.0, 1.0, scale])
+    res = model(y, exog, endog, scaled_instr, weights=weights).fit()
+    # IVGMMCUE minimizes via BFGS (gtol=1e-5); IVGMM and IVJIVE solve directly
+    tol = 1e-6 if model is IVGMMCUE else 1e-12
+    assert_allclose(res.params, base.params, rtol=tol, atol=tol)
+    assert_allclose(res.std_errors, base.std_errors, rtol=tol, atol=tol)
+    if model is IVJIVE:
+        assert_allclose(
+            res.anderson_rubin.stat, base.anderson_rubin.stat, rtol=1e-11, atol=1e-12
+        )
+        assert_allclose(res.basmann_f.stat, base.basmann_f.stat, rtol=1e-11, atol=1e-12)
+    else:
+        assert_allclose(res.j_stat.stat, base.j_stat.stat, rtol=1e-11, atol=1e-12)
+        assert_allclose(
+            res.centered_j_stat.stat, base.centered_j_stat.stat, rtol=1e-11, atol=1e-12
+        )
+
+
+@pytest.mark.parametrize("model", [IVGMM, IVGMMCUE, IVJIVE])
+@pytest.mark.parametrize("scale", [1e-14, 1e14])
+@pytest.mark.parametrize("cov_type", ["robust", "unadjusted"])
+def test_first_stage_with_badly_scaled_instruments(model, scale, cov_type):
+    y, exog, endog, instr = scaled_data()
+    weights = np.random.default_rng(7).uniform(0.3, 2.5, len(y))
+    units = np.array([1.0, 1.0, scale])
+    ref = (
+        IV2SLS(y, exog, endog, instr, weights=weights)
+        .fit(method="qr", cov_type=cov_type)
+        .first_stage
+    )
+    stage = (
+        model(y, exog, endog, instr * units, weights=weights)
+        .fit(cov_type=cov_type)
+        .first_stage
+    )
+    pd.testing.assert_frame_equal(
+        stage.diagnostics, ref.diagnostics, rtol=1e-10, atol=1e-12
+    )
+    assert_allclose(stage.cragg_donald.stat, ref.cragg_donald.stat, rtol=1e-10)
+    assert_allclose(stage.kleibergen_paap.stat, ref.kleibergen_paap.stat, rtol=1e-10)
+    assert_allclose(stage.kleibergen_paap_f, ref.kleibergen_paap_f, rtol=1e-10)
+    # The individual regressions report coefficients in the original units.
+    for name, result in stage.individual.items():
+        expected = ref.individual[name]
+        assert_allclose(
+            result.params.iloc[-3:] * units, expected.params.iloc[-3:], rtol=1e-11
+        )
+        assert_allclose(
+            result.std_errors.iloc[-3:] * units,
+            expected.std_errors.iloc[-3:],
+            rtol=1e-11,
+        )
+
+
+@pytest.mark.parametrize("model", [IVGMM, IVGMMCUE, IVJIVE])
+def test_gmm_cue_and_jive_keep_unscaled_regressor_rank_check(model):
+    # GH 962 changes only the instrument check. In particular, CUE can fail
+    # to optimize when the regressors are on very different scales.
+    y, exog, endog, instr = scaled_data()
+    with pytest.raises(ValueError, match="regressors"):
+        model(y, exog * [1.0, 1e14, 1.0], endog, instr)
+    with pytest.raises(ValueError, match="regressors"):
+        model(y, exog, endog * [1.0, 1e14], instr)
+
+
+@pytest.mark.parametrize("model", [IVGMM, IVGMMCUE, IVJIVE])
+def test_gmm_cue_and_jive_keep_matrix_rank_tolerance_on_scaled_columns(model):
+    # Nearly collinear instruments with scaled condition number ~1e10 are
+    # rejected by method="qr" (1e-9 threshold) but still accepted by IVGMM,
+    # IVGMMCUE and IVJIVE (which keep the max(nobs, nvar) * eps tolerance).
+    y, exog, endog, instr = hadamard_data(2.0**-10)
+    near_collinear = instr.copy()
+    near_collinear[:, 1] = near_collinear[:, 0] + 2.0**-33 * hadamard(NOBS)[:, 7]
+    with pytest.raises(ValueError, match=r"instruments .* collinear"):
+        IV2SLS(y, exog, endog, near_collinear).fit(method="qr")
+    mod = model(y, exog, endog, near_collinear)
+    if model is IVJIVE:
+        res = mod.fit()
+        assert np.all(np.isfinite(res.params))
+        # The auxiliary regressions must not impose the 1e-9 cutoff either.
+        stage = res.first_stage
+        diagnostics = stage.diagnostics
+        assert_allclose(diagnostics["partial.rsquared"], 0.5, atol=1e-10, rtol=0)
+        # The two instruments span the same space as h2 and h7.
+        orthogonal = hadamard(NOBS)[:, [2, 7]].astype(float)
+        ref = IV2SLS(y, exog, endog, orthogonal).fit(method="qr").first_stage
+        assert_allclose(diagnostics["f.stat"], ref.diagnostics["f.stat"], rtol=1e-9)
+        assert_allclose(stage.cragg_donald.stat, ref.cragg_donald.stat, rtol=1e-9)
+    elif model is IVGMM:
+        k = mod._wz.shape[1]
+        res = mod.fit(initial_weight=np.eye(k), iter_limit=1)
+        assert np.all(np.isfinite(res.params))
+
+
+@pytest.mark.parametrize("model", [IVGMM, IVGMMCUE, IVJIVE])
+def test_gmm_cue_and_jive_reject_rank_deficient_inputs(model):
+    y, exog, endog, instr = scaled_data()
+    # Exact duplicate instrument even on a different scale
+    dup = np.column_stack([instr, 1e14 * instr[:, 0]])
+    with pytest.raises(ValueError, match="instruments"):
+        model(y, exog, endog, dup)
+    # Zero instrument column
+    zero = instr.copy()
+    zero[:, 1] = 0.0
+    with pytest.raises(ValueError, match="instruments"):
+        model(y, exog, endog, zero)
+    # Exact duplicate regressor even on a different scale
+    with pytest.raises(ValueError, match="regressors"):
+        model(y, exog, np.column_stack([endog[:, :1], 1e14 * exog[:, 1]]), instr)
+    # Five regressors and six instruments, including the exogenous regressors
+    with pytest.raises(ValueError, match="regressors"):
+        model(y[:4], exog[:4], endog[:4], instr[:4])
+    with pytest.raises(ValueError, match="instruments"):
+        model(y[:5], exog[:5], endog[:5], instr[:5])
+    # Rank deficiency induced by weights on the heavy rows
+    rng = np.random.default_rng(19)
+    nobs = 100
+    heavy = np.arange(nobs) < 20
+    z1 = rng.standard_normal(nobs)
+    z2 = np.where(heavy, z1, z1 + rng.standard_normal(nobs))
+    endog_w = z1 + rng.standard_normal(nobs)
+    y_w = 1 + endog_w + rng.standard_normal(nobs)
+    weights = np.where(heavy, 1.0, 1e-40)
+    with pytest.raises(ValueError, match="instruments"):
+        model(
+            y_w, np.ones((nobs, 1)), endog_w, np.column_stack([z1, z2]), weights=weights
+        )
 
 
 def weighted_collinear_data():

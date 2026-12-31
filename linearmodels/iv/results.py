@@ -17,6 +17,7 @@ from numpy import (
     asarray,
     c_,
     diag,
+    divide,
     empty,
     errstate,
     isfinite,
@@ -38,7 +39,7 @@ from statsmodels.iolib.table import default_txt_fmt
 
 import linearmodels
 from linearmodels.iv._tf import _tf_critical_value
-from linearmodels.iv._utility import annihilate, proj, resolve_method
+from linearmodels.iv._utility import annihilate, orthonormal_basis, proj, resolve_method
 from linearmodels.iv.common import _kleibergen_paap, cragg_donald, cragg_donald_f
 from linearmodels.iv.covariance import (
     ClusteredCovariance,
@@ -750,7 +751,8 @@ class OLSResults(_LSModelResultsBase):
         Numerical method used to compute the estimates, "pinv" or "qr".
 
         The ``method`` of ``fit`` of IV2SLS and IVLIML, which the diagnostics of the
-        results also use. IVGMM, IVGMMCUE and IVJIVE always use "pinv".
+        results also use. IVGMM, IVGMMCUE and IVJIVE report "pinv" but use QR
+        for the first stage with the same rank tolerance as the model.
         """
         return self._numerical_method
 
@@ -880,6 +882,8 @@ class FirstStageResults(_SummaryStr):
         .. versionadded:: 7.2
     """
 
+    _scaled_model: linearmodels.iv.model._IVModelBase | None = None
+
     def __init__(
         self,
         dep: IVData,
@@ -903,6 +907,26 @@ class FirstStageResults(_SummaryStr):
         self._cov_type = cov_type
         self._cov_config = cov_config
 
+    @cached_property
+    def _diagnostic_instruments(self) -> IVData:
+        """Instruments for statistics that depend only on their span given exog."""
+        model = self._scaled_model
+        if model is None or not self.instr.shape[1]:
+            return self.instr
+        # The last columns of Q span the weighted instruments after partialling
+        # out exog. Use them for the joint Wald test and the rank tests so the
+        # cross products do not square the condition number of the instruments.
+        q = model._qr_z_basis
+        if q is None:
+            q = orthonormal_basis(model._wz)
+        q = q[:, self.exog.shape[1] :]
+        # The auxiliary regressions apply the weights themselves.
+        w = model._sqrt_weights
+        z = divide(q, w, out=zeros(q.shape), where=w > 0)
+        return IVData(
+            DataFrame(z, columns=self.instr.cols, index=self.instr.pandas.index)
+        )
+
     def _weighted_arrays(
         self,
     ) -> tuple[
@@ -913,7 +937,7 @@ class FirstStageResults(_SummaryStr):
         """Weighted endogenous, instrument and exogenous arrays."""
         w = sqrt(self.weights.ndarray)
         endog = w * self.endog.ndarray.astype(float, copy=False)
-        instr = w * self.instr.ndarray.astype(float, copy=False)
+        instr = w * self._diagnostic_instruments.ndarray.astype(float, copy=False)
         exog = w * self.exog.ndarray.astype(float, copy=False)
         return endog, instr, exog
 
@@ -1156,15 +1180,20 @@ class FirstStageResults(_SummaryStr):
         robust to heteroskedasticity, for example ``ivreg`` in R, reports the
         Wald statistic divided by :math:`q`.
         """
-        from linearmodels.iv.model import _OLS, IV2SLS
+        from linearmodels.iv.model import _OLS, IV2SLS, _Diagnostic2SLS, _FirstStageOLS
 
-        endog, exog, instr, weights = self.endog, self.exog, self.instr, self.weights
+        ols = _FirstStageOLS if self._scaled_model is not None else _OLS
+        tsls = _Diagnostic2SLS if self._scaled_model is not None else IV2SLS
+        endog, exog, weights = self.endog, self.exog, self.weights
+        instr = self._diagnostic_instruments
         w = sqrt(weights.ndarray)
         z = w * instr.ndarray.astype(float, copy=False)
         nz = z.shape[1]
         x = w * exog.ndarray.astype(float, copy=False)
         ez = annihilate(z, x, method=self._numerical_method)
-        individual_results = self.individual
+        individual_results = (
+            self.individual if instr is self.instr else self._individual(instr)
+        )
         out_df = DataFrame(
             index=["rsquared", "partial.rsquared", "f.stat", "f.pval", "f.dist"],
             columns=[],
@@ -1174,7 +1203,7 @@ class FirstStageResults(_SummaryStr):
             #  https://github.com/pandas-dev/pandas-stubs/issues/97
             y = w * endog.pandas[[col]].to_numpy()
             ey = annihilate(y, x, method=self._numerical_method)
-            partial = _OLS(ey, ez).fit(
+            partial = ols(ey, ez).fit(
                 cov_type=self._cov_type,
                 method=self._numerical_method,
                 **self._cov_config,
@@ -1209,10 +1238,10 @@ class FirstStageResults(_SummaryStr):
 
         dep = self.dep
         method = self._numerical_method
-        r2sls = IV2SLS(dep, exog, endog, instr, weights=weights).fit(
+        r2sls = tsls(dep, exog, endog, instr, weights=weights).fit(
             cov_type="unadjusted", method=method
         )
-        rols = _OLS(dep, self._reg, weights=weights).fit(
+        rols = ols(dep, self._reg, weights=weights).fit(
             cov_type="unadjusted", method=method
         )
         shea = (rols.std_errors / r2sls.std_errors) ** 2
@@ -1247,16 +1276,21 @@ class FirstStageResults(_SummaryStr):
             Dictionary containing first stage estimation results. Keys are
             the variable names of the endogenous regressors.
         """
-        from linearmodels.iv.model import _OLS
+        return self._individual(self.instr)
 
+    def _individual(self, instr: IVData) -> dict[str, OLSResults]:
+        """Fit the first stage in the supplied instrument coordinates."""
+        from linearmodels.iv.model import _OLS, _FirstStageOLS
+
+        ols = _FirstStageOLS if self._scaled_model is not None else _OLS
         exog_instr = DataFrame(
-            c_[self.exog.ndarray, self.instr.ndarray],
-            columns=self.exog.cols + self.instr.cols,
+            c_[self.exog.ndarray, instr.ndarray],
+            columns=self.exog.cols + instr.cols,
         )
         res: dict[str, OLSResults] = {}
         for col in self.endog.pandas:
             dep = self.endog.pandas[col]
-            mod = _OLS(dep, exog_instr, weights=self.weights.ndarray)
+            mod = ols(dep, exog_instr, weights=self.weights.ndarray)
             res[str(col)] = mod.fit(
                 cov_type=self._cov_type,
                 method=self._numerical_method,
@@ -1365,7 +1399,10 @@ class _CommonIVResults(OLSResults):
         FirstStageResults
             Object containing results for diagnosing instrument relevance issues.
         """
-        return FirstStageResults(
+        # The GMM and JIVE instrument check scales columns like QR, but uses
+        # the matrix_rank tolerance instead of the stricter k-class cutoff.
+        scaled_rank = not self.model._supports_qr
+        stage = FirstStageResults(
             self.model.dependent,
             self.model.exog,
             self.model.endog,
@@ -1373,8 +1410,11 @@ class _CommonIVResults(OLSResults):
             self.model.weights,
             self._cov_type,
             self._cov_config,
-            method=self._numerical_method,
+            method="qr" if scaled_rank else self._numerical_method,
         )
+        if scaled_rank:
+            stage._scaled_model = self.model
+        return stage
 
 
 class IVResults(_CommonIVResults):
@@ -1394,6 +1434,20 @@ class IVResults(_CommonIVResults):
     ) -> None:
         super().__init__(results, model)
         self._kappa = results.get("kappa", 1)
+
+    @property
+    def _jive_basis(self) -> linearmodels.typing.data.Float64Array | None:
+        """Weighted instrument basis for JIVE. K-class tests use the fit method."""
+        return None if self.model._supports_qr else self.model._qr_z_basis
+
+    def _project_on_instruments(
+        self, y: linearmodels.typing.data.Float64Array
+    ) -> linearmodels.typing.data.Float64Array:
+        """Project weighted data on the weighted exogenous variables and instruments."""
+        q = self._jive_basis
+        if q is not None:
+            return q @ (q.T @ y)
+        return proj(y, self.model._wz, method=self._numerical_method)
 
     def tf_conf_int(self, level: float = 0.95) -> DataFrame:
         """
@@ -1615,11 +1669,17 @@ class IVResults(_CommonIVResults):
         y0 = (
             self.model.dependent.ndarray - self.model.endog.ndarray @ value_arr[:, None]
         )
-        exog_instr = DataFrame(
-            c_[self.model.exog.ndarray, self.model.instruments.ndarray],
-            columns=self.model.exog.cols + self.model.instruments.cols,
-        )
-        mod = _OLS(y0, exog_instr, weights=self.model.weights)
+        q = self._jive_basis
+        if q is not None:
+            # The first columns of Q span the weighted exog, so the joint
+            # restriction on the remaining coefficients is unchanged.
+            mod = _OLS(y0 * self.model._sqrt_weights, q)
+        else:
+            exog_instr = DataFrame(
+                c_[self.model.exog.ndarray, self.model.instruments.ndarray],
+                columns=self.model.exog.cols + self.model.instruments.cols,
+            )
+            mod = _OLS(y0, exog_instr, weights=self.model.weights)
         with warnings.catch_warnings():
             # A two-way clustered covariance that is not positive semi-definite
             # makes the test invalid below, which says so
@@ -1654,7 +1714,7 @@ class IVResults(_CommonIVResults):
         df_denom = None
         if self.debiased:
             stat /= ninstr
-            df_denom = self.nobs - exog_instr.shape[1]
+            df_denom = res.df_resid
         null = f"Coefficients on the endogenous variables are {value_arr.tolist()}"
         return WaldTestStatistic(stat, null, ninstr, df_denom=df_denom, name=name)
 
@@ -1721,7 +1781,7 @@ class IVResults(_CommonIVResults):
         eps = self.wresids.to_numpy()[:, None]
         if self._has_zero_residuals(eps):
             return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
-        u = annihilate(eps, self.model._wz, method=self._numerical_method)
+        u = eps - self._project_on_instruments(eps)
         stat = nobs * (1 - (u.T @ u) / (eps.T @ eps)).squeeze()
         null = "The model is not overidentified."
 
@@ -1813,22 +1873,28 @@ class IVResults(_CommonIVResults):
             aug_exog = c_[self.model.exog.ndarray, assumed_exog]
         ntested = assumed_exog.shape[1]
 
-        from linearmodels.iv import IV2SLS
+        from linearmodels.iv.model import IV2SLS, _Diagnostic2SLS
 
-        mod = IV2SLS(
+        jive = self._jive_basis is not None
+        tsls = _Diagnostic2SLS if jive else IV2SLS
+        mod = tsls(
             self.model.dependent,
             aug_exog,
             still_endog,
             self.model.instruments,
             weights=self.model.weights,
         )
-        e0 = mod.fit(method=self._numerical_method).wresids.to_numpy()[:, None]
-
-        z2 = self.model._wz
-        z1 = c_[z2, assumed_exog * w]
-
-        e1 = proj(e0, z1, method=self._numerical_method)
-        e2 = proj(e2, z2, method=self._numerical_method)
+        method: Literal["pinv", "qr"] = "qr" if jive else self._numerical_method
+        e0 = mod.fit(method=method).wresids.to_numpy()[:, None]
+        if jive:
+            # The auxiliary fit already factored [exog, assumed_exog, instruments].
+            q = mod._qr_z_basis
+            assert q is not None
+            e1 = q @ (q.T @ e0)
+        else:
+            z1 = c_[self.model._wz, assumed_exog * w]
+            e1 = proj(e0, z1, method=method)
+        e2 = self._project_on_instruments(e2)
         return e0, e1, e2, nobs, nexog, nendog, ntested
 
     def durbin(self, variables: str | list[str] | None = None) -> WaldTestStatistic:
@@ -2031,7 +2097,8 @@ class IVResults(_CommonIVResults):
         name = "Wooldridge's score test of exogeneity"
         if self._has_zero_residuals(e):
             return InvalidTestStatistic(_ZERO_RESIDUALS, name=name)
-        r = annihilate(self.model.endog.ndarray * w, self.model._wz, method=method)
+        endog = self.model.endog.ndarray * w
+        r = endog - self._project_on_instruments(endog)
         r = annihilate(r, self.model._wx, method=method)
         res = _OLS(ones((nobs, 1)), r * e).fit(cov_type="unadjusted", method=method)
         stat = res.nobs - res.resid_ss
@@ -2075,7 +2142,8 @@ class IVResults(_CommonIVResults):
         # divided by the root weights since _OLS applies the weights again
         # when it forms its own weighted regressors.
         method = self._numerical_method
-        r = annihilate(self.model.endog.ndarray * w, self.model._wz, method=method) / w
+        endog = self.model.endog.ndarray * w
+        r = (endog - self._project_on_instruments(endog)) / w
         augx = c_[self.model._x, r]
         mod = _OLS(self.model.dependent, augx, weights=self.model.weights)
         res = mod.fit(cov_type=self.cov_type, method=method, **self.cov_config)
@@ -2139,8 +2207,14 @@ class IVResults(_CommonIVResults):
 
         w = self.model._sqrt_weights
         method = self._numerical_method
-        endog_hat = proj(endog.ndarray * w, self.model._wz, method=method)
-        q = instruments.ndarray[:, : (ninstr - nendog)] * w
+        endog_hat = self._project_on_instruments(endog.ndarray * w)
+        basis = self._jive_basis
+        if basis is not None:
+            # Unpivoted QR preserves the span of each prefix, including exog.
+            start = exog.shape[1]
+            q = basis[:, start : start + ninstr - nendog]
+        else:
+            q = instruments.ndarray[:, : (ninstr - nendog)] * w
         q_res = annihilate(q, c_[exog.ndarray * w, endog_hat], method=method)
         test_functions = q_res * eps
         res = _OLS(ones((nobs, 1)), test_functions).fit(
