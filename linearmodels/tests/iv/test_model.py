@@ -755,3 +755,65 @@ def test_weights_nan_weight_drops_observation():
     assert mod._wy is mod._y
     assert mod._wx is mod._x
     assert mod._wz is mod._z
+
+
+@pytest.mark.parametrize("model", UNIT_WEIGHT_MODELS)
+def test_model_shares_storage_with_combined_arrays(model):
+    # GH 607: exog/endog share storage with _x and instruments share storage with _z
+    rng = np.random.default_rng(12345)
+    n = 200
+    dep = rng.standard_normal((n, 1)).astype(np.float32)
+    exog = rng.standard_normal((n, 5)).astype(np.float32)
+    endog = rng.standard_normal((n, 2)).astype(np.float32)
+    instr = rng.standard_normal((n, 3)).astype(np.float32)
+
+    mod = model(dep, exog, endog, instr)
+    assert np.shares_memory(mod.exog.ndarray, mod._x)
+    assert np.shares_memory(mod.exog.pandas.to_numpy(copy=False), mod._x)
+    assert np.shares_memory(mod.endog.ndarray, mod._x)
+    assert np.shares_memory(mod.instruments.ndarray, mod._z)
+    assert_allclose(mod.exog.ndarray, exog.astype(np.float64), rtol=1e-12)
+    assert_allclose(mod.endog.ndarray, endog.astype(np.float64), rtol=1e-12)
+    assert_allclose(mod.instruments.ndarray, instr.astype(np.float64), rtol=1e-12)
+
+
+def test_model_empty_side_does_not_copy():
+    # GH 607: when endog/instruments or exog are absent, _x and _z alias directly
+    rng = np.random.default_rng(12345)
+    n = 100
+    dep = rng.standard_normal((n, 1))
+    exog = rng.standard_normal((n, 4))
+    endog = rng.standard_normal((n, 1))
+    instr = rng.standard_normal((n, 2))
+
+    ols_mod = IV2SLS(dep, exog, None, None)
+    assert ols_mod._x is ols_mod.exog.ndarray
+    assert ols_mod._z is ols_mod.exog.ndarray
+
+    no_exog_mod = IV2SLS(dep, None, endog, instr)
+    assert no_exog_mod._x is no_exog_mod.endog.ndarray
+    assert no_exog_mod._z is no_exog_mod.instruments.ndarray
+
+
+def test_iv2sls_float32_memory_bounded():
+    # GH 607: eliminating duplicate copies in IVData and _x/_z keeps retained
+    # memory well below the prior ~10x float32 input size
+    import tracemalloc  # noqa: PLC0415
+
+    rng = np.random.default_rng(12345)
+    n, k = 2000, 300
+    dep = rng.standard_normal((n, 1)).astype(np.float32)
+    exog = rng.standard_normal((n, k)).astype(np.float32)
+    endog = rng.standard_normal((n, 1)).astype(np.float32)
+    instr = rng.standard_normal((n, 2)).astype(np.float32)
+    data_bytes = dep.nbytes + exog.nbytes + endog.nbytes + instr.nbytes
+
+    tracemalloc.start()
+    try:
+        mod = IV2SLS(dep, exog, endog, instr)
+        current, _ = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert mod._x.dtype == np.float64
+    assert current < 7.5 * data_bytes

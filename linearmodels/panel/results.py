@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from linearmodels.compat.scipy import csr_array
 from linearmodels.compat.statsmodels import Summary
 
 from collections.abc import Mapping
@@ -12,8 +13,10 @@ import warnings
 
 from formulaic.utils.context import capture_context
 import numpy as np
-from pandas import DataFrame, Series, concat
+from pandas import DataFrame, Series, concat, factorize
 from scipy import stats
+from scipy.sparse import hstack as sp_hstack
+from scipy.sparse.linalg import lsqr
 from statsmodels.iolib.summary import SimpleTable, fmt_2cols, fmt_params
 
 from linearmodels.iv.results import default_txt_fmt, stub_concat, table_concat
@@ -691,9 +694,11 @@ class PanelResults(_SummaryStr):
         -----
         The combined effect of all of the effects in the model, in one column.
         It is the sum of the entity, time and other effects of each
-        observation. The effects are not available separately.
-        See :ref:`panel-estimated-effects` for how to recover the entity and
-        time effects of a model that has both.
+        observation. For ``PanelOLS`` models, use
+        ``PanelEffectsResults.separate_effects`` to decompose the combined
+        effect into one column per included effect. See
+        :ref:`panel-estimated-effects` for details on identification and
+        normalization.
 
         The estimated effects have no standard errors or any other inference.
         They are not estimated consistently when the number of time periods is
@@ -1252,6 +1257,87 @@ class PanelEffectsResults(PanelResults):
                 oe = self.model._other_effect_cats.dataframe
                 effects.extend(["Other Effect (" + str(c) + ")" for c in oe])
         return effects
+
+    @cached_property
+    def separate_effects(self) -> DataFrame:
+        """
+        Estimated effects decomposed into one column per included effect.
+
+        .. versionadded:: 7.2
+
+        Notes
+        -----
+        Each column gives the estimated effect for one effect dimension
+        (``"entity"``, ``"time"``, or the column name of each included
+        ``other_effects`` variable), aligned to the estimation sample index.
+        The sum of the columns equals ``estimated_effects``.
+
+        When two effects are included, the combined effect is decomposed by
+        solving the sparse least-squares system of effect indicators for the
+        minimum-norm solution. Because two additive effects are only identified
+        up to an additive constant within each connected component of the
+        effect groups, individual effect levels depend on normalization, while
+        differences within each effect (and the sum across effects) are
+        invariant.
+
+        When the model includes a single effect, the single column equals
+        ``estimated_effects``. When the model includes no effects, an empty
+        ``DataFrame`` with the estimation index is returned.
+        """
+        names: list[Any] = []
+        codes_list: list[linearmodels.typing.data.Int64Array] = []
+        if self._entity_effect:
+            names.append("entity")
+            codes_list.append(
+                np.asarray(self.model.dependent.entity_ids, dtype=np.int64).ravel()
+            )
+        if self._time_effect:
+            names.append("time")
+            codes_list.append(
+                np.asarray(self.model.dependent.time_ids, dtype=np.int64).ravel()
+            )
+        if self._other_effect:
+            oe = self.model._other_effect_cats.dataframe
+            for col in oe:
+                col_name: Any = col
+                if col_name in names:
+                    col_name = f"other_{col_name}"
+                names.append(col_name)
+                codes_list.append(np.asarray(oe[col], dtype=np.int64).ravel())
+
+        if not names:
+            return DataFrame(index=self._index, dtype=float)
+
+        combined = self._effects.iloc[:, 0].to_numpy(dtype=float)
+        if len(names) == 1:
+            return DataFrame(combined, index=self._index, columns=names)
+
+        nobs = combined.shape[0]
+        row_idx = np.arange(nobs)
+        blocks = []
+        reindexed: list[linearmodels.typing.data.Int64Array] = []
+        counts: list[int] = []
+        for raw_codes in codes_list:
+            factor_codes, uniques = factorize(raw_codes, sort=False)
+            k = len(uniques)
+            reindexed.append(np.asarray(factor_codes, dtype=np.int64))
+            counts.append(k)
+            blocks.append(
+                csr_array((np.ones(nobs), (row_idx, factor_codes)), shape=(nobs, k))
+            )
+
+        design = sp_hstack(blocks, format="csr")
+        iter_lim = max(10000, 2 * design.shape[1])
+        solution = lsqr(design, combined, atol=1e-14, btol=1e-14, iter_lim=iter_lim)[0]
+
+        data = {}
+        offset = 0
+        for name, factor_codes, k in zip(names, reindexed, counts, strict=True):
+            level_vals = solution[offset : offset + k]
+            data[name] = level_vals[factor_codes]
+            offset += k
+
+        return DataFrame(data, index=self._index, columns=names)
 
     @property
     def other_info(self) -> DataFrame | None:

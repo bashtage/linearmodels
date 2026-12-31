@@ -4,8 +4,22 @@ Covariance estimators for linear factor models.
 
 from __future__ import annotations
 
-from numpy import empty, errstate, isfinite, ndarray, zeros_like
-from numpy.linalg import inv
+from numpy import (
+    arange,
+    empty,
+    errstate,
+    eye,
+    isfinite,
+    ix_,
+    kron,
+    max as np_max,
+    ndarray,
+    outer,
+    setdiff1d,
+    zeros,
+    zeros_like,
+)
+from numpy.linalg import inv, solve
 
 from linearmodels.iv.covariance import (
     KERNEL_LOOKUP,
@@ -376,6 +390,196 @@ class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
         out = self._kernel_cov(xe)
 
         return (out + out.T) / 2
+
+
+class ShankenCovariance:
+    r"""
+    Shanken (1992) corrected covariance estimator for two-pass factor models.
+
+    .. versionadded:: 7.2
+
+    Parameters
+    ----------
+    eps : ndarray
+        First-stage time-series regression residuals (nobs by nportfolio).
+    factors : ndarray
+        Factor observations (nobs by nfactor).
+    betas : ndarray
+        Second-stage regressors (nportfolio by nfactor, or nportfolio by
+        nfactor + 1 with a leading column of ones if ``risk_free`` is True).
+    lam : ndarray
+        Estimated risk premia (nfactor by 1, or nfactor + 1 by 1 if
+        ``risk_free`` is True).
+    sigma_inv : ndarray
+        Inverse of the second-stage weighting covariance (nportfolio by
+        nportfolio). Identity for OLS.
+    risk_free : bool, optional
+        Flag indicating whether the risk-free rate is estimated. The default is
+        False.
+    debiased : bool, optional
+        Flag indicating to use a debiased estimator. The default is False.
+    df : int, optional
+        Degree of freedom value to use if debiasing. The default is 0.
+
+    Notes
+    -----
+    Computes the classical homoskedastic i.i.d. Shanken (1992) errors-in-variables
+    corrected covariance matrix for two-pass linear factor models under the null
+    of correct specification. With :math:`c = \hat{\lambda}_f^\prime
+    \hat{\Sigma}_f^{-1} \hat{\lambda}_f`, :math:`A = (\hat{\beta}_c^\prime
+    \Sigma^{-1} \hat{\beta}_c)^{-1} \hat{\beta}_c^\prime \Sigma^{-1}` and
+    :math:`M = I_N - \hat{\beta}_c A`,
+
+    .. math::
+
+       \widehat{\mathrm{Cov}}(\hat{\lambda}) &= \frac{1}{T - df}
+           \left[(1 + c) A \hat{\Sigma}_\epsilon A^\prime + \tilde{\Sigma}_f\right] \\
+       \widehat{\mathrm{Cov}}(\hat{\alpha}) &= \frac{1}{T - df}
+           (1 + c) M \hat{\Sigma}_\epsilon M^\prime
+
+    where :math:`\tilde{\Sigma}_f = \hat{\Sigma}_f` if ``risk_free`` is False and
+    :math:`\mathrm{diag}(0, \hat{\Sigma}_f)` if ``risk_free`` is True.
+
+    References
+    ----------
+    Shanken, J. (1992). On the Estimation of Beta-Pricing Models. Review of
+    Financial Studies, 5(1), 1-33.
+    """
+
+    def __init__(
+        self,
+        eps: linearmodels.typing.data.Float64Array,
+        factors: linearmodels.typing.data.Float64Array,
+        betas: linearmodels.typing.data.Float64Array,
+        lam: linearmodels.typing.data.Float64Array,
+        *,
+        sigma_inv: linearmodels.typing.data.Float64Array,
+        risk_free: bool = False,
+        debiased: bool = False,
+        df: int = 0,
+    ) -> None:
+        self._eps = eps
+        self._factors = factors
+        self._betas = betas
+        self._lam = lam
+        self._sigma_inv = sigma_inv
+        self._risk_free = bool(risk_free)
+        self._debiased = bool(debiased)
+        self._df = int(df)
+        self._shanken_factor: float | None = None
+        self._cov: linearmodels.typing.data.Float64Array | None = None
+
+    def __str__(self) -> str:
+        return self.__class__.__name__
+
+    def __repr__(self) -> str:
+        return self.__str__() + f", id: {hex(id(self))}"
+
+    @property
+    def config(self) -> dict[str, str | float]:
+        """Configuration of the covariance estimator."""
+        return {"type": self.__class__.__name__}
+
+    @property
+    def _scale(self) -> float:
+        """The inverse of the number of observations, less df if debiased."""
+        nobs = self._eps.shape[0]
+        return 1.0 / (nobs - int(self._debiased) * self._df)
+
+    def _compute(self) -> None:
+        eps = self._eps
+        f = self._factors
+        bc = self._betas
+        lam = self._lam
+        w = self._sigma_inv
+        nobs, nport = eps.shape
+        nf = f.shape[1]
+        nrf = int(self._risk_free)
+        lam_f = lam[nrf:]
+
+        sigma_eps = (eps.T @ eps) / nobs
+        sigma_eps = (sigma_eps + sigma_eps.T) / 2
+
+        fe = f - f.mean(0)[None, :]
+        f_scale = np_max(abs(fe), axis=0)
+        fe_s = fe / f_scale
+        sigma_f_s = (fe_s.T @ fe_s) / nobs
+        sigma_f_s = (sigma_f_s + sigma_f_s.T) / 2
+        sigma_f = sigma_f_s * outer(f_scale, f_scale)
+        sigma_f_inv = inv(sigma_f_s) / outer(f_scale, f_scale)
+
+        lam_f_s = lam_f / f_scale[:, None]
+        sigma_f_s_inv_lam = solve(sigma_f_s, lam_f_s)
+        c = float((lam_f_s.T @ sigma_f_s_inv_lam).squeeze())
+        sigma_f_inv_lam = sigma_f_s_inv_lam / f_scale[:, None]
+
+        bc_scale = np_max(abs(bc), axis=0)
+        bc_s = bc / bc_scale
+        a_s = solve(bc_s.T @ w @ bc_s, bc_s.T @ w)
+        a = a_s / bc_scale[:, None]
+        if nport == nf + nrf:
+            m = zeros((nport, nport))
+        else:
+            m = eye(nport) - bc_s @ a_s
+
+        sigma_f_pad = zeros((nf + nrf, nf + nrf))
+        sigma_f_pad[nrf:, nrf:] = sigma_f
+
+        shanken_mult = 1.0 + c
+        cov_beta = kron(sigma_eps, sigma_f_inv)
+        cov_alpha = shanken_mult * (m @ sigma_eps @ m.T)
+        cov_lam = shanken_mult * (a @ sigma_eps @ a.T) + sigma_f_pad
+        cov_beta_lam = -kron(sigma_eps @ a.T, sigma_f_inv_lam)
+        cov_beta_alpha = -kron(sigma_eps @ m.T, sigma_f_inv_lam)
+        cov_lam_alpha = shanken_mult * (a @ sigma_eps @ m.T)
+
+        nload = nport * (nf + 1)
+        nparams = nload + (nf + nrf)
+        vcv = zeros((nparams, nparams))
+        alpha_idx = arange(0, nload, nf + 1)
+        beta_idx = setdiff1d(arange(nload), alpha_idx)
+        lam_idx = arange(nload, nparams)
+
+        vcv[ix_(alpha_idx, alpha_idx)] = cov_alpha
+        vcv[ix_(beta_idx, beta_idx)] = cov_beta
+        vcv[ix_(lam_idx, lam_idx)] = cov_lam
+        vcv[ix_(beta_idx, lam_idx)] = cov_beta_lam
+        vcv[ix_(lam_idx, beta_idx)] = cov_beta_lam.T
+        vcv[ix_(beta_idx, alpha_idx)] = cov_beta_alpha
+        vcv[ix_(alpha_idx, beta_idx)] = cov_beta_alpha.T
+        vcv[ix_(lam_idx, alpha_idx)] = cov_lam_alpha
+        vcv[ix_(alpha_idx, lam_idx)] = cov_lam_alpha.T
+
+        scale = self._scale
+        self._shanken_factor = shanken_mult
+        self._cov = (scale / 2) * (vcv + vcv.T)
+
+    @property
+    def shanken_factor(self) -> float:
+        r"""
+        Shanken (1992) correction factor.
+
+        This is :math:`1 + \hat{\lambda}_f^\prime \hat{\Sigma}_f^{-1} \hat{\lambda}_f`.
+        """
+        if self._shanken_factor is None:
+            self._compute()
+        assert self._shanken_factor is not None
+        return self._shanken_factor
+
+    @property
+    def cov(self) -> linearmodels.typing.data.Float64Array:
+        """
+        Compute parameter covariance.
+
+        Returns
+        -------
+        ndarray
+            Parameter covariance.
+        """
+        if self._cov is None:
+            self._compute()
+        assert self._cov is not None
+        return self._cov
 
 
 class HeteroskedasticWeight:

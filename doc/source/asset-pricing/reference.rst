@@ -53,3 +53,4 @@ Linear Asset Pricing Model Covariance Estimators
 
    HeteroskedasticCovariance
    KernelCovariance
+   ShankenCovariance
