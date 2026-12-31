@@ -310,7 +310,7 @@ be added to 7.1. 7.2 also contains the fixes below.
   False. 7.1 ignored the option (:issue:`933`).
 - ``kernel_optimal_bandwidth`` converts integer observations to floating point
   before computing the autocovariances. Integer products and sums could overflow
-  and give an incorrect bandwidth.
+  and give an incorrect bandwidth (:issue:`981`).
 - ``kernel_weight_quadratic_spectral`` returns a weight of 1 at lag 0 when the
   bandwidth is 0. 7.1 returned 0. The estimators are not affected, since they always
   give the contemporaneous term a weight of 1 (:issue:`917`).
