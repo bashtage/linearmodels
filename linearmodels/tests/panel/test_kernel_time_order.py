@@ -65,7 +65,11 @@ def test_time_ids_are_in_the_order_of_time(labels):
     assert_array_equal(PanelData(unsorted).time_ids, expected[:, None])
 
 
-@pytest.mark.parametrize("labels", LABELS.values(), ids=LABELS)
+@pytest.mark.parametrize(
+    "labels",
+    [*LABELS.values(), pd.Index(np.arange(2000, 2008, dtype=np.int32))],
+    ids=[*LABELS, "int32"],
+)
 def test_time_labels_match_the_panel_axis(labels):
     _, unsorted = sorted_and_unsorted(labels)
     panel = PanelData(unsorted)
@@ -86,8 +90,13 @@ def test_time_labels_match_the_panel_axis(labels):
         columns=panel.vars,
     )
     pd.testing.assert_frame_equal(reconstructed.reindex(unsorted.index), unsorted)
-    pd.testing.assert_frame_equal(panel.mean("time"), unsorted.groupby(level=1).mean())
+    # Reindexing with a list can widen int32 labels to int64 in pandas;
+    # the values and ordering of the labels, rather than their storage dtype,
+    # are the API contract under test.
     pd.testing.assert_frame_equal(
-        panel.count("time"), unsorted.groupby(level=1).count()
+        panel.mean("time"), unsorted.groupby(level=1).mean(), check_index_type=False
+    )
+    pd.testing.assert_frame_equal(
+        panel.count("time"), unsorted.groupby(level=1).count(), check_index_type=False
     )
     assert list(panel.dummies("time").columns) == list(labels)
