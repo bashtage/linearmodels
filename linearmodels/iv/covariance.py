@@ -428,6 +428,9 @@ def kernel_optimal_bandwidth(
             f"{_min_nobs_automatic_bandwidth(kernel)} observations, but there are "
             f"{t}. Pass the bandwidth explicitly."
         )
+    # Integer inner products can overflow before division by the sample size.
+    if x.dtype.kind in "iu":
+        x = x.astype(float)
     rate = 1 / (2 * q + 1)
     # Values that are not finite, or a long-run variance of 0, are reported by the
     # error below and not by warnings
