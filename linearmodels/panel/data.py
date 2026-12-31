@@ -532,9 +532,9 @@ class PanelData:
 
     @property
     def time(self) -> list[linearmodels.typing.Label]:
-        """List of time index labels."""
+        """List of time index labels in time order, as in the 3-d panel view."""
         index = self.index
-        return list(index.levels[1][index.codes[1]].unique())
+        return list(index.levels[1][index.codes[1]].unique().sort_values())
 
     @property
     def entities(self) -> list[linearmodels.typing.Label]:
