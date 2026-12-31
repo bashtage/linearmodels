@@ -60,6 +60,15 @@ be added to 7.1. 7.2 also contains the fixes below.
   parameters. Both take ``clusters``, and the covariance also takes ``group_debias``
   and ``fix_psd``, as in ``SUR`` and ``IV3SLS``. The moment conditions of all of the
   equations are summed within a cluster (:issue:`373`).
+- ``LinearFactorModel.fit`` accepts ``cov_type="shanken"``, the covariance of Shanken
+  (1992) for two-pass estimates. It corrects the standard errors of the risk premia for
+  the estimation of the loadings, and assumes that the residuals are homoskedastic and
+  not correlated over time. The J-statistic uses it too. The estimator is
+  ``ShankenCovariance`` (:issue:`289`, :issue:`977`).
+- ``separate_effects`` of the ``PanelOLS`` results splits ``estimated_effects`` into one
+  column for each effect. With two effects, only the differences between the groups of
+  an effect are identified, since a constant can be moved from one effect to the other
+  (:issue:`392`, :issue:`975`).
 
 .. rubric:: Changes that alter results
 
@@ -69,7 +78,7 @@ be added to 7.1. 7.2 also contains the fixes below.
   For disconnected panels, the residual degrees of freedom and the F tests change,
   as do the standard errors when all effects are counted, including with
   ``auto_df=False`` and ``count_effects=True``. Models with positive residual degrees
-  of freedom could raise a ``ValueError``.
+  of freedom could raise a ``ValueError`` (:issue:`978`).
 - ``PanelOLS``, with ``auto_df=True``, and ``AbsorbingLS``, with ``debiased=True``, do
   not count the effects that are nested in the clusters of a clustered covariance when
   the model has more than one effect, and each of the other effects counts its number of
@@ -315,6 +324,9 @@ be added to 7.1. 7.2 also contains the fixes below.
   are 1, which is the case without weights or with constant weights. This reduces the
   memory that a model uses by about a third (:issue:`607`, :issue:`862`,
   :issue:`865`).
+- The IV models store fewer copies of the data. This reduces the memory that a model
+  keeps by a further 25% to 45%, and by about half in a model without endogenous
+  regressors (:issue:`607`, :issue:`974`).
 - ``IVJIVE`` now uses the QR decomposition of the weighted instruments to compute
   the LIML kappa used in its ``anderson_rubin`` and ``basmann_f`` tests. ``IVGMM``,
   ``IVGMMCUE`` and ``IVJIVE`` now check the rank of the weighted instruments after
@@ -399,14 +411,15 @@ be added to 7.1. 7.2 also contains the fixes below.
   :issue:`903`, :issue:`905`, :issue:`909`), CustomBooch (:issue:`901`), MohamedO6
   (:issue:`906`, :issue:`907`), Swapnil-byte-798 (:issue:`876`), Cyber-Marty
   (:issue:`883`), mekala27-45 (:issue:`910`), gaetaniarthur (:issue:`912`, :issue:`913`,
-  :issue:`914`, :issue:`923`), cgn2shs (:issue:`917`), charlescoverdale (:issue:`919`),
-  Egbertjing (:issue:`921`), yqia03 (:issue:`924`), HRtech-lab (:issue:`949`),
-  jjohnnystwsss (:issue:`965`, :issue:`967`), yuanshane76-lang (:issue:`966`),
-  resenorlando (:issue:`968`) and yinbowen-dc (:issue:`926`, :issue:`928`, :issue:`929`,
-  :issue:`930`, :issue:`931`, :issue:`932`, :issue:`933`, :issue:`935`, :issue:`936`,
-  :issue:`937`, :issue:`938`, :issue:`939`, :issue:`940`, :issue:`941`, :issue:`942`,
-  :issue:`948`, :issue:`950`, :issue:`951`, :issue:`952`, :issue:`953`, :issue:`955`,
-  :issue:`958`, :issue:`959`).
+  :issue:`914`, :issue:`923`, :issue:`971`), cgn2shs (:issue:`917`), charlescoverdale
+  (:issue:`919`), Egbertjing (:issue:`921`), yqia03 (:issue:`924`), HRtech-lab
+  (:issue:`949`), jjohnnystwsss (:issue:`965`, :issue:`967`), yuanshane76-lang
+  (:issue:`966`), resenorlando (:issue:`968`), AFudle (:issue:`974`, :issue:`975`,
+  :issue:`977`), israelcervantes31416 (:issue:`978`) and yinbowen-dc (:issue:`926`,
+  :issue:`928`, :issue:`929`, :issue:`930`, :issue:`931`, :issue:`932`, :issue:`933`,
+  :issue:`935`, :issue:`936`, :issue:`937`, :issue:`938`, :issue:`939`, :issue:`940`,
+  :issue:`941`, :issue:`942`, :issue:`948`, :issue:`950`, :issue:`951`, :issue:`952`,
+  :issue:`953`, :issue:`955`, :issue:`958`, :issue:`959`).
 
 Version 7.1
 -----------

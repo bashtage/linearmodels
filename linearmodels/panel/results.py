@@ -1263,6 +1263,8 @@ class PanelEffectsResults(PanelResults):
         """
         Estimated effects decomposed into one column per included effect.
 
+        .. versionadded:: 7.2
+
         Notes
         -----
         Each column gives the estimated effect for one effect dimension

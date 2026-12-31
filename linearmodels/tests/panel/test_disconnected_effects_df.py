@@ -238,7 +238,7 @@ def test_bridge_permutation_and_unobserved_levels():
         changed = frame.sample(frac=1, random_state=74)
         changed.index = pd.MultiIndex.from_arrays(
             [
-                changed.index.get_level_values(0).map(lambda x: f"e-{13*x}"),
+                changed.index.get_level_values(0).map(lambda x: f"e-{13 * x}"),
                 changed.index.get_level_values(1) * 57 + 2000,
             ],
             names=base.index.names,

@@ -396,6 +396,8 @@ class ShankenCovariance:
     r"""
     Shanken (1992) corrected covariance estimator for two-pass factor models.
 
+    .. versionadded:: 7.2
+
     Parameters
     ----------
     eps : ndarray
@@ -554,7 +556,11 @@ class ShankenCovariance:
 
     @property
     def shanken_factor(self) -> float:
-        r"""Shanken (1992) correction factor :math:`1 + \hat{\lambda}_f^\prime \hat{\Sigma}_f^{-1} \hat{\lambda}_f`."""
+        r"""
+        Shanken (1992) correction factor.
+
+        This is :math:`1 + \hat{\lambda}_f^\prime \hat{\Sigma}_f^{-1} \hat{\lambda}_f`.
+        """
         if self._shanken_factor is None:
             self._compute()
         assert self._shanken_factor is not None
