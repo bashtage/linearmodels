@@ -254,6 +254,13 @@ def test_column_vector_and_integers_give_the_same_bandwidth(kernel):
     assert column == expected
 
 
+@pytest.mark.parametrize("kernel", CANONICAL)
+def test_bandwidth_with_overflowing_integer_products(kernel):
+    # Each observation fits in int16, but the lagged inner products do not.
+    x = (100 * INTEGERS).astype(np.int16)
+    assert kernel_optimal_bandwidth(x, kernel) == newey_west(x, kernel)
+
+
 # The rule of sandwich::bwNeweyWest (sandwich 3.1.3 in R 4.6.1) for the series of
 # sandwich_series, which has 100 observations. It is the same rule and the same
 # constants. The pilot lag of sandwich is floor(4 (T / 100) ** a), the one here is the
