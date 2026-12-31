@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from linearmodels.compat.scipy import csc_array, diags_array
+from linearmodels.compat.scipy import csc_array, csr_array, diags_array
 
 from collections.abc import Mapping
 from typing import Any, NamedTuple, Union, cast
@@ -24,6 +24,7 @@ from pandas import (
 )
 from pandas.api.types import is_numeric_dtype
 from scipy.linalg import lstsq as sp_lstsq
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import lsmr
 
 from linearmodels.iv.covariance import KERNEL_LOOKUP
@@ -129,6 +130,21 @@ def _lstsq(
     else:
         cond = rcond
     return sp_lstsq(x, y, cond=cond, lapack_driver="gelsy")
+
+
+def _count_effect_components(effects: linearmodels.typing.NumericArray) -> int:
+    """Count the connected components of the bipartite graph of two effects."""
+    # Factorize the observed levels so that unused levels are not vertices.
+    left, left_groups = factorize(effects[:, 0])
+    right, right_groups = factorize(effects[:, 1])
+    nleft = len(left_groups)
+    n_groups = nleft + len(right_groups)
+    # Offset the second dimension to give the two partitions disjoint vertices.
+    graph = csr_array(
+        (np.ones(effects.shape[0], dtype=bool), (left, right + nleft)),
+        shape=(n_groups, n_groups),
+    )
+    return int(connected_components(graph, directed=False, return_labels=False))
 
 
 def panel_structure_stats(
@@ -2581,8 +2597,9 @@ class PanelOLS(_PanelModelBase):
       overall mean. ``fitted_values`` are 0, and ``resids`` and ``idiosyncratic`` are
       the dependent variable less its effects.
     * ``df_model`` is the number of effects, which is ``N`` for entity effects, ``T``
-      for time effects and ``N + T - 1`` for both, and ``df_resid`` is ``nobs``
-      less ``df_model``.
+      for time effects and ``N + T - C`` for both, where ``C`` is the number of
+      connected components of the bipartite graph of observed entities and periods.
+      ``df_resid`` is ``nobs`` less ``df_model``.
     * ``rsquared``, ``rsquared_within``, ``rsquared_between`` and ``rsquared_overall``
       are 0 when they are defined, since the effects are removed from the dependent
       variable and there is nothing else to explain it. The squared correlations
@@ -3493,9 +3510,12 @@ class PanelOLS(_PanelModelBase):
         covariance of Stata's ``xtreg, fe vce(cluster ...)``.
         See :ref:`panel-small-sample`.
 
-        PanelOLS counts the effects that it estimates in the degrees of
-        freedom, which is ``extra_df`` of the covariance estimator. If d is
-        the number of effects, the covariance is scaled by n / (n - d - k)
+        The rank of two effects is the total number of their observed groups less
+        the number of connected components of the bipartite graph of the groups.
+        A constant in the span of the regressors is counted with the regressors.
+        PanelOLS counts the effects that it estimates in the degrees of freedom,
+        which is ``extra_df`` of the covariance estimator. If d is the degrees
+        of freedom of the effects, the covariance is scaled by n / (n - d - k)
         if ``debiased`` is True and by n / (n - d) if it is False. If
         ``auto_df`` is True, the effects that are nested in the clusters are
         not counted, and if some are, each of the other effects counts its
@@ -3605,26 +3625,6 @@ class PanelOLS(_PanelModelBase):
                     low_memory=low_memory
                 )
 
-        neffects = 0
-        # The number of groups of each effect, in the order of _collect_effects
-        effect_groups: list[int] = []
-        drop_first = self.has_constant
-        if self.entity_effects:
-            neffects += self.dependent.nentity - drop_first
-            effect_groups.append(self.dependent.nentity)
-            drop_first = True
-        if self.time_effects:
-            neffects += self.dependent.nobs - drop_first
-            effect_groups.append(self.dependent.nobs)
-            drop_first = True
-        if self.other_effects:
-            assert self._other_effect_cats is not None
-            oe = self._other_effect_cats.dataframe
-            for c in oe:
-                neffects += oe[c].nunique() - drop_first
-                effect_groups.append(oe[c].nunique())
-                drop_first = True
-
         has_effects = self.entity_effects or self.time_effects or self.other_effects
         if has_effects and x.shape[1] > 0:
             # The regressors before the effects were removed set the scale of each
@@ -3663,6 +3663,25 @@ class PanelOLS(_PanelModelBase):
                     # Adjust exog
                     self.exog = PanelData(self.exog.dataframe.iloc[:, retain])
                     x_effects = x_effects[:, retain]
+
+        # The number of observed groups of each effect, in the order of
+        # _collect_effects. The sample and the retained regressors are now known.
+        effect_groups: list[int] = []
+        if self.entity_effects:
+            effect_groups.append(self.dependent.nentity)
+        if self.time_effects:
+            effect_groups.append(self.dependent.nobs)
+        if self.other_effects:
+            assert self._other_effect_cats is not None
+            oe = self._other_effect_cats.dataframe
+            effect_groups.extend(oe[c].nunique() for c in oe)
+        neffects = sum(effect_groups)
+        if len(effect_groups) == 2:
+            # There is one linear dependence between the dummies per connected
+            # component of the graph of the two effects.
+            neffects -= _count_effect_components(self._collect_effects())
+        if effect_groups and self.has_constant:
+            neffects -= 1
 
         params = _lstsq(x, y, rcond=None)[0]
         nobs = self.dependent.dataframe.shape[0]

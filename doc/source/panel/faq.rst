@@ -75,12 +75,14 @@ estimators. If :math:`d` is the number of effects, the covariance is scaled by
 ``False``, so that the effects are counted whether or not ``debiased`` is
 ``True``. With ``debiased=True``, the unadjusted and robust standard errors are
 those of the regression that includes a dummy variable for each effect. The
-number of effects is the number of entities for entity effects, the number of
-time periods for time effects and the number of groups for each of the other
-effects. One is subtracted from the number of each of the effects after the first,
-and from the number of the first if the model has a constant, because the
-effects are not separately identified. Counting the effects is not needed when
-they are nested in the clusters, which is described next.
+number of effects is the number of observed entities for entity effects, the number
+of observed time periods for time effects and the number of observed groups for a
+single other effect. With two effects it is the total number of observed groups
+less the number of connected components of their bipartite graph, in which each
+observation joins one group of each effect. One more is subtracted if the regressors
+include or imply a constant. The model degrees of freedom are the number of regressors
+plus the degrees of freedom of all the effects. Counting the effects in the covariance
+is not needed when they are nested in the clusters, which is described next.
 
 Clustered Covariance with Fixed Effects
 =======================================
