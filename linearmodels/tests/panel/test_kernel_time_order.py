@@ -63,3 +63,31 @@ def test_time_ids_are_in_the_order_of_time(labels):
     _, unsorted = sorted_and_unsorted(labels)
     expected = labels.get_indexer(unsorted.index.get_level_values("time"))
     assert_array_equal(PanelData(unsorted).time_ids, expected[:, None])
+
+
+@pytest.mark.parametrize("labels", LABELS.values(), ids=LABELS)
+def test_time_labels_match_the_panel_axis(labels):
+    _, unsorted = sorted_and_unsorted(labels)
+    panel = PanelData(unsorted)
+
+    # The labels must describe the time axis of values3d, not the order in
+    # which time periods first appeared in the input rows.
+    assert panel.time == list(labels)
+    assert_array_equal(
+        pd.Index(panel.time).take(panel.time_ids.ravel()).to_numpy(),
+        unsorted.index.get_level_values("time").to_numpy(),
+    )
+    index = pd.MultiIndex.from_product(
+        [panel.entities, panel.time], names=unsorted.index.names
+    )
+    reconstructed = pd.DataFrame(
+        panel.values3d.transpose(2, 1, 0).reshape(-1, panel.nvar),
+        index=index,
+        columns=panel.vars,
+    )
+    pd.testing.assert_frame_equal(reconstructed.reindex(unsorted.index), unsorted)
+    pd.testing.assert_frame_equal(panel.mean("time"), unsorted.groupby(level=1).mean())
+    pd.testing.assert_frame_equal(
+        panel.count("time"), unsorted.groupby(level=1).count()
+    )
+    assert list(panel.dummies("time").columns) == list(labels)
