@@ -143,13 +143,13 @@ class IVData:
             if xndim == 1:
                 x = x.reshape((x.shape[0], -1))
 
-            self._ndarray = x.astype(np.float64)
+            self._ndarray = x
             index = list(range(x.shape[0]))
             if x.shape[1] == 1:
                 cols = [var_name]
             else:
                 cols = [var_name + f".{i}" for i in range(x.shape[1])]
-            self._pandas = pd.DataFrame(x, index=index, columns=cols)
+            self._pandas = pd.DataFrame(x, index=index, columns=cols, copy=False)
             self._row_labels = index
             self._col_labels = cols
 
@@ -212,7 +212,9 @@ class IVData:
             if is_numeric_dtype(xr_col_values.dtype):
                 xr_cols = [var_name + f".{i}" for i in range(x.shape[1])]
             self._ndarray = as_float64(x.values, var_name)
-            self._pandas = pd.DataFrame(self._ndarray, columns=xr_cols, index=index)
+            self._pandas = pd.DataFrame(
+                self._ndarray, columns=xr_cols, index=index, copy=False
+            )
             self._row_labels = index
             self._col_labels = xr_cols
 
@@ -265,6 +267,22 @@ class IVData:
         """Return a Series that is True for the rows that contain a missing value."""
         return self._pandas.isnull().any(axis=1)
 
+    def _set_ndarray(self, arr: linearmodels.typing.data.Float64Array) -> None:
+        """Replace the backing array with an equal-valued view to avoid duplicate copies."""
+        old = self._ndarray
+        self._ndarray = arr
+        if (
+            self._pandas.shape[1] > 0
+            and all(dt == np.float64 for dt in self._pandas.dtypes)
+            and np.shares_memory(old, self._pandas.to_numpy(copy=False))
+        ):
+            self._pandas = pd.DataFrame(
+                arr,
+                index=self._pandas.index,
+                columns=self._pandas.columns,
+                copy=False,
+            )
+
     def drop(self, locs: linearmodels.typing.data.ArrayLike) -> None:
         """
         Drop rows in place.
@@ -277,7 +295,12 @@ class IVData:
         """
         locs = np.asarray(locs)
         self._pandas = self.pandas.loc[~locs]
-        self._ndarray = self._ndarray[~locs]
+        if self._ndarray.dtype == np.float64 and all(
+            dt == np.float64 for dt in self._pandas.dtypes
+        ):
+            self._ndarray = self._pandas.to_numpy(dtype=np.float64, copy=False)
+        else:
+            self._ndarray = self._ndarray[~locs]
         self._row_labels = list(pd.Series(self._row_labels).loc[~locs])
 
 

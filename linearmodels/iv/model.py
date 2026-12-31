@@ -21,6 +21,7 @@ from numpy import (
     column_stack,
     diag,
     dtype,
+    empty,
     eye,
     finfo,
     float64,
@@ -200,6 +201,40 @@ _SCALE_HINT = (
 )
 
 
+def _combine_data(
+    left: IVData,
+    right: IVData,
+    *,
+    share_left: bool = True,
+    share_right: bool = True,
+) -> linearmodels.typing.data.Float64Array:
+    """
+    Combine two IVData objects horizontally while minimizing full-array copies.
+
+    When either side has no columns, return the other side's ndarray directly.
+    Otherwise allocate a Fortran-ordered combined array and optionally rebind
+    each input's backing storage to its contiguous column slice so the prior
+    copies can be freed immediately (GH 607).
+    """
+    k_left = left.shape[1]
+    k_right = right.shape[1]
+    if k_right == 0:
+        return left.ndarray
+    if k_left == 0:
+        return right.ndarray
+    nobs = left.shape[0]
+    out: linearmodels.typing.data.Float64Array = empty(
+        (nobs, k_left + k_right), dtype=float64, order="F"
+    )
+    out[:, :k_left] = left.ndarray
+    out[:, k_left:] = right.ndarray
+    if share_left:
+        left._set_ndarray(out[:, :k_left])
+    if share_right:
+        right._set_ndarray(out[:, k_left:])
+    return out
+
+
 def _residuals(
     y: linearmodels.typing.data.Float64Array,
     basis: linearmodels.typing.data.Float64Array,
@@ -353,9 +388,13 @@ class _IVModelBase:
         # dependent variable
         self._y = self.dependent.ndarray
         # model regressors
-        self._x = c_[self.exog.ndarray, self.endog.ndarray]
+        self._x = _combine_data(
+            self.exog, self.endog, share_left=True, share_right=True
+        )
         # first-stage regressors
-        self._z = c_[self.exog.ndarray, self.instruments.ndarray]
+        self._z = _combine_data(
+            self.exog, self.instruments, share_left=False, share_right=True
+        )
         if npall(w == 1.0):
             # All of the weights are 1, as when weights is None or constant,
             # and so scaling by the square root of the weights does not

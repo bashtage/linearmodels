@@ -452,3 +452,31 @@ def test_nullable_dtypes_with_na_in_a_model() -> None:
     ).fit()
     assert result.nobs == int(observed.sum())
     assert_allclose(result.params.to_numpy(), expected.params.to_numpy(), rtol=1e-12)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("shape", [(50,), (50, 4)])
+def test_ivdata_ndarray_shares_buffer_with_pandas(
+    dtype: type[np.floating], shape: tuple[int, ...]
+) -> None:
+    # GH 607: IVData should not hold separate float64 copies for _ndarray and _pandas
+    rng = np.random.default_rng(12345)
+    x = rng.standard_normal(shape).astype(dtype)
+    dh = IVData(x)
+    assert dh.ndarray.dtype == np.float64
+    assert np.shares_memory(dh.ndarray, dh.pandas.to_numpy(copy=False))
+
+    locs = np.zeros(shape[0], dtype=bool)
+    locs[0] = True
+    dh.drop(locs)
+    assert dh.shape[0] == shape[0] - 1
+    assert np.shares_memory(dh.ndarray, dh.pandas.to_numpy(copy=False))
+
+
+@pytest.mark.skipif(MISSING_XARRAY, reason="xarray not installed")
+def test_ivdata_xarray_shares_buffer_with_pandas() -> None:
+    rng = np.random.default_rng(12345)
+    x = xr.DataArray(rng.standard_normal((50, 3)).astype(np.float32))
+    dh = IVData(x)
+    assert dh.ndarray.dtype == np.float64
+    assert np.shares_memory(dh.ndarray, dh.pandas.to_numpy(copy=False))
