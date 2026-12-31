@@ -305,6 +305,20 @@ def _parse_single(constraint: str) -> tuple[str, float]:
     return expr.strip(), value
 
 
+def _rewrite_constraint(constraint: str) -> list[str]:
+    if "=" not in constraint:
+        return [constraint]
+    parts = constraint.split("=")
+    if any(not part.strip() for part in parts):
+        return [constraint]
+    rhs = parts[-1].strip()
+    try:
+        float(rhs)
+    except ValueError:
+        return [f"{part.strip()} - ({rhs}) = 0" for part in parts[:-1]]
+    return [constraint]
+
+
 def _reparse_constraint_formula(
     formula: str | list[str] | dict[str, float],
 ) -> str | dict[str, float]:
@@ -319,7 +333,10 @@ def _reparse_constraint_formula(
             formula = [f"{part} = {tail}" for part in parts[:-1]]
         else:
             formula = list(formula.split(","))
-    return dict([_parse_single(cons) for cons in formula])
+    constraints = [
+        rewritten for cons in formula for rewritten in _rewrite_constraint(cons)
+    ]
+    return dict([_parse_single(cons) for cons in constraints])
 
 
 def quadratic_form_test(
@@ -368,8 +385,8 @@ def quadratic_form_test(
     Raises
     ------
     ValueError
-        If both ``restriction`` and ``formula`` are provided, or if a string
-        constraint does not contain an equal sign.
+        If both ``restriction`` and ``formula`` are provided, if neither is
+        provided, or if a string constraint does not contain an equal sign.
     TypeError
         If ``formula`` is used and ``params`` is not a Series, or if the value of
         a constraint cannot be converted to a float.
@@ -383,6 +400,8 @@ def quadratic_form_test(
     """
     if formula is not None and restriction is not None:
         raise ValueError("restriction and formula cannot be used simultaneously.")
+    if formula is None and restriction is None:
+        raise ValueError("One of restriction or formula must be provided.")
     if formula is not None:
         if not isinstance(params, Series):
             raise TypeError(
