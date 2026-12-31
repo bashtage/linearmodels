@@ -50,6 +50,23 @@ __all__ = [
 ]
 
 
+def _validate_extra_df(extra_df: Any) -> int:
+    """Validate and coerce extra_df to a non-negative Python int."""
+    if isinstance(extra_df, (bool, np.bool_)) or not isinstance(
+        extra_df, (int, np.integer)
+    ):
+        raise TypeError(
+            "extra_df must be a non-negative integer, "
+            f"got {type(extra_df).__name__}."
+        )
+    extra_df_int = int(extra_df)
+    if extra_df_int < 0:
+        raise ValueError(
+            f"extra_df must be a non-negative integer, got {extra_df_int}."
+        )
+    return extra_df_int
+
+
 class HomoskedasticCovariance:
     r"""
     Homoskedastic covariance estimation.
@@ -125,6 +142,7 @@ class HomoskedasticCovariance:
         self._entity_ids = entity_ids
         self._time_ids = time_ids
         self._debiased = debiased
+        extra_df = _validate_extra_df(extra_df)
         self._extra_df = extra_df
         self._nobs, self._nvar = x.shape
         self._nobs_eff = self._nobs - extra_df
