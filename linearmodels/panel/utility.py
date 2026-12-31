@@ -11,8 +11,9 @@ from typing import Any, Literal, NamedTuple, TypeVar, cast
 
 import numpy as np
 import numpy.random
-from pandas import CategoricalDtype, DataFrame, concat, date_range
+from pandas import CategoricalDtype, DataFrame, concat, date_range, factorize
 import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
 
 from linearmodels.shared.utility import panel_to_frame
 import linearmodels.typing.data
@@ -28,6 +29,7 @@ except ImportError:
 __all__ = [
     "AbsorbingEffectError",
     "AbsorbingEffectWarning",
+    "_count_effect_components",
     "_drop_singletons",
     "_py_drop_singletons",
     "_remove_node",
@@ -484,6 +486,21 @@ def in_2core_graph_slow(
     retain = np.zeros(nobs, dtype=bool)
     retain[retain_idx] = True
     return retain
+
+
+def _count_effect_components(effects: linearmodels.typing.NumericArray) -> int:
+    """Count the connected components of the bipartite graph of two effects."""
+    # Factorize the observed levels so that unused levels are not vertices.
+    left, left_groups = factorize(effects[:, 0])
+    right, right_groups = factorize(effects[:, 1])
+    nleft = len(left_groups)
+    n_groups = nleft + len(right_groups)
+    # Offset the second dimension to give the two partitions disjoint vertices.
+    graph = csr_array(
+        (np.ones(effects.shape[0], dtype=bool), (left, right + nleft)),
+        shape=(n_groups, n_groups),
+    )
+    return int(connected_components(graph, directed=False, return_labels=False))
 
 
 # A column is absorbed if less than this share of its norm, measured before the effects

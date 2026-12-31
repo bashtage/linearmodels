@@ -61,6 +61,7 @@ from linearmodels.iv.model import (
 from linearmodels.iv.results import AbsorbingLSResults
 from linearmodels.panel.utility import (
     AbsorbingEffectWarning,
+    _count_effect_components,
     absorbing_warn_msg,
     check_absorbed,
     dummy_matrix,
@@ -1123,6 +1124,7 @@ class AbsorbingLS:
         self._const_loc: int | None = self._const_col
         self._constant_absorbed = False
         self._num_params = 0
+        self._extra_components = 0
         self._regressors: csc_array | None = None
         self._regressors_hash: tuple[tuple[str, ...], ...] | None = None
 
@@ -1438,6 +1440,7 @@ class AbsorbingLS:
         # state of a model that has not been fit
         absorb_args = _absorb_args(method, use_cache, absorb_options)
         self._num_params = 0
+        self._extra_components = 0
         self._columns = self._exog.cols
         weights = (
             cast("linearmodels.typing.data.Float64Array", self.weights.ndarray)
@@ -1464,6 +1467,13 @@ class AbsorbingLS:
         areg_constant = areg.has_constant
         self._regressors = areg.regressors
         self._num_params += areg.approx_rank
+        cat = self._absorb_inter.cat
+        if cat.shape[1] == 2:
+            # The dummies of two effects have one linear dependence per connected
+            # component of the graph of the effects. The regressors leave out one.
+            codes = column_stack([cat[col].cat.codes.to_numpy() for col in cat])
+            self._extra_components = _count_effect_components(codes) - 1
+            self._num_params -= self._extra_components
         # Do not double count intercept-like terms
         self._has_constant = self._has_constant_exog or areg_constant
         self._num_params -= min(self._has_constant_exog, areg_constant)
@@ -1734,14 +1744,18 @@ class AbsorbingLS:
         are estimated and the d degrees of freedom of the absorbed terms. They are
         the dummy variables of the effects, with one less if ``exog`` has a
         constant and one less for each effect after the first, the absorbed
-        continuous variables and the interactions, which is ``df_absorbed``. The
-        unadjusted, robust and kernel covariances are multiplied by n / (n - k - d),
-        and the clustered covariance by g (n - 1) / ((g - 1) (n - k - d)) where g
-        is the number of clusters. The result is that of the regression of the
-        dependent variable on ``exog`` and the dummy variables of the effects. It
-        is also that of ``PanelOLS(debiased=True)`` with the same effects, using
-        ``group_debias=True`` for the clustered covariance. The exception is a
-        clustered covariance when some of the categorical effects are nested in the
+        continuous variables and the interactions, which is ``df_absorbed``. With
+        two effects, the number of connected components of their bipartite graph,
+        in which each observation joins one category of each effect, is subtracted
+        instead of the one for the second effect. Other linear dependencies between
+        the absorbed terms, such as those of three or more effects, are not
+        detected, and d is then too large. The unadjusted, robust and kernel covariances
+        are multiplied by n / (n - k - d), and the clustered covariance by g (n - 1) /
+        ((g - 1) (n - k - d)) where g is the number of clusters. The result is that of
+        the regression of the dependent variable on ``exog`` and the dummy variables of
+        the effects. It is also that of ``PanelOLS(debiased=True)`` with the same
+        effects, using ``group_debias=True`` for the clustered covariance. The exception
+        is a clustered covariance when some of the categorical effects are nested in the
         clusters, that is each of their categories is in one cluster of every
         cluster variable. Their degrees of freedom are not counted, nor is the
         constant, which is in their span, and each of the other categorical effects
@@ -1763,6 +1777,9 @@ class AbsorbingLS:
            when there is more than one categorical effect. Earlier versions counted
            every effect then, for example the entity effects when entity and time
            effects are absorbed and the clusters are the entities.
+
+           The degrees of freedom of two effects use the number of connected
+           components of their graph. Earlier versions assumed that it is connected.
         """
         check_cov_config(cov_config, cov_type, _LS_COV_KEYS, KERNEL_LOOKUP)
         method = _check_method(method)
@@ -1879,7 +1896,9 @@ class AbsorbingLS:
         # The dummy variables of the effects count each effect's categories, less
         # one for each effect after the first and one if the constant takes one.
         # Removing the nested effects and the constant in their span leaves each
-        # of the other effects with its number of categories less one
+        # of the other effects with its number of categories less one, whether or
+        # not the graph of two effects is connected
+        absorbed += self._extra_components
         return absorbed - nested_df - (1 - int(self._has_constant_exog))
 
     def resids(
