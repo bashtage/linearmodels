@@ -20,6 +20,7 @@ from linearmodels.asset_pricing.covariance import (
     HeteroskedasticWeight,
     KernelCovariance,
     KernelWeight,
+    ShankenCovariance,
 )
 from linearmodels.asset_pricing.results import (
     GMMFactorModelResults,
@@ -45,6 +46,13 @@ import linearmodels.typing.data
 # The names of the covariance estimators of the models
 COV_TYPES = ("heteroskedastic", "kernel", "robust")
 _COV_KEYS = {"heteroskedastic": (), "robust": (), "kernel": ("kernel", "bandwidth")}
+_LFM_COV_TYPES = ("heteroskedastic", "kernel", "robust", "shanken")
+_LFM_COV_KEYS = {
+    "heteroskedastic": (),
+    "robust": (),
+    "kernel": ("kernel", "bandwidth"),
+    "shanken": (),
+}
 
 
 def callback_factory(
@@ -1004,9 +1012,11 @@ class LinearFactorModel(_LinearFactorModelBase):
 
         Parameters
         ----------
-        cov_type : {"robust", "heteroskedastic", "kernel"}, optional
+        cov_type : {"robust", "heteroskedastic", "kernel", "shanken"}, optional
             Name of covariance estimator. The default is "robust". The names are
             not case sensitive. "heteroskedastic" is an alias of "robust".
+            "shanken" uses the classical homoskedastic Shanken (1992)
+            errors-in-variables corrected covariance estimator.
         debiased : bool, optional
             Flag indicating whether to debias the covariance estimator using
             a degree of freedom adjustment, and to use the t distribution for
@@ -1054,7 +1064,7 @@ class LinearFactorModel(_LinearFactorModelBase):
         :func:`~linearmodels.iv.covariance.kernel_optimal_bandwidth`.
         """
         cov_type = lower_option(cov_type)
-        check_cov_config(cov_config, cov_type, _COV_KEYS, KERNEL_LOOKUP)
+        check_cov_config(cov_config, cov_type, _LFM_COV_KEYS, KERNEL_LOOKUP)
         nobs, nf, nport, _, s1, s2, s3 = self._boundaries()
         excess_returns = not self._risk_free
         self._check_debiased(debiased)
@@ -1095,36 +1105,61 @@ class LinearFactorModel(_LinearFactorModelBase):
         pricing_errors = p - expected.T
         # Moments
         alphas = pricing_errors.mean(0)[:, None]
-        moments = self._moments(eps, betas, alphas, pricing_errors)
-        # Jacobian
-        jacobian = self._jacobian(betas, lam, alphas)
 
-        if cov_type not in COV_TYPES:
-            raise unknown_option_error("cov_type", cov_type, COV_TYPES)
-        if cov_type in ("robust", "heteroskedastic"):
-            cov_est_inst = HeteroskedasticCovariance(
-                moments,
-                jacobian=jacobian,
-                center=False,
+        if cov_type not in _LFM_COV_TYPES:
+            raise unknown_option_error("cov_type", cov_type, _LFM_COV_TYPES)
+        cov_est_inst: HeteroskedasticCovariance | ShankenCovariance
+        if cov_type == "shanken":
+            cov_est_inst = ShankenCovariance(
+                eps,
+                f,
+                betas,
+                lam,
+                sigma_inv=self._sigma_inv,
+                risk_free=self._risk_free,
                 debiased=debiased,
                 df=fc.shape[1],
             )
-        else:  # "kernel":
-            bandwidth = get_float(cov_config, "bandwidth")
-            kernel = get_string(cov_config, "kernel")
-            cov_est_inst = KernelCovariance(
-                moments,
-                jacobian=jacobian,
-                center=False,
-                debiased=debiased,
-                df=fc.shape[1],
-                kernel=kernel,
-                bandwidth=bandwidth,
-            )
+            full_vcv = cov_est_inst.cov
+            nload = nport * (nf + 1)
+            alpha_idx = np.arange(0, nload, nf + 1)
+            alpha_vcv = full_vcv[np.ix_(alpha_idx, alpha_idx)]
+            rp_cov = full_vcv[nload:, nload:]
+        else:
+            moments = self._moments(eps, betas, alphas, pricing_errors)
+            jacobian = self._jacobian(betas, lam, alphas)
+            if cov_type in ("robust", "heteroskedastic"):
+                cov_est_inst = HeteroskedasticCovariance(
+                    moments,
+                    jacobian=jacobian,
+                    center=False,
+                    debiased=debiased,
+                    df=fc.shape[1],
+                )
+            else:  # "kernel":
+                bandwidth = get_float(cov_config, "bandwidth")
+                kernel = get_string(cov_config, "kernel")
+                cov_est_inst = KernelCovariance(
+                    moments,
+                    jacobian=jacobian,
+                    center=False,
+                    debiased=debiased,
+                    df=fc.shape[1],
+                    kernel=kernel,
+                    bandwidth=bandwidth,
+                )
 
-        # VCV
-        full_vcv = cov_est_inst.cov
-        alpha_vcv = full_vcv[s2:, s2:]
+            # VCV
+            full_vcv = cov_est_inst.cov
+            alpha_vcv = full_vcv[s2:, s2:]
+            rp_cov = full_vcv[s1:s2, s1:s2]
+            # Pivot vcv to remove unnecessary and have correct order
+            order: np.ndarray = np.reshape(np.arange(s1), (nport, nf + 1))
+            order[:, 0] = np.arange(s2, s3)
+            order = order.ravel()
+            order = np.r_[order, s1:s2]
+            full_vcv = full_vcv[order][:, order]
+
         # The second stage estimates make the pricing errors orthogonal to the
         # columns of sigma^-1 [1 betas]
         jstat = _j_statistic(alphas, alpha_vcv, self._sigma_inv @ betas)
@@ -1133,7 +1168,6 @@ class LinearFactorModel(_LinearFactorModelBase):
         residual_ss = (eps**2).sum()
         r2 = r_squared(residual_ss, total_ss, (p**2).sum(), p.shape[0])
         rp = lam
-        rp_cov = full_vcv[s1:s2, s1:s2]
         betas = betas if excess_returns else betas[:, 1:]
         params = np.c_[alphas, betas]
         param_names = []
@@ -1146,12 +1180,6 @@ class LinearFactorModel(_LinearFactorModelBase):
             param_names.append("lambda-risk_free")
         param_names.extend([f"lambda-{factor}" for factor in self.factors.cols])
 
-        # Pivot vcv to remove unnecessary and have correct order
-        order: np.ndarray = np.reshape(np.arange(s1), (nport, nf + 1))
-        order[:, 0] = np.arange(s2, s3)
-        order = order.ravel()
-        order = np.r_[order, s1:s2]
-        full_vcv = full_vcv[order][:, order]
         factor_names = list(self.factors.cols)
         rp_names = factor_names[:]
         if not excess_returns:
