@@ -5911,41 +5911,36 @@ class FamaMacBeth(_PanelModelBase):
         dep = self.dependent.dataframe
         exog = self.exog.dataframe
         index = self.dependent.index
-        wy_df = DataFrame(wy, index=index, columns=dep.columns)
-        wx_df = DataFrame(wx, index=exog.index, columns=exog.columns)
-
-        yx = DataFrame(
-            np.c_[wy_df.values, wx_df.values],
-            columns=list(wy_df.columns) + list(wx_df.columns),
-            index=wy_df.index,
-        )
-
-        has_constant = self.has_constant
-        loadings = self._constant_loadings() if has_constant else None
+        yx = DataFrame(np.c_[y, x, root_w], index=index)
+        cols = [*dep.columns, *exog.columns, "r2", "adv_r2"]
 
         def single(z: DataFrame) -> Series:
-            exog = z.iloc[:, 1:].values
-            cols = [*list(z.columns), "r2", "adv_r2"]
-            if exog.shape[0] < exog.shape[1]:
-                return Series([np.nan] * (len(z.columns) + 2), index=cols)
-            dep = z.iloc[:, :1].values
+            values = z.to_numpy()
+            x = values[:, 1:-1]
+            nobs, nexog = x.shape
+            if nobs < nexog:
+                return Series([np.nan] * len(cols), index=cols)
+            root_weight = values[:, -1:]
+            exog = root_weight * x
+            dep = root_weight * values[:, :1]
             params, _, rank, _ = _lstsq(exog, dep)
-            nexog = exog.shape[1]
             if rank != nexog:
-                return Series([np.nan] * (len(z.columns) + 2), index=cols)
+                return Series([np.nan] * len(cols), index=cols)
             err = dep - exog @ params
             sse = float(np.squeeze(err.T @ err))
-            if loadings is not None:
-                # The constant of the weighted data is not a column of ones
-                const = exog @ loadings
+            # A cross-section can have its own explicit or implicit intercept.
+            has_intercept = self.has_constant or has_constant(x)[0]
+            if has_intercept:
+                # The weighted constant is the square root of the weights.
+                const = root_weight
                 dep_demean = dep - const * ((const.T @ dep) / (const.T @ const))
                 tss = float(np.squeeze(dep_demean.T @ dep_demean))
             else:
                 tss = float(np.squeeze(dep.T @ dep))
-            nobs = exog.shape[0]
             r2 = r_squared(sse, tss, float(np.squeeze(dep.T @ dep)), nobs)
             if nobs - nexog > 0 and not np.isnan(r2):
-                adj_r2 = 1 - (sse / (nobs - nexog)) / (tss / (nobs - int(has_constant)))
+                df_total = nobs - int(has_intercept)
+                adj_r2 = 1 - (sse / (nobs - nexog)) / (tss / df_total)
             else:
                 adj_r2 = np.nan
             return Series(np.r_[np.nan, params.ravel(), r2, adj_r2], index=cols)
@@ -5964,8 +5959,6 @@ class FamaMacBeth(_PanelModelBase):
         all_params = all_params.iloc[:, 1:-2]
         params = np.asarray(all_params.mean(axis=0).values[:, None], dtype=float)
 
-        wy = np.asarray(wy_df)
-        wx = np.asarray(wx_df)
         index = self.dependent.index
         fitted = DataFrame(self.exog.values2d @ params, index, ["fitted_values"])
         effects = DataFrame(np.full(fitted.shape, np.nan), index, ["estimated_effects"])

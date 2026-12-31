@@ -9,7 +9,7 @@ from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
 from scipy import stats
-from statsmodels.regression.linear_model import OLS
+from statsmodels.regression.linear_model import OLS, WLS
 
 # Not imported as test_mvmean, which pytest would collect as a test
 from statsmodels.stats.multivariate import test_mvmean as hotelling_test
@@ -199,6 +199,38 @@ def test_avg_r2(use_const, just_id):
             r2_adj.append(ols_res.rsquared_adj)
     assert_allclose(np.array(r2).mean(), res.avg_rsquared)
     assert_allclose(np.array(r2_adj).mean(), res.avg_adj_rsquared)
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+@pytest.mark.parametrize("result", ["rsquared", "rsquared_adj"])
+def test_avg_r2_with_period_specific_constant(weighted, result):
+    index = pd.MultiIndex.from_arrays(
+        [np.tile(np.arange(5), 3), np.repeat(np.arange(3), 5)],
+        names=["entity", "time"],
+    )
+    x1 = np.arange(-2, 3)
+    data = pd.DataFrame(
+        {
+            "y": np.tile([10, 12, 9, 13, 15], 3),
+            "x1": np.tile(x1, 3),
+            # Explicit intercept, implicit intercept, and no intercept.
+            "x2": np.r_[np.full(5, -2), 3 - x1, x1**2],
+            "weights": np.tile(np.arange(1, 6) if weighted else np.ones(5), 3),
+        },
+        index=index,
+    )
+    mod = FamaMacBeth(data["y"], data[["x1", "x2"]], weights=data["weights"])
+    assert not mod.has_constant
+    res = mod.fit()
+
+    references = [
+        WLS(group["y"], group[["x1", "x2"]], weights=group["weights"]).fit()
+        for _, group in data.groupby(level="time")
+    ]
+    assert [ref.model.k_constant for ref in references] == [1, 1, 0]
+    expected = np.mean([getattr(ref, result) for ref in references])
+    actual = res.avg_rsquared if result == "rsquared" else res.avg_adj_rsquared
+    assert_allclose(actual, expected)
 
 
 def fama_macbeth_panel(nentity=40, nperiod=10, nreg=1, seed=0):
