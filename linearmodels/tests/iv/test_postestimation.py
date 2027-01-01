@@ -140,6 +140,25 @@ def test_wooldridge_overid(data):
     assert_allclose(res.wooldridge_overid.pval, 0.6378, rtol=1e-3)
 
 
+def test_wooldridge_overid_instrument_order_invariant():
+    rng = np.random.default_rng(42)
+    n = 300
+    exog = np.ones((n, 1))
+    z1 = rng.standard_normal((n, 1))
+    z1 -= z1.mean()
+    z2 = rng.standard_normal((n, 1))
+    z2 -= z2.mean()
+    z2 -= z1 * (z1.T @ z2) / (z1.T @ z1)
+    endog = 2.0 * z1 + rng.standard_normal((n, 1))
+    endog -= z2 * (z2.T @ endog) / (z2.T @ z2)
+    y = 1.0 + 1.5 * endog + 0.8 * z2 + rng.standard_normal((n, 1))
+
+    r12 = IV2SLS(y, exog, endog, np.c_[z1, z2]).fit(cov_type="robust")
+    r21 = IV2SLS(y, exog, endog, np.c_[z2, z1]).fit(cov_type="robust")
+    assert_allclose(r12.wooldridge_overid.stat, r21.wooldridge_overid.stat, rtol=1e-10)
+    assert r12.wooldridge_overid.stat > 10.0
+
+
 def test_anderson_rubin(data):
     res = IV2SLS(data.dep, data.exog, data.endog[["x1"]], data.instr).fit(
         cov_type="unadjusted"
