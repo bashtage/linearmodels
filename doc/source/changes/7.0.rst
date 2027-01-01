@@ -72,6 +72,12 @@ be added to 7.1. 7.2 also contains the fixes below.
 
 .. rubric:: Changes that alter results
 
+- ``add_constraints`` of ``SUR``, ``IV3SLS`` and ``IVSystemGMM`` matches the
+  columns of ``r`` to the model parameter names and the index of ``q`` to the
+  rows of ``r``. Each match applies when both sides have the same labels, all of
+  which are unique and exactly ``str`` or ``numpy.str_``. 7.1 used the positions, so
+  that labels in another order constrained the wrong parameters without a warning
+  (:issue:`984`).
 - ``PanelOLS`` counts the rank of two effects using the connected components of the
   graph of their observed groups. 7.1 assumed that the graph was connected, which
   overcounted the model degrees of freedom by one less than the number of components.

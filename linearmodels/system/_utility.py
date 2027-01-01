@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import cast
 
 import numpy as np
@@ -260,6 +261,41 @@ def inv_matrix_sqrt(
     vecs, roots, _ = np.linalg.svd(np.linalg.cholesky(s))
     out = (vecs / roots) @ vecs.T
     return (out + out.T) / 2
+
+
+def _label_order(
+    labels: pd.Index, expected: Sequence[str] | pd.Index
+) -> list[int] | None:
+    """
+    Find the positions that put labels in the expected order.
+
+    Parameters
+    ----------
+    labels : Index
+        Labels in their current order.
+    expected : sequence of str or Index
+        Labels in the desired order.
+
+    Returns
+    -------
+    list of int or None
+        Positions of the expected labels, or None if a label is not exactly a
+        str or numpy.str_, a label is repeated, or the two sets of labels differ.
+    """
+    # Exact types, since a subclass of str can redefine equality and hashing
+    types = map(type, (*labels, *expected))
+    if any(kind is not str and kind is not np.str_ for kind in types):
+        return None
+
+    positions: dict[str, int] = {label: i for i, label in enumerate(labels)}
+    expected_labels = set(expected)
+    if (
+        len(positions) != len(labels)
+        or len(expected_labels) != len(expected)
+        or positions.keys() != expected_labels
+    ):
+        return None
+    return [positions[label] for label in expected]
 
 
 class LinearConstraint:
