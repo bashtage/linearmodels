@@ -31,7 +31,7 @@ from numpy import (
     squeeze,
     zeros,
 )
-from numpy.linalg import LinAlgError, eigvalsh, inv
+from numpy.linalg import LinAlgError, eigvalsh, inv, svd
 from pandas import DataFrame, Series, concat, to_numeric
 from scipy import stats
 from statsmodels.iolib.summary import SimpleTable, fmt_2cols, fmt_params
@@ -2208,21 +2208,22 @@ class IVResults(_CommonIVResults):
         w = self.model._sqrt_weights
         method = self._numerical_method
         endog_hat = self._project_on_instruments(endog.ndarray * w)
+        df = ninstr - nendog
         basis = self._jive_basis
         if basis is not None:
-            # Unpivoted QR preserves the span of each prefix, including exog.
-            start = exog.shape[1]
-            q = basis[:, start : start + ninstr - nendog]
+            z = basis[:, exog.shape[1] :]
         else:
-            q = instruments.ndarray[:, : (ninstr - nendog)] * w
-        q_res = annihilate(q, c_[exog.ndarray * w, endog_hat], method=method)
+            z = instruments.ndarray * w
+        z_res = annihilate(z, c_[exog.ndarray * w, endog_hat], method=method)
+        # Orthonormal basis of the df-dimensional orthogonal complement avoids
+        # depending on column order when leading instruments lie in span(exog, endog_hat).
+        q_res = svd(z_res, full_matrices=False)[0][:, :df]
         test_functions = q_res * eps
         res = _OLS(ones((nobs, 1)), test_functions).fit(
             cov_type="unadjusted", method=method
         )
 
         stat = res.nobs * res.rsquared
-        df = ninstr - nendog
         null = "Model is not overidentified."
         return WaldTestStatistic(stat, null, df, name=name)
 
