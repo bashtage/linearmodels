@@ -87,6 +87,11 @@ be added to 7.1. 7.2 also contains the fixes below.
   gave larger standard errors, by about 12% with 200 entities and 5 periods.
   ``auto_df=False`` and ``count_effects=True`` give the earlier standard errors in
   ``PanelOLS`` when the graph of the effects is connected (:issue:`918`, :issue:`919`).
+- ``RandomEffects`` with ``weights`` uses the sum of the weights of an entity in theta
+  and in the variance of the effects. 7.1 used its number of observations, which
+  gave a wrong variance of the effects when the two differ, also in large samples. It
+  was overstated if the panel is balanced. The estimates and standard errors change.
+  Results without weights do not.
 - The panel models place an unlabelled grid of ``dependent`` or ``exog`` values, given
   for each time period and entity, on the observations by time period and entity, as
   they place a grid of weights. When the rows were sorted by time, 7.1 could pair a

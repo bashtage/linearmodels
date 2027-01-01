@@ -5396,22 +5396,22 @@ class RandomEffects(_PanelModelBase):
             )
         sigma2_e = float(np.squeeze(weps.T @ weps)) / df_within
         ssr = float(np.squeeze(wu.T @ wu))
-        t = np.asarray(self.dependent.count("entity"))
+        # The variance of the mean of an entity is sigma2_e over the sum of its
+        # weights, which is the number of observations if the weights are all 1
+        t = np.asarray(self.weights.count("entity") * self.weights.mean("entity"))
         unbalanced = np.ptp(t) != 0
         if small_sample and unbalanced:
             # The between regression of the estimator of Baltagi and Chang (1994) is
             # the regression of the data replaced by the means of the entities. It
-            # weights the means by the numbers of observations, as the trace below
+            # weights the means by the sums of the weights, as the trace below
             # does, and the residuals of the regression of the means do not
             root_t = np.sqrt(t)
             xbar, ybar = np.asarray(wxbar), np.asarray(wybar)
             params_t = _lstsq(root_t * xbar, root_t * ybar, rcond=None)[0]
             wu_t = ybar - xbar @ params_t
             ssr = float(np.squeeze((t * wu_t).T @ wu_t))
-            wx_df = cast("DataFrame", root_w * self.exog.dataframe)
-            means = wx_df.groupby(level=0).transform("mean").values
-            denom = means.T @ means
-            sums = wx_df.groupby(level=0).sum().values
+            sums = t * xbar
+            denom = sums.T @ xbar
             num = sums.T @ sums
             # The means of the regressors can be collinear, e.g., the dummy variables
             # of two periods that are observed for every entity have the same mean

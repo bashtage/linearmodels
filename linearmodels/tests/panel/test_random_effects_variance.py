@@ -142,7 +142,8 @@ def swar_reference(y, x, weights=None, small_sample=False):
     # The regression of the means of the entities
     xb = weighted_means(x).groupby(entity).first().to_numpy()
     yb = weighted_means(y.to_frame()).iloc[:, 0].groupby(entity).first().to_numpy()
-    count = y.groupby(entity).size().to_numpy().astype(float)
+    # The number of observations of each entity if there are no weights
+    count = weights.groupby(entity).sum().to_numpy()
     rank_between = int(np.linalg.matrix_rank(xb))
     if not small_sample:
         resid = yb - xb @ np.linalg.lstsq(xb, yb, rcond=None)[0]
@@ -151,7 +152,7 @@ def swar_reference(y, x, weights=None, small_sample=False):
         sigma2_effects = max(0.0, sigma2_effects - sigma2_eps / tbar)
         return sigma2_eps, sigma2_effects, rank_within, rank_between
     # Baltagi and Chang (1994) for unbalanced panels: the means are weighted by the
-    # number of observations. This is the regression of the data replaced by the
+    # sums of the weights. This is the regression of the data replaced by the
     # means of the entities. The trace uses columns that are not collinear
     root_t = np.sqrt(count)
     coef = np.linalg.lstsq(root_t[:, None] * xb, root_t * yb, rcond=None)[0]
@@ -220,12 +221,16 @@ def test_variance_components_against_estimators_written_out(data, design, small_
     assert_allclose(theta, expected_theta)
 
 
+@pytest.mark.parametrize("small_sample", [False, True])
 @pytest.mark.parametrize("design", list(DESIGNS))
-def test_weighted_variance_components_against_estimators_written_out(data, design):
+def test_weighted_variance_components_against_estimators_written_out(
+    data, design, small_sample
+):
     columns = DESIGNS[design]
-    res = RandomEffects(data["y"], data[columns], weights=data["w"]).fit()
+    mod = RandomEffects(data["y"], data[columns], weights=data["w"])
+    res = mod.fit(small_sample=small_sample)
     sigma2_eps, sigma2_effects, *_ = swar_reference(
-        data["y"], data[columns], weights=data["w"]
+        data["y"], data[columns], weights=data["w"], small_sample=small_sample
     )
     assert_allclose(res.variance_decomposition["Residual"], sigma2_eps)
     assert_allclose(res.variance_decomposition["Effects"], sigma2_effects)
