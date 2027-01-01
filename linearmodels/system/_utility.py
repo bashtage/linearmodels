@@ -283,9 +283,9 @@ def _label_order(
         str or numpy.str_, a label is repeated, or the two sets of labels differ.
     """
     # Exact types, since a subclass of str can redefine equality and hashing
-    for label in (*labels, *expected):
-        if type(label) is not str and type(label) is not np.str_:
-            return None
+    types = map(type, (*labels, *expected))
+    if any(kind is not str and kind is not np.str_ for kind in types):
+        return None
 
     positions: dict[str, int] = {label: i for i, label in enumerate(labels)}
     expected_labels = set(expected)
