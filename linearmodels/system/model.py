@@ -52,6 +52,7 @@ from linearmodels.shared.utility import AttrDict
 from linearmodels.shared.weights import check_weights, normalize_weights
 from linearmodels.system._utility import (
     LinearConstraint,
+    _label_order,
     blocked_column_product,
     blocked_cross_prod,
     blocked_diag_product,
@@ -1606,7 +1607,22 @@ class _SystemModelBase:
 
         The property `param_names` can be used to determine the order of
         parameters.
+
+        .. versionchanged:: 7.2
+
+           Columns of ``r`` are matched to ``param_names``, and entries of ``q``
+           to the index of ``r``, when both sides of a match have the same labels,
+           all of which are unique and exactly ``str`` or ``numpy.str_``.
+           Otherwise the input is used by position.
         """
+        if isinstance(r, DataFrame):
+            column_order = _label_order(r.columns, self.param_names)
+            if column_order is not None:
+                r = r.iloc[:, column_order]
+            if isinstance(q, Series):
+                row_order = _label_order(q.index, r.index)
+                if row_order is not None:
+                    q = q.iloc[row_order]
         self._constraints = LinearConstraint(
             r, q=q, num_params=len(self._param_names), require_pandas=True
         )
