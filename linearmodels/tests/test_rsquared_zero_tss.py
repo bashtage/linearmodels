@@ -150,9 +150,10 @@ def test_constant_dependent_variable_weighted_and_unbalanced_panel(name):
     y = pd.Series(0.1, index=index, name="y")
     build, extra = PANEL_WITH_CONSTANT[name]
     if name == "RandomEffects":
-        # The quasi-differenced dependent variable of an unbalanced panel varies, since
-        # the weight of the entity means depends on the number of observations
+        # The quasi-differenced dependent variable varies if the sums of the weights
+        # differ, since the weight of the entity means depends on them
         keep[:] = True
+        weights /= weights.groupby(level=0).transform("sum")
     res = build(y[keep], xc[keep], weights[keep]).fit()
     assert_nan(res, PANEL_MEASURES + extra)
 
