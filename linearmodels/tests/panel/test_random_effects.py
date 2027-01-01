@@ -44,16 +44,10 @@ def test_random_effects_small_sample(data):
 
     with warns_if_missing(data.y, data.x):
         mod = RandomEffects(data.y, data.x, weights=data.w)
+    # The sums of the weights differ between entities, also in a balanced panel
     no_ss = mod.fit()
     ss = mod.fit(small_sample=True)
-    if y.dataframe.shape[0] == mod.dependent.dataframe.shape[0]:
-        assert_allclose(
-            ss.variance_decomposition.Effects,
-            no_ss.variance_decomposition.Effects,
-            rtol=1e-10,
-        )
-    else:
-        assert ss.variance_decomposition.Effects != no_ss.variance_decomposition.Effects
+    assert ss.variance_decomposition.Effects != no_ss.variance_decomposition.Effects
 
 
 def test_results_access(data):
@@ -123,3 +117,29 @@ def test_weighted_quasi_demeaning():
         root_w * x_demeaned.to_numpy(), root_w * y_demeaned.to_numpy(), rcond=None
     )[0]
     assert_allclose(res.params, np.squeeze(expected))
+
+
+@pytest.mark.parametrize("small_sample", [True, False])
+def test_weighted_against_gls(small_sample):
+    rng = np.random.default_rng(0)
+    nentity = 30
+    entity = np.repeat(np.arange(nentity), rng.integers(2, 8, nentity))
+    nobs = entity.shape[0]
+    time = pd.Series(entity).groupby(entity).cumcount()
+    index = pd.MultiIndex.from_arrays([entity, time])
+    d = (entity[:, None] == np.arange(nentity)).astype(float)
+    w = rng.uniform(0.2, 5.0, nentity)[entity] * rng.uniform(0.5, 2.0, nobs)
+    w /= w.mean()
+    x = np.c_[np.ones(nobs), rng.standard_normal((nobs, 2))]
+    eps = rng.standard_normal(nobs) / np.sqrt(w)
+    y = x.sum(1) + d @ rng.standard_normal(nentity) + eps
+    res = RandomEffects(
+        pd.Series(y, index=index),
+        pd.DataFrame(x, index=index),
+        weights=pd.Series(w, index=index),
+    ).fit(small_sample=small_sample)
+
+    variances = res.variance_decomposition
+    v = variances["Effects"] * d @ d.T + np.diag(variances["Residual"] / w)
+    vinv_x = np.linalg.solve(v, x)
+    assert_allclose(res.params, np.linalg.solve(vinv_x.T @ x, vinv_x.T @ y))

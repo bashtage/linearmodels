@@ -427,6 +427,23 @@ When weights are included the averages are replaced by weighted averages
 
 .
  
+\begin_inset Formula $T_{i}$
+\end_inset
+
+ is replaced by 
+\begin_inset Formula $\sum_{t=1}^{T_{i}}w_{it}$
+\end_inset
+
+ in 
+\begin_inset Formula $\hat{\theta}_{i}$
+\end_inset
+
+ and in the estimators of 
+\begin_inset Formula $\sigma_{\alpha}^{2}$
+\end_inset
+
+, where the weights have a mean of 1.
+ 
 \end_layout
 
 \begin_layout Subsubsection

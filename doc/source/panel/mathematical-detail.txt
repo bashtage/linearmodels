@@ -94,7 +94,9 @@ are unbalanced.
 
 When weights are included the averages are replaced by weighted averages
 and the final regression terms are all multiplied by
-:math:`\sqrt{w_{it}}`.
+:math:`\sqrt{w_{it}}`. :math:`T_{i}` is replaced by
+:math:`\sum_{t=1}^{T_{i}}w_{it}` in :math:`\hat{\theta}_{i}` and in the
+estimators of :math:`\sigma_{\alpha}^{2}`, where the weights have a mean of 1.
 
 Between Estimation (BetweenOLS)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
