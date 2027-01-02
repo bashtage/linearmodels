@@ -25,15 +25,13 @@ from linearmodels.shared.exceptions import (
 from linearmodels.shared.hypotheses import InvalidTestStatistic
 
 
-def make_panel(nentity=30, nperiod=12, nreg=2, seed=42, add_const=True):
+def make_panel(nentity=30, nperiod=12, nreg=2, seed=42):
     rg = np.random.default_rng(seed)
     index = pd.MultiIndex.from_product(
         [np.arange(nentity), np.arange(nperiod)], names=["id", "year"]
     )
     nobs = index.shape[0]
-    cols = {}
-    if add_const:
-        cols["const"] = np.ones(nobs)
+    cols = {"const": np.ones(nobs)}
     for idx in range(1, nreg + 1):
         cols[f"x{idx}"] = rg.standard_normal(nobs)
     x = pd.DataFrame(cols, index=index)
@@ -210,14 +208,26 @@ def test_ewc_wald_test_matches_f_statistic_robust():
     assert_allclose(single.pval, res.pvalues["x2"], rtol=1e-10)
 
 
-def test_ewc_wald_test_invalid_with_more_restrictions_than_bandwidth():
+def test_ewc_wald_test_invalid_with_more_restrictions_than_bandwidth(monkeypatch):
     y, x = make_panel(nentity=30, nperiod=12, nreg=3, seed=41)
     res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=2)
-    wald_test = res.wald_test(formula="x1 = x2 = x3 = 0")
-    assert isinstance(wald_test, InvalidTestStatistic)
-    assert np.isnan(wald_test.pval)
-    assert "3 restrictions" in str(wald_test)
-    assert "2 cosine frequencies" in str(wald_test)
+
+    def singular_inv(a):
+        # The covariance of 3 restrictions has rank 2. np.linalg.inv raises on
+        # some platforms (e.g. macOS arm64) and returns huge values on others,
+        # so make it always raise to check that it is not called
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    with monkeypatch.context() as m:
+        m.setattr(np.linalg, "inv", singular_inv)
+        wald_test = res.wald_test(formula="x1 = x2 = x3 = 0")
+        restriction = np.eye(4)[1:]
+        by_matrix = res.wald_test(restriction, np.zeros(3))
+    for test in (wald_test, by_matrix):
+        assert isinstance(test, InvalidTestStatistic)
+        assert np.isnan(test.pval)
+        assert "3 restrictions" in str(test)
+        assert "2 cosine frequencies" in str(test)
     # Without debiased the chi2 test is still computed, as for other cov_types
     res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=3, debiased=False)
     assert res.wald_test(formula="x1 = x2 = x3 = 0").dist_name == "chi2(3)"

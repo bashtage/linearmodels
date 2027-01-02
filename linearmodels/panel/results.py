@@ -30,6 +30,7 @@ from linearmodels.shared.hypotheses import (
     InvalidTestStatistic,
     NormalTestStatistic,
     WaldTestStatistic,
+    _linear_restrictions,
     quadratic_form_test,
 )
 from linearmodels.shared.io import _str, add_star, pval_format
@@ -1964,11 +1965,16 @@ class FamaMacBethResults(PanelResults):
            The F distribution is used with ``cov_type="ewc"`` and
            ``debiased=True``.
         """
-        wald = super().wald_test(restriction, value, formula=formula)
         is_ewc = self._cov_type == "Fama-MacBeth EWC Cov"
         if not (is_ewc and self._debiased):
-            return wald
-        nrestr = wald.df
+            return super().wald_test(restriction, value, formula=formula)
+        # Count the restrictions before the Wald statistic is computed, since
+        # the covariance of more than B restrictions is singular and cannot be
+        # inverted
+        restriction, value = _linear_restrictions(
+            self.params, restriction, value, formula
+        )
+        nrestr = restriction.shape[0]
         bandwidth = self._df_resid
         name = "Linear Equality Hypothesis Test"
         if nrestr > bandwidth:
@@ -1979,6 +1985,7 @@ class FamaMacBethResults(PanelResults):
                 "or fewer restrictions."
             )
             return InvalidTestStatistic(reason, name=name)
+        wald = super().wald_test(restriction, value)
         df_denom = bandwidth - nrestr + 1
         stat = df_denom / (nrestr * bandwidth) * wald.stat
         return WaldTestStatistic(stat, wald.null, nrestr, df_denom, name=name)
