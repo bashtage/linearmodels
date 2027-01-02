@@ -64,6 +64,7 @@ Panel Model Covariance Estimators
    DriscollKraay
    ACCovariance
    FamaMacBethCovariance
+   FamaMacBethEWCCovariance
 
 .. _panel-module-reference-data:
 

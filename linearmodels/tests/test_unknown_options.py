@@ -116,6 +116,7 @@ BETWEEN_COV_TYPES = [
     "unadjusted",
 ]
 FAMA_MACBETH_COV_TYPES = [
+    "ewc",
     "heteroskedastic",
     "homoskedastic",
     "kernel",

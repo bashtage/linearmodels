@@ -322,6 +322,38 @@ def _reparse_constraint_formula(
     return dict([_parse_single(cons) for cons in formula])
 
 
+def _linear_restrictions(
+    params: linearmodels.typing.data.ArrayLike,
+    restriction: linearmodels.typing.data.ArrayLike | None,
+    value: linearmodels.typing.data.ArrayLike | None,
+    formula: str | list[str] | dict[str, float] | None,
+) -> tuple[
+    linearmodels.typing.data.Float64Array, linearmodels.typing.data.Float64Array
+]:
+    """
+    Return C, with shape (q, p), and v, with shape (q, 1), of the null that
+    C @ params = v, from either ``restriction`` and ``value`` or ``formula``.
+    """
+    if formula is not None and restriction is not None:
+        raise ValueError("restriction and formula cannot be used simultaneously.")
+    if formula is not None:
+        if not isinstance(params, Series):
+            raise TypeError(
+                "params must be a pandas Series when using formula= to specify "
+                "linear restrictions (indexed by parameter names)."
+            )
+        assert isinstance(params, Series)
+        param_names = [str(p) for p in params.index]
+        rewritten_constraints = _reparse_constraint_formula(formula)
+        lc = LinearConstraints.from_spec(rewritten_constraints, param_names)
+        restriction, value = lc.constraint_matrix, lc.constraint_values
+    restriction = np.asarray(restriction)
+    if value is None:
+        value = np.zeros(restriction.shape[0])
+    value = np.asarray(value).ravel()[:, None]
+    return restriction, value
+
+
 def quadratic_form_test(
     params: linearmodels.typing.data.ArrayLike,
     cov: linearmodels.typing.data.ArrayLike,
@@ -381,23 +413,7 @@ def quadratic_form_test(
     :math:`(C\hat\theta-v)'(C\hat\Sigma C')^{-1}(C\hat\theta-v)`, where
     :math:`\hat\Sigma` is ``cov``.
     """
-    if formula is not None and restriction is not None:
-        raise ValueError("restriction and formula cannot be used simultaneously.")
-    if formula is not None:
-        if not isinstance(params, Series):
-            raise TypeError(
-                "params must be a pandas Series when using formula= to specify "
-                "linear restrictions (indexed by parameter names)."
-            )
-        assert isinstance(params, Series)
-        param_names = [str(p) for p in params.index]
-        rewritten_constraints = _reparse_constraint_formula(formula)
-        lc = LinearConstraints.from_spec(rewritten_constraints, param_names)
-        restriction, value = lc.constraint_matrix, lc.constraint_values
-    restriction = np.asarray(restriction)
-    if value is None:
-        value = np.zeros(restriction.shape[0])
-    value = np.asarray(value).ravel()[:, None]
+    restriction, value = _linear_restrictions(params, restriction, value, formula)
     diff = restriction @ np.asarray(params)[:, None] - value
     rcov = restriction @ cov @ restriction.T
     stat = float(np.squeeze(diff.T @ np.linalg.inv(rcov) @ diff))
