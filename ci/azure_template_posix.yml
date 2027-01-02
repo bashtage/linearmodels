@@ -35,9 +35,10 @@ jobs:
     #   nightly          Install nightly builds of numpy, scipy, pandas, ...
     #   experimental     Do not fail when the tests fail and do not collect coverage
     matrix:
+      # within-py runs the tests of AbsorbingLS.fit(method="within")
       python314_latest:
         python.version: '3.14'
-        PACKAGES: 'xxhash'
+        PACKAGES: 'xxhash within-py'
         PYTEST_PATTERN: "(slow or not slow)"
         style: true
         COVERAGE_CORE: ctrace
