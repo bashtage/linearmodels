@@ -17,6 +17,7 @@ from statsmodels.stats.multivariate import test_mvmean as hotelling_test
 from linearmodels.panel import model as panel_model
 from linearmodels.panel.data import PanelData
 from linearmodels.panel.model import FamaMacBeth
+from linearmodels.panel.utility import AbsorbingEffectWarning
 from linearmodels.shared.exceptions import (
     InferenceUnavailableWarning,
     MissingValueWarning,
@@ -775,3 +776,269 @@ def test_no_cross_section_can_be_estimated(case):
     assert "depends only on time is collinear with the constant" in message
     assert "single entity" in message
     assert "estimate a time-series regression" in message
+
+
+def test_drop_collinear_zero_columns():
+    # Issue #258: dummy and its interactions are all zero in earlier periods
+    rg = np.random.default_rng(258)
+    nentity, nperiod = 12, 10
+    index = pd.MultiIndex.from_product(
+        [range(nentity), range(nperiod)], names=["entity", "year"]
+    )
+    mvalue = rg.standard_normal(nentity * nperiod)
+    kstock = rg.standard_normal(nentity * nperiod)
+    years = index.get_level_values("year")
+    dummy = np.where(years < 4, 0.0, rg.integers(0, 2, size=nentity * nperiod))
+    # Guarantee both 0 and 1 appear in every period >= 4
+    for t in range(4, nperiod):
+        sel = years == t
+        idx_t = np.flatnonzero(sel)
+        dummy[idx_t[0]] = 0.0
+        dummy[idx_t[1]] = 1.0
+    x = pd.DataFrame(
+        {
+            "const": 1.0,
+            "mvalue": mvalue,
+            "kstock": kstock,
+            "dummy": dummy,
+            "dummy_mvalue": dummy * mvalue,
+            "dummy_kstock": dummy * kstock,
+        },
+        index=index,
+    )
+    y = pd.Series(
+        1.0 + 0.5 * mvalue - 0.3 * kstock + 0.4 * dummy + rg.standard_normal(len(x)),
+        index=index,
+        name="invest",
+    )
+
+    # Default behavior (drop_collinear=False) drops the 4 rank-deficient periods
+    with pytest.warns(MissingValueWarning, match="4 of the cross-sectional"):
+        res_default = FamaMacBeth(y, x).fit(
+            cov_type="kernel", kernel="bartlett", bandwidth=2
+        )
+    assert res_default.all_params.loc[:3].isna().all().all()
+    assert res_default.df_resid == nperiod - 4 - 1
+
+    # With drop_collinear=True, all periods are estimated and collinear cols are 0
+    # and a warning names them
+    match = (
+        r"dummy \(4 of 10 periods\), dummy_mvalue \(4 of 10 periods\), "
+        r"dummy_kstock \(4 of 10 periods\)"
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.warns(AbsorbingEffectWarning, match=match):
+            res = FamaMacBeth(y, x, drop_collinear=True).fit(
+                cov_type="kernel", kernel="bartlett", bandwidth=2
+            )
+    assert res.all_params.notna().all().all()
+    assert res.df_resid == nperiod - 1
+
+    expected_params = {}
+    r2_list = []
+    adj_r2_list = []
+    for t in range(nperiod):
+        yt = y.xs(t, level="year")
+        xt = x.xs(t, level="year")
+        cols = ["const", "mvalue", "kstock"] if t < 4 else list(x.columns)
+        ols_res = OLS(yt, xt[cols]).fit()
+        row = pd.Series(0.0, index=x.columns)
+        row[cols] = ols_res.params
+        expected_params[t] = row
+        r2_list.append(ols_res.rsquared)
+        adj_r2_list.append(ols_res.rsquared_adj)
+    expected_df = pd.DataFrame(expected_params).T
+    assert_allclose(res.all_params, expected_df, atol=1e-12)
+    assert_allclose(res.avg_rsquared, np.mean(r2_list), rtol=1e-12)
+    assert_allclose(res.avg_adj_rsquared, np.mean(adj_r2_list), rtol=1e-12)
+    params, _, pvalues, interval = by_hand(expected_df, bandwidth=2)
+    assert_allclose(res.params, params, rtol=1e-10)
+    assert_allclose(res.pvalues, pvalues, rtol=1e-10)
+    assert_allclose(res.conf_int(), interval, rtol=1e-10)
+
+
+def test_drop_collinear_nonzero_collinearity():
+    # Non-zero collinearity: constant placed last, dummy==1 in period 0 (collinear
+    # with const), and x2 == 2 * x1 in period 1
+    rg = np.random.default_rng(259)
+    nentity, nperiod = 15, 6
+    index = pd.MultiIndex.from_product([range(nentity), range(nperiod)])
+    x1 = rg.standard_normal(nentity * nperiod)
+    x2 = rg.standard_normal(nentity * nperiod)
+    dummy = rg.integers(0, 2, size=nentity * nperiod).astype(float)
+    periods = index.get_level_values(1)
+    # Period 0: dummy is 1 for all entities (collinear with const)
+    dummy[periods == 0] = 1.0
+    # Period 1: x2 == 2 * x1
+    x2[periods == 1] = 2.0 * x1[periods == 1]
+    # Ensure periods 2..5 are full rank
+    for t in range(2, nperiod):
+        idx_t = np.flatnonzero(periods == t)
+        dummy[idx_t[0]] = 0.0
+        dummy[idx_t[1]] = 1.0
+    # Place const last to verify explicit constant is still prioritized over dummy
+    x = pd.DataFrame({"x1": x1, "x2": x2, "dummy": dummy, "const": 1.0}, index=index)
+    y = pd.Series(
+        2.0 + 0.5 * x1 - 0.2 * x2 + 0.3 * dummy + rg.standard_normal(len(x)),
+        index=index,
+        name="y",
+    )
+
+    match = r"x2 \(1 of 6 periods\), dummy \(1 of 6 periods\)"
+    with pytest.warns(AbsorbingEffectWarning, match=match):
+        res = FamaMacBeth(y, x, drop_collinear=True).fit()
+    assert res.all_params.notna().all().all()
+    # Period 0: dummy dropped (0.0), const retained
+    assert res.all_params.loc[0, "dummy"] == 0.0
+    ols0 = OLS(y.xs(0, level=1), x.xs(0, level=1)[["x1", "x2", "const"]]).fit()
+    assert_allclose(res.all_params.loc[0, ["x1", "x2", "const"]], ols0.params)
+    # Period 1: x2 dropped (0.0), x1 retained
+    assert res.all_params.loc[1, "x2"] == 0.0
+    ols1 = OLS(y.xs(1, level=1), x.xs(1, level=1)[["x1", "dummy", "const"]]).fit()
+    assert_allclose(res.all_params.loc[1, ["x1", "dummy", "const"]], ols1.params)
+
+
+def test_drop_collinear_weighted():
+    # Weighted cross-section where a regressor is constant (== 3.7) in period 0
+    # and all zero in period 1
+    rg = np.random.default_rng(260)
+    nentity, nperiod = 15, 6
+    index = pd.MultiIndex.from_product([range(nentity), range(nperiod)])
+    x1 = rg.standard_normal(nentity * nperiod)
+    x2 = rg.standard_normal(nentity * nperiod)
+    periods = index.get_level_values(1)
+    x2[periods == 0] = 3.7
+    x2[periods == 1] = 0.0
+    x = pd.DataFrame({"const": 1.0, "x1": x1, "x2": x2}, index=index)
+    y = pd.Series(1.0 + 0.4 * x1 + rg.standard_normal(len(x)), index=index, name="y")
+    weights = pd.Series(rg.uniform(0.5, 2.0, size=len(x)), index=index)
+
+    with pytest.warns(AbsorbingEffectWarning, match=r"x2 \(2 of 6 periods\)"):
+        res = FamaMacBeth(y, x, weights=weights, drop_collinear=True).fit()
+    assert res.all_params.notna().all().all()
+    assert res.all_params.loc[0, "x2"] == 0.0
+    assert res.all_params.loc[1, "x2"] == 0.0
+    for t in (0, 1):
+        root_w = np.sqrt(weights.xs(t, level=1).to_numpy())
+        xt = x.xs(t, level=1)[["const", "x1"]].to_numpy() * root_w[:, None]
+        yt = y.xs(t, level=1).to_numpy() * root_w
+        beta = lstsq(xt, yt, rcond=None)[0]
+        assert_allclose(res.all_params.loc[t, ["const", "x1"]], beta, atol=1e-12)
+
+
+def test_drop_collinear_from_formula():
+    rg = np.random.default_rng(261)
+    nentity, nperiod = 10, 6
+    index = pd.MultiIndex.from_product([range(nentity), range(nperiod)])
+    x1 = rg.standard_normal(nentity * nperiod)
+    d = np.where(index.get_level_values(1) < 2, 0.0, rg.standard_normal(len(index)))
+    df = pd.DataFrame(
+        {"y": 1.0 + x1 + 0.5 * d + rg.standard_normal(len(index)), "x1": x1, "d": d},
+        index=index,
+    )
+    with pytest.warns(AbsorbingEffectWarning, match=r"d \(2 of 6 periods\)"):
+        res_formula = FamaMacBeth.from_formula(
+            "y ~ 1 + x1 + d", df, drop_collinear=True
+        ).fit()
+    x = pd.DataFrame({"Intercept": 1.0, "x1": x1, "d": d}, index=index)
+    with pytest.warns(AbsorbingEffectWarning, match=r"d \(2 of 6 periods\)"):
+        res_direct = FamaMacBeth(df["y"], x, drop_collinear=True).fit()
+    assert_allclose(res_formula.all_params, res_direct.all_params)
+    assert_allclose(res_formula.params, res_direct.params)
+
+
+def test_drop_collinear_fewer_entities_than_regressors():
+    # Period 0 has 3 entities for 4 regressors. It is left out, as without
+    # drop_collinear, although x3 is 0 there and the other 3 could be estimated
+    rg = np.random.default_rng(262)
+    nentity, nperiod = 8, 5
+    index = pd.MultiIndex.from_product([range(nentity), range(nperiod)])
+    x = pd.DataFrame(
+        {
+            "const": 1.0,
+            "x1": rg.standard_normal(len(index)),
+            "x2": rg.standard_normal(len(index)),
+            "x3": np.where(
+                index.get_level_values(1) == 0, 0.0, rg.standard_normal(len(index))
+            ),
+        },
+        index=index,
+    )
+    y = pd.Series(rg.standard_normal(len(index)), index=index, name="y")
+    # Keep only 3 entities in period 0
+    keep = ~((index.get_level_values(1) == 0) & (index.get_level_values(0) >= 3))
+    y, x = y.loc[keep], x.loc[keep]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", AbsorbingEffectWarning)
+        with pytest.warns(MissingValueWarning, match="1 of the cross-sectional"):
+            res = FamaMacBeth(y, x, drop_collinear=True).fit()
+    assert res.all_params.loc[0].isna().all()
+    assert res.all_params.loc[1:].notna().all().all()
+    assert res.df_resid == nperiod - 1 - 1
+    with pytest.warns(MissingValueWarning, match="1 of the cross-sectional"):
+        res_default = FamaMacBeth(y, x).fit()
+    assert_allclose(res.params, res_default.params)
+    assert_allclose(res.std_errors, res_default.std_errors)
+
+
+def test_drop_collinear_small_periods_do_not_pull_to_zero():
+    # 10 periods with 60 entities and 5 periods with one entity, and a slope of 1.
+    # The periods with one entity are left out, so that the slope is not pulled
+    # towards 0 by slopes of 0 in those periods
+    rg = np.random.default_rng(972)
+    rows = [(i, t) for t in range(15) for i in range(60 if t < 10 else 1)]
+    index = pd.MultiIndex.from_tuples(rows, names=["entity", "time"])
+    x1 = rg.standard_normal(len(index))
+    x = pd.DataFrame({"const": 1.0, "x1": x1}, index=index)
+    y = pd.Series(1.0 + x1 + rg.standard_normal(len(index)), index=index, name="y")
+    with pytest.warns(MissingValueWarning, match="5 of the cross-sectional"):
+        res = FamaMacBeth(y, x, drop_collinear=True).fit()
+    with pytest.warns(MissingValueWarning, match="5 of the cross-sectional"):
+        res_default = FamaMacBeth(y, x).fit()
+    assert res.df_resid == 10 - 1
+    assert_allclose(res.params, res_default.params)
+    assert_allclose(res.params["x1"], 1.0, atol=0.1)
+
+
+def test_drop_collinear_dropped_in_every_period():
+    # A regressor that depends only on time is collinear with the constant in
+    # every period
+    rg = np.random.default_rng(264)
+    nentity, nperiod = 10, 6
+    index = pd.MultiIndex.from_product([range(nentity), range(nperiod)])
+    x = pd.DataFrame(
+        {
+            "const": 1.0,
+            "x1": rg.standard_normal(len(index)),
+            "trend": np.asarray(index.get_level_values(1), dtype=float),
+            "x2": rg.standard_normal(len(index)),
+        },
+        index=index,
+    )
+    y = pd.Series(rg.standard_normal(len(index)), index=index, name="y")
+    with pytest.raises(ValueError, match="every cross-section that can be") as exc:
+        FamaMacBeth(y, x, drop_collinear=True)
+    assert "can be estimated: trend." in str(exc.value)
+    assert "x1" not in str(exc.value)
+
+
+def test_drop_collinear_all_zero_period_still_dropped():
+    # Without a constant, a period where every regressor is zero cannot be estimated
+    rg = np.random.default_rng(263)
+    nentity, nperiod = 8, 6
+    index = pd.MultiIndex.from_product([range(nentity), range(nperiod)])
+    periods = index.get_level_values(1)
+    x1 = np.where(periods == 0, 0.0, rg.standard_normal(len(index)))
+    x2 = np.where(periods <= 1, 0.0, rg.standard_normal(len(index)))
+    x = pd.DataFrame({"x1": x1, "x2": x2}, index=index)
+    y = pd.Series(rg.standard_normal(len(index)), index=index, name="y")
+
+    with pytest.warns(MissingValueWarning, match="1 of the cross-sectional"):
+        with pytest.warns(AbsorbingEffectWarning, match=r"x2 \(1 of 5 periods\)"):
+            res = FamaMacBeth(y, x, drop_collinear=True).fit()
+    assert res.all_params.loc[0].isna().all()
+    assert res.all_params.loc[1, "x2"] == 0.0
+    assert np.isfinite(res.all_params.loc[1, "x1"])
+    assert res.df_resid == nperiod - 1 - 1

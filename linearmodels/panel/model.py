@@ -5567,6 +5567,17 @@ class FamaMacBeth(_PanelModelBase):
         check can reduce the time required to validate a model specification.
         Results may be numerically unstable if this check is skipped and
         the matrix is not full rank. The default is True.
+    drop_collinear : bool, optional
+        Flag indicating whether to drop the regressors that are collinear with
+        the other regressors of a cross-section from the regression of that
+        period, instead of leaving out the period. A dropped regressor has a
+        coefficient of 0 in the period, and these zeros are part of the
+        averages that are the parameter estimates and of their covariance.
+        Periods with fewer entities than regressors are still left out. An
+        ``AbsorbingEffectWarning`` names the dropped regressors. The default is
+        False. See Notes.
+
+        .. versionadded:: 7.2
 
     Raises
     ------
@@ -5580,7 +5591,8 @@ class FamaMacBeth(_PanelModelBase):
         weights are not strictly positive and finite or do not have a supported
         shape, or if `exog` does not have full column rank and `check_rank` is
         True. It is also raised if none of the cross-sectional regressions can be
-        estimated.
+        estimated, or if ``drop_collinear`` is True and a regressor is dropped
+        in every period that is used.
     AmbiguityError
         If the numbers of time periods and entities are equal and 1-d weights have
         that many values, so that they could be a value for each time period or
@@ -5613,6 +5625,21 @@ class FamaMacBeth(_PanelModelBase):
     constant. Periods whose cross-section is rank deficient are dropped with a
     warning, and T counts only the periods that are used. It is an error if no
     period can be used.
+
+    If ``drop_collinear`` is True, a period whose regressors are collinear is
+    used, and the regressors that are collinear with the ones before them are
+    dropped from its regression. The constant is always kept and compared
+    first, and the other regressors are compared in the order of the columns.
+    A regressor is dropped if less than 1e-5 of its norm is not explained by
+    the regressors that are kept before it. A dropped regressor has a
+    coefficient of 0 in that period, and these zeros are averaged with the
+    estimates of the other periods and are part of the covariance of the
+    estimates, so that its estimate is pulled towards 0 if it is dropped in
+    many periods. An ``AbsorbingEffectWarning`` names the dropped
+    regressors and the number of periods in which each is dropped, and it is an
+    error if a regressor is dropped in every period that is used. Periods with
+    fewer entities than regressors are still left out, since setting the
+    slopes of such a period to 0 would pull the averages towards 0.
 
     Parameter inference is made using the set of T parameter estimates with
     either the standard covariance estimator or a kernel-based covariance,
@@ -5685,9 +5712,42 @@ class FamaMacBeth(_PanelModelBase):
         *,
         weights: PanelArrayLike | None = None,
         check_rank: bool = True,
+        drop_collinear: bool = False,
     ):
+        self._drop_collinear = bool(drop_collinear)
         super().__init__(dependent, exog, weights=weights, check_rank=check_rank)
+        self._explicit_constant = self._explicit_constant_index()
         self._validate_blocks()
+
+    def _explicit_constant_index(self) -> int | None:
+        """The location of a column with a single nonzero value, if there is one"""
+        if self._constant and self._constant_index is not None:
+            col = self.exog.values2d[:, self._constant_index]
+            if col.size > 0 and np.ptp(col) == 0 and col[0] != 0:
+                return self._constant_index
+        return None
+
+    def _retained_columns(
+        self, exog: linearmodels.typing.data.Float64Array
+    ) -> list[int] | None:
+        """
+        The columns of the regressors of a period that are estimated
+
+        Returns None if the regression of the period cannot be estimated.
+        """
+        nobs, nexog = exog.shape
+        if nobs < nexog:
+            return None
+        if self._drop_collinear:
+            const = self._explicit_constant
+            # exog is also the original data, so a column is dropped if less than
+            # 1e-5 of its norm is not explained by the retained columns before it.
+            # Without it, a multiple of a weighted constant is measured by the
+            # rounding error that is not constant, and is kept
+            retain = not_absorbed(exog, const is not None, const, exog)
+            return retain if retain else None
+        rank = _lstsq(exog, np.ones(nobs))[2]
+        return list(range(nexog)) if rank == nexog else None
 
     def _validate_blocks(self) -> None:
         exog = self.exog.dataframe
@@ -5696,18 +5756,15 @@ class FamaMacBeth(_PanelModelBase):
             root_w * self.exog.values2d, index=exog.index, columns=exog.columns
         )
 
-        def validate_block(
-            ex: linearmodels.typing.data.Float64Array | DataFrame,
-        ) -> bool:
-            _ex = np.asarray(ex, dtype=float)
-
-            def _mr(ex: linearmodels.typing.data.Float64Array) -> int:
-                """lstsq based matrix_rank"""
-                return _lstsq(ex, np.ones(ex.shape[0]))[2]
-
-            return _ex.shape[0] >= _ex.shape[1] and _mr(_ex) == _ex.shape[1]
-
-        valid_blocks = wx_df.groupby(level=1).apply(validate_block)
+        nexog = exog.shape[1]
+        ndropped = np.zeros(nexog, dtype=int)
+        valid = []
+        for _, block in wx_df.groupby(level=1):
+            retain = self._retained_columns(np.asarray(block, dtype=float))
+            valid.append(retain is not None)
+            if retain is not None:
+                ndropped[np.setdiff1d(np.arange(nexog), retain)] += 1
+        valid_blocks = Series(valid, dtype=bool)
         if not valid_blocks.any():
             err = (
                 "Model cannot be estimated. Fama-MacBeth estimates one "
@@ -5723,6 +5780,32 @@ class FamaMacBeth(_PanelModelBase):
                 "single entity, estimate a time-series regression."
             )
             raise ValueError(err)
+        nvalid = int(valid_blocks.sum())
+        if np.any(ndropped == nvalid):
+            always = ", ".join(
+                str(exog.columns[i]) for i in np.flatnonzero(ndropped == nvalid)
+            )
+            raise ValueError(
+                "Model cannot be estimated. drop_collinear is True, and these "
+                "regressors are collinear with the other regressors in every "
+                f"cross-section that can be estimated: {always}. Their "
+                "coefficients would be 0 in every period. Remove them from the "
+                "model."
+            )
+        if np.any(ndropped):
+            dropped = ", ".join(
+                f"{exog.columns[i]} ({ndropped[i]} of {nvalid} periods)"
+                for i in np.flatnonzero(ndropped)
+            )
+            warnings.warn(
+                "drop_collinear is True, and regressors that are collinear with "
+                "the other regressors of a cross-section have been dropped from "
+                "the regression of that period. Their coefficient is 0 in those "
+                "periods, and the zeros are part of the averages and of the "
+                f"covariance of the estimates:\n\n{dropped}\n",
+                AbsorbingEffectWarning,
+                stacklevel=3,
+            )
         if valid_blocks.sum() < exog.shape[1]:
 
             warnings.warn(
@@ -5926,14 +6009,23 @@ class FamaMacBeth(_PanelModelBase):
         def single(z: DataFrame) -> Series:
             exog = z.iloc[:, 1:].values
             cols = [*list(z.columns), "r2", "adv_r2"]
-            if exog.shape[0] < exog.shape[1]:
+            nexog = exog.shape[1]
+            if self._drop_collinear:
+                retain = self._retained_columns(exog)
+            else:
+                retain = None if exog.shape[0] < nexog else list(range(nexog))
+            if retain is None:
                 return Series([np.nan] * (len(z.columns) + 2), index=cols)
             dep = z.iloc[:, :1].values
-            params, _, rank, _ = _lstsq(exog, dep)
-            nexog = exog.shape[1]
-            if rank != nexog:
+            exog_retain = exog[:, retain]
+            params_retain, _, rank, _ = _lstsq(exog_retain, dep)
+            if not self._drop_collinear and rank != nexog:
                 return Series([np.nan] * (len(z.columns) + 2), index=cols)
-            err = dep - exog @ params
+            # Dropped regressors have a coefficient of 0 in this period
+            params = np.zeros((nexog, 1))
+            params[retain] = params_retain
+            err = dep - exog_retain @ params_retain
+            nreg = len(retain)
             sse = float(np.squeeze(err.T @ err))
             if loadings is not None:
                 # The constant of the weighted data is not a column of ones
@@ -5944,8 +6036,8 @@ class FamaMacBeth(_PanelModelBase):
                 tss = float(np.squeeze(dep.T @ dep))
             nobs = exog.shape[0]
             r2 = r_squared(sse, tss, float(np.squeeze(dep.T @ dep)), nobs)
-            if nobs - nexog > 0 and not np.isnan(r2):
-                adj_r2 = 1 - (sse / (nobs - nexog)) / (tss / (nobs - int(has_constant)))
+            if nobs - nreg > 0 and not np.isnan(r2):
+                adj_r2 = 1 - (sse / (nobs - nreg)) / (tss / (nobs - int(has_constant)))
             else:
                 adj_r2 = np.nan
             return Series(np.r_[np.nan, params.ravel(), r2, adj_r2], index=cols)
@@ -6051,6 +6143,7 @@ class FamaMacBeth(_PanelModelBase):
         *,
         weights: PanelArrayLike | None = None,
         check_rank: bool = True,
+        drop_collinear: bool = False,
     ) -> FamaMacBeth:
         """
         Create a model from a formula.
@@ -6077,6 +6170,17 @@ class FamaMacBeth(_PanelModelBase):
             check can reduce the time required to validate a model
             specification. Results may be numerically unstable if this check
             is skipped and the matrix is not full rank. The default is True.
+        drop_collinear : bool, optional
+            Flag indicating whether to drop the regressors that are collinear
+            with the other regressors of a cross-section from the regression of
+            that period, instead of leaving out the period. A dropped regressor
+            has a coefficient of 0 in the period, and these zeros are part of
+            the averages that are the parameter estimates and of their
+            covariance. Periods with fewer entities than regressors are still
+            left out. The default is False. See the Notes of
+            :class:`~linearmodels.panel.model.FamaMacBeth`.
+
+            .. versionadded:: 7.2
 
         Returns
         -------
@@ -6105,7 +6209,13 @@ class FamaMacBeth(_PanelModelBase):
         """
         parser = PanelFormulaParser(formula, data, context=capture_context(1))
         dependent, exog = parser.data
-        mod = cls(dependent, exog, weights=weights, check_rank=check_rank)
+        mod = cls(
+            dependent,
+            exog,
+            weights=weights,
+            check_rank=check_rank,
+            drop_collinear=drop_collinear,
+        )
         mod.formula = formula
         mod._model_specs = parser.model_specs
         return mod
