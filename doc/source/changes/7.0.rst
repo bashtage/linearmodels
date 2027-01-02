@@ -69,6 +69,14 @@ be added to 7.1. 7.2 also contains the fixes below.
   column for each effect. With two effects, only the differences between the groups of
   an effect are identified, since a constant can be moved from one effect to the other
   (:issue:`392`, :issue:`975`).
+- ``AbsorbingLS.fit`` accepts ``method="within"``, which absorbs categorical fixed
+  effects with the optional ``within`` package (``within-py``), in weighted and
+  unweighted models. It uses ``within.solve_batch`` before ``within-py`` 0.6 and
+  ``within.solve``, which takes the 2-D array, from 0.6, which removes
+  ``solve_batch``. ``absorb_options`` are passed to that function. A
+  ``ConvergenceWarning`` names the variables for which ``within`` did not converge,
+  since their estimates can then be wrong. Continuous variables and interactions
+  cannot be absorbed with it (:issue:`714`, :issue:`976`).
 
 .. rubric:: Changes that alter results
 

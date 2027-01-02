@@ -7,7 +7,7 @@ from __future__ import annotations
 from linearmodels.compat.scipy import csc_array, diags_array
 
 from collections import defaultdict
-from collections.abc import Hashable, Iterable, Mapping
+from collections.abc import Callable, Hashable, Iterable, Mapping
 from copy import deepcopy
 import hashlib
 from inspect import signature
@@ -27,6 +27,7 @@ from numpy import (
     dtype,
     empty,
     empty_like,
+    flatnonzero,
     int8,
     int16,
     int32,
@@ -47,6 +48,7 @@ from pandas import Categorical, CategoricalDtype, DataFrame, Series
 from pandas.api.types import is_numeric_dtype
 import scipy.sparse as sp
 from scipy.sparse.linalg import lsmr
+from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
 from linearmodels.iv._utility import IVFormulaParser
 from linearmodels.iv.common import f_statistic
@@ -272,6 +274,20 @@ def _import_within() -> Any:
     return within
 
 
+def _within_solver(within: Any) -> tuple[Callable[..., Any], str]:
+    """
+    The function of within that demeans several columns at once, and its name
+
+    within-py 0.6 removes ``solve_batch``, and its ``solve`` takes the 2-D array
+    of the columns instead. Earlier releases demean several columns only with
+    ``solve_batch``, and their ``solve`` takes one column.
+    """
+    solve_batch = getattr(within, "solve_batch", None)
+    if solve_batch is not None:
+        return solve_batch, "within.solve_batch"
+    return within.solve, "within.solve"
+
+
 def _within_absorb(
     cat: DataFrame,
     dep: linearmodels.typing.data.Float64Array,
@@ -279,9 +295,16 @@ def _within_absorb(
     weights: linearmodels.typing.data.Float64Array | None,
     root_w: linearmodels.typing.data.Float64Array,
     absorb_options: dict[str, Any],
+    columns: list[str],
 ) -> linearmodels.typing.data.Float64Array:
-    """Residualize dependent and exogenous variables using within.solve_batch."""
+    """
+    Residualize dependent and exogenous variables using within
+
+    columns are the names of the dependent variable and the exogenous variables,
+    which a warning names if within did not converge for them.
+    """
     within = _import_within()
+    solver, name = _within_solver(within)
     fe = asfortranarray(
         column_stack([cat[col].cat.codes.to_numpy(dtype=uint32) for col in cat])
     )
@@ -289,7 +312,19 @@ def _within_absorb(
     within_weights = (
         None if weights is None else ascontiguousarray(weights.ravel(), dtype=float)
     )
-    result = within.solve_batch(fe, dep_exog, weights=within_weights, **absorb_options)
+    result = solver(fe, dep_exog, weights=within_weights, **absorb_options)
+    # A list before within-py 0.6 and an array from 0.6
+    converged = asarray(result.converged, dtype=bool).reshape(-1)
+    if not converged.all():
+        failed = ", ".join(str(columns[i]) for i in flatnonzero(~converged))
+        warnings.warn(
+            f'The variables were absorbed using method="within", and {name} did not '
+            f"converge for {failed}. The estimates can be wrong. Use a larger "
+            "maxiter in the within.LsmrOptions passed as absorb_options['options'], "
+            'or method="lsmr" or method="hdfe".',
+            ConvergenceWarning,
+            stacklevel=4,
+        )
     resids = cast("linearmodels.typing.data.Float64Array", result.demeaned)
     if weights is not None:
         resids = root_w * resids
@@ -324,9 +359,10 @@ def _check_absorb_options(
     lsmr_names = set(signature(lsmr).parameters) - {"A", "b"}
     hdfe_names = set(signature(create).parameters) - {"ids"}
     if algorithm == "within":
-        within = _import_within()
-        within_names = set(signature(within.solve_batch).parameters) - {
+        solver, solver_name = _within_solver(_import_within())
+        within_names = set(signature(solver).parameters) - {
             "design",
+            "y",
             "Y",
             "weights",
         }
@@ -337,9 +373,9 @@ def _check_absorb_options(
             return
         names = ", ".join(f"'{name}'" for name in wrong)
         raise ValueError(
-            f"absorb_options contains options ({names}) that within.solve_batch "
+            f"absorb_options contains options ({names}) that {solver_name} "
             f"does not have. The variables are absorbed using within because "
-            f'method is "{method}". Use options of within.solve_batch or remove them.'
+            f'method is "{method}". Use options of {solver_name} or remove them.'
         )
 
     use_hdfe = algorithm == "hdfe"
@@ -1572,6 +1608,7 @@ class AbsorbingLS:
                     weights,
                     root_w,
                     absorb_options,
+                    [*self._dependent.cols, *self._exog.cols],
                 )
                 dep_resid = resids[:, :1]
                 exog_resid = resids[:, 1:]
@@ -1698,15 +1735,22 @@ class AbsorbingLS:
               preconditioner. Supports both unweighted and weighted models with
               categorical fixed effects. Raises ImportError if ``within-py`` is not
               installed, or RuntimeError if the model contains continuous variables
-              or interactions to absorb.
+              or interactions to absorb. ``within.solve_batch`` is used with
+              ``within-py`` before 0.6, and ``within.solve`` from 0.6, which
+              removed ``solve_batch``. A ``ConvergenceWarning`` names the variables
+              for which within did not converge.
+
+            .. versionadded:: 7.2
+               ``method="within"``
 
         absorb_options : dict, optional
             Dictionary of options to pass to the absorber. Passed to
             scipy.sparse.linalg.lsmr, pyhdfe.create or within.solve_batch
-            depending on the method used to absorb the absorbed regressors. The
-            options have to be those of the algorithm that is used, which is
-            HDFE if method is "auto" and the model can be absorbed using it. A
-            ValueError is raised for options belonging to another backend.
+            (within.solve from within-py 0.6) depending on the method used to
+            absorb the absorbed regressors. The options have to be those of the
+            algorithm that is used, which is HDFE if method is "auto" and the
+            model can be absorbed using it. A ValueError is raised for options
+            belonging to another backend.
         use_cache : bool, optional
             Flag indicating whether the variables, once purged from the
             absorbed variables and interactions, should be stored in the cache,

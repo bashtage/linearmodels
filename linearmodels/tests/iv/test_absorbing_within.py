@@ -3,12 +3,14 @@ Tests for the optional ``within`` (within-py) demeaning backend of AbsorbingLS.
 """
 
 import sys
+import warnings
 
 import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
 from pandas.testing import assert_frame_equal, assert_series_equal
 import pytest
+from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
 from linearmodels.iv.absorbing import AbsorbingLS, Interaction
 from linearmodels.panel.utility import AbsorbingEffectError, AbsorbingEffectWarning
@@ -238,3 +240,122 @@ def test_within_poorly_connected_panel():
     res_hdfe = AbsorbingLS(y, x, absorb=absorb).fit(method="hdfe")
     assert_allclose(res_within.params, res_hdfe.params, rtol=1e-6, atol=1e-6)
     assert_allclose(res_within.std_errors, res_hdfe.std_errors, rtol=1e-6, atol=1e-6)
+
+
+class _Result:
+    def __init__(self, demeaned, converged):
+        self.demeaned = demeaned
+        self.converged = converged
+
+
+def _group_demean(design, y, weights):
+    """Exact within transformation of a single factor, as within demeans"""
+    codes = np.asarray(design)[:, 0]
+    w = np.ones(y.shape[0]) if weights is None else np.asarray(weights)
+    y = np.asarray(y, dtype=float)
+    out = np.empty_like(y)
+    for code in np.unique(codes):
+        sel = codes == code
+        out[sel] = y[sel] - (w[sel] @ y[sel]) / w[sel].sum()
+    return out
+
+
+def _fake_within(api, converged=None):
+    """A module with the API of within-py before 0.6 ("batch") or from 0.6"""
+    module = type(sys)("within")
+    module.calls = []
+
+    def _converged(ncol):
+        flags = [True] * ncol if converged is None else list(converged)
+        return flags if api == "batch" else np.array(flags)
+
+    if api == "batch":
+
+        def solve_batch(
+            design, Y, weights=None, options=None, preconditioner=None, threads=None
+        ):
+            module.calls.append(("solve_batch", Y.shape))
+            return _Result(_group_demean(design, Y, weights), _converged(Y.shape[1]))
+
+        def solve(
+            design, y, weights=None, options=None, preconditioner=None, threads=None
+        ):
+            raise AssertionError("solve takes one column before within-py 0.6")
+
+        module.solve_batch = solve_batch
+    else:
+
+        def solve(
+            design,
+            y,
+            weights=None,
+            options=None,
+            preconditioner=None,
+            threads=None,
+            *,
+            start=None,
+            control=None,
+        ):
+            module.calls.append(("solve", y.shape))
+            return _Result(_group_demean(design, y, weights), _converged(y.shape[1]))
+
+    module.solve = solve
+    return module
+
+
+@pytest.mark.parametrize("api", ["batch", "solve"])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_within_supports_both_apis(monkeypatch, api, weighted):
+    y, x, absorb, weights = _make_panel_data(
+        nobs=200, nfactors=1, weighted=weighted, seed=60
+    )
+    fake = _fake_within(api)
+    monkeypatch.setitem(sys.modules, "within", fake)
+    res = AbsorbingLS(y, x, absorb=absorb, weights=weights).fit(method="within")
+    name = "solve_batch" if api == "batch" else "solve"
+    assert fake.calls == [(name, (200, 4))]
+    expected = AbsorbingLS(y, x, absorb=absorb, weights=weights).fit(
+        method="lsmr", absorb_options={"atol": 1e-12, "btol": 1e-12}
+    )
+    assert_allclose(res.params, expected.params, rtol=1e-8, atol=1e-10)
+    assert_allclose(res.std_errors, expected.std_errors, rtol=1e-8, atol=1e-10)
+
+
+@pytest.mark.parametrize("api", ["batch", "solve"])
+def test_within_checks_the_options_of_the_function_used(monkeypatch, api):
+    y, x, absorb, _ = _make_panel_data(nobs=100, nfactors=1, seed=61)
+    monkeypatch.setitem(sys.modules, "within", _fake_within(api))
+    name = "within.solve_batch" if api == "batch" else "within.solve"
+    with pytest.raises(ValueError, match=rf"that {name} does not have"):
+        AbsorbingLS(y, x, absorb=absorb).fit(
+            method="within", absorb_options={"atol": 1e-8}
+        )
+    # threads is an option of both
+    AbsorbingLS(y, x, absorb=absorb).fit(method="within", absorb_options={"threads": 1})
+
+
+@pytest.mark.parametrize("api", ["batch", "solve"])
+def test_within_warns_if_not_converged(monkeypatch, api):
+    y, x, absorb, _ = _make_panel_data(nobs=100, nfactors=1, seed=62)
+    fake = _fake_within(api, converged=[True, False, True, False])
+    monkeypatch.setitem(sys.modules, "within", fake)
+    name = "within.solve_batch" if api == "batch" else "within.solve"
+    match = rf'method="within", and {name} did not converge for x0, x2\.'
+    with pytest.warns(ConvergenceWarning, match=match):
+        AbsorbingLS(y, x, absorb=absorb).fit(method="within")
+
+
+def test_within_does_not_warn_if_converged(monkeypatch):
+    y, x, absorb, _ = _make_panel_data(nobs=100, nfactors=1, seed=63)
+    monkeypatch.setitem(sys.modules, "within", _fake_within("solve"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ConvergenceWarning)
+        AbsorbingLS(y, x, absorb=absorb).fit(method="within")
+
+
+@requires_within
+def test_within_warns_if_not_converged_installed():
+    y, x, absorb, _ = _make_panel_data(nobs=600, nfactors=3, seed=64)
+    options = {"options": within.LsmrOptions(tol=1e-14, maxiter=1)}
+    with pytest.warns(ConvergenceWarning, match="did not converge for y"):
+        AbsorbingLS(y, x, absorb=absorb).fit(method="within", absorb_options=options)
