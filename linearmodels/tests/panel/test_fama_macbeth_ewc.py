@@ -216,7 +216,7 @@ def test_ewc_wald_test_invalid_with_more_restrictions_than_bandwidth(monkeypatch
         # The covariance of 3 restrictions has rank 2. np.linalg.inv raises on
         # some platforms (e.g. macOS arm64) and returns huge values on others,
         # so make it always raise to check that it is not called
-        raise np.linalg.LinAlgError("Singular matrix")
+        raise np.linalg.LinAlgError("Singular matrix")  # pragma: no cover
 
     with monkeypatch.context() as m:
         m.setattr(np.linalg, "inv", singular_inv)
