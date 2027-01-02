@@ -127,6 +127,26 @@ that element :math:`ij` of :math:`\hat{\Sigma}` is scaled by
 
 .. math:: \frac{T}{\sqrt{\left(T-P_{i}\right)\left(T-P_{j}\right)}}.
 
+With ``debiased=True``, the robust, kernel and clustered covariance estimators
+for SUR and IV3SLS, and the covariance estimators for IVSystemGMM, use a diagonal
+parameter adjustment :math:`D` with :math:`\sqrt{T/(T-P_i)}` for each parameter in
+equation :math:`i`. With linear restrictions :math:`R\beta=q`, the adjustment
+is applied to the unrestricted parameter influence before transforming it
+to the restricted parameters. Let :math:`L` be a basis for the null space of
+:math:`R` and :math:`A` the information matrix in the estimation criterion.
+The covariance uses the derivative of the constrained estimator,
+
+.. math::
+
+   P = L(L'A L)^{-1} L'A, \qquad
+   V_R = P D V_U D P',
+
+where :math:`V_U` is the unadjusted unrestricted sandwich evaluated using
+the residuals and weights from the restricted fit. If the unrestricted
+information matrix is singular but the restrictions identify the model,
+the transformation acts on the identified directions of the scores. In
+particular, :math:`RV_R=0` for any exact linear restriction.
+
 Other Statistics
 ~~~~~~~~~~~~~~~~
 
