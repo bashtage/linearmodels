@@ -5767,13 +5767,17 @@ class FamaMacBeth(_PanelModelBase):
 
         Parameters
         ----------
-        cov_type : {"unadjusted", "homoskedastic", "robust", "heteroskedastic", "kernel", "ewc"}, optional
-            Name of covariance estimator. The default is "unadjusted". The names
-            are not case sensitive. "homoskedastic" is an alias of "unadjusted",
-            and "heteroskedastic" is an alias of "robust". "ewc" uses the
-            equal-weighted cosine HAR estimator of Lazarus, Lewis, Stock and
-            Watson (2018), which is recommended over "kernel" for short panels.
-            See Notes.
+        cov_type : str, optional
+            Name of covariance estimator, one of "unadjusted", "homoskedastic",
+            "robust", "heteroskedastic", "kernel" and "ewc". The default is
+            "unadjusted". The names are not case sensitive. "homoskedastic" is
+            an alias of "unadjusted", and "heteroskedastic" is an alias of
+            "robust". "ewc" uses the equal-weighted cosine HAR estimator of
+            Lazarus, Lewis, Stock and Watson (2018), which is recommended over
+            "kernel" for short panels. See Notes.
+
+            .. versionadded:: 7.2
+               ``cov_type="ewc"``
         debiased : bool, optional
             Flag indicating whether to debias the covariance estimator using
             a degree of freedom adjustment, which uses T - 1 instead of T when
@@ -5847,8 +5851,10 @@ class FamaMacBeth(_PanelModelBase):
           and confidence intervals use a t distribution with B degrees of
           freedom (``df_resid`` equals B), and ``f_statistic_robust`` scales
           the Wald statistic by (B - k + 1) / (k B) and compares it with an
-          F(k, B - k + 1) distribution. When B equals T - 1, the estimator
-          matches the standard debiased Fama-MacBeth covariance.
+          F(k, B - k + 1) distribution. ``wald_test`` of the results uses the
+          same scaling and F(q, B - q + 1) distribution for q restrictions.
+          When B equals T - 1, the estimator matches the standard debiased
+          Fama-MacBeth covariance.
 
         The parameters are the averages of the T cross-sectional estimates, and
         T is the number of periods whose cross-sectional regression is

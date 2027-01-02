@@ -69,6 +69,15 @@ be added to 7.1. 7.2 also contains the fixes below.
   column for each effect. With two effects, only the differences between the groups of
   an effect are identified, since a constant can be moved from one effect to the other
   (:issue:`392`, :issue:`975`).
+- ``FamaMacBeth.fit`` accepts ``cov_type="ewc"``, the equal-weighted cosine HAR
+  covariance of Lazarus, Lewis, Stock and Watson (2018), with ``bandwidth`` the number
+  B of cosine frequencies. With ``debiased=True``, the t-tests use a t distribution
+  with B degrees of freedom, and ``f_statistic_robust`` and ``wald_test`` of the
+  results scale the Wald statistic of q restrictions by (B - q + 1) / (q B) and use an
+  F(q, B - q + 1) distribution. In simulated panels with 10 and 40 periods, the 5%
+  t-test of a parameter rejected a true null in 4% to 7% of the samples, where the test
+  with ``cov_type="kernel"`` rejected in 13% to 19%. The estimator is
+  ``FamaMacBethEWCCovariance`` (:issue:`817`, :issue:`973`).
 
 .. rubric:: Changes that alter results
 

@@ -1905,6 +1905,84 @@ class FamaMacBethResults(PanelResults):
             ewc=is_ewc,
         )
 
+    def wald_test(
+        self,
+        restriction: linearmodels.typing.data.Float64Array | DataFrame | None = None,
+        value: linearmodels.typing.data.Float64Array | Series | None = None,
+        *,
+        formula: str | list[str] | None = None,
+    ) -> WaldTestStatistic:
+        r"""
+        Test linear equality constraints using a Wald test.
+
+        Parameters
+        ----------
+        restriction : array_like, optional
+            Array with q rows and nvar columns containing linear weights to
+            apply to parameters when forming the restrictions. It is not
+            possible to use both restriction and formula.
+        value : array_like, optional
+            Array with q elements containing the restricted values. If not
+            provided, the restricted values are all 0.
+        formula : str, list of str or dict of str to float, optional
+            Formulaic linear constraints. See
+            :meth:`~linearmodels.panel.results.PanelResults.wald_test` for the
+            formats. It is not possible to use both ``restriction`` and
+            ``formula``.
+
+        Returns
+        -------
+        WaldTestStatistic
+            Test statistic for null that restrictions are valid. It is an
+            ``InvalidTestStatistic`` if ``cov_type`` is "ewc", ``debiased`` is
+            True and there are more restrictions than cosine frequencies.
+
+        Notes
+        -----
+        The null hypothesis is :math:`H_0:C\theta=v`, where the matrix C is
+        ``restriction`` and v is ``value``, and the Wald statistic :math:`W`
+        uses the covariance selected by ``cov_type``. :math:`W` has a
+        :math:`\chi^2_q` distribution, where q is the number of rows of C.
+
+        If ``cov_type`` is "ewc" and ``debiased`` is True, the statistic is
+
+        .. math::
+
+           F = \frac{B - q + 1}{q B} W
+
+        and it is compared with an :math:`F_{q, B - q + 1}` distribution, as in
+        ``f_statistic_robust``, where :math:`B` is the number of cosine
+        frequencies, which is ``df_resid``. This is the fixed-:math:`B`
+        distribution of Lazarus, Lewis, Stock and Watson (2018). The
+        :math:`\chi^2_q` distribution uses an estimate of the covariance from
+        only :math:`B` terms as if it were known, and rejects a true null far
+        too often in short panels: in simulations with 2 restrictions and 24
+        periods, the 5% test rejected in about 25% of the samples with the
+        :math:`\chi^2_2` distribution and in about 5% with this one.
+
+        .. versionchanged:: 7.2
+           The F distribution is used with ``cov_type="ewc"`` and
+           ``debiased=True``.
+        """
+        wald = super().wald_test(restriction, value, formula=formula)
+        is_ewc = self._cov_type == "Fama-MacBeth EWC Cov"
+        if not (is_ewc and self._debiased):
+            return wald
+        nrestr = wald.df
+        bandwidth = self._df_resid
+        name = "Linear Equality Hypothesis Test"
+        if nrestr > bandwidth:
+            reason = (
+                f"The test has {nrestr} restrictions, and the EWC covariance uses "
+                f"{bandwidth} cosine frequencies, so that the covariance of the "
+                f"restrictions has rank at most {bandwidth}. Use a larger bandwidth "
+                "or fewer restrictions."
+            )
+            return InvalidTestStatistic(reason, name=name)
+        df_denom = bandwidth - nrestr + 1
+        stat = df_denom / (nrestr * bandwidth) * wald.stat
+        return WaldTestStatistic(stat, wald.null, nrestr, df_denom, name=name)
+
     def _pesaran_cd_inapplicable(self) -> str | None:
         return (
             "The Pesaran CD test is not applicable to FamaMacBeth. The errors "

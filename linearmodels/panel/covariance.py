@@ -1148,6 +1148,8 @@ class FamaMacBethEWCCovariance(HomoskedasticCovariance):
     When :math:`B = T - 1`, the estimator equals the standard debiased
     Fama-MacBeth covariance.
 
+    .. versionadded:: 7.2
+
     References
     ----------
     .. [1] Lazarus, E., Lewis, D. J., Stock, J. H., & Watson, M. W. (2018).

@@ -64,9 +64,7 @@ def ewc_by_hand(estimates, bandwidth):
 @pytest.mark.parametrize("debiased", [True, False])
 def test_ewc_matches_manual_formula(bandwidth, debiased):
     y, x = make_panel(nentity=30, nperiod=12, nreg=2, seed=7)
-    res = FamaMacBeth(y, x).fit(
-        cov_type="ewc", bandwidth=bandwidth, debiased=debiased
-    )
+    res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=bandwidth, debiased=debiased)
     expected_cov = ewc_by_hand(res.all_params, bandwidth)
     assert_allclose(res.cov, expected_cov, rtol=1e-12, atol=1e-14)
     assert res.df_resid == bandwidth
@@ -101,9 +99,7 @@ def test_ewc_at_max_bandwidth_equals_unadjusted_debiased():
     assert_allclose(
         res_ewc.f_statistic_robust.pval, res_std.f_statistic_robust.pval, rtol=1e-12
     )
-    assert (
-        res_ewc.f_statistic_robust.dist_name == res_std.f_statistic_robust.dist_name
-    )
+    assert res_ewc.f_statistic_robust.dist_name == res_std.f_statistic_robust.dist_name
 
 
 @pytest.mark.parametrize(
@@ -174,6 +170,66 @@ def test_ewc_f_statistic_robust_invalid_when_bandwidth_below_k(debiased):
     assert "None" not in summary
 
 
+@pytest.mark.parametrize("debiased", [True, False])
+def test_ewc_wald_test(debiased):
+    y, x = make_panel(nentity=30, nperiod=15, nreg=3, seed=31)
+    bw = 5
+    res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=bw, debiased=debiased)
+    wald_test = res.wald_test(formula="x1 = 0, x2 - x3 = 0.1")
+    restriction = np.array([[0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, -1.0]])
+    diff = restriction @ res.params.to_numpy() - np.array([0.0, 0.1])
+    rcov = restriction @ res.cov.to_numpy() @ restriction.T
+    wald = float(diff @ np.linalg.solve(rcov, diff))
+    if debiased:
+        expected_stat = ((bw - 2 + 1) / (2 * bw)) * wald
+        expected_pval = stats.f.sf(expected_stat, 2, bw - 2 + 1)
+        assert wald_test.dist_name == f"F(2,{bw - 1})"
+    else:
+        expected_stat = wald
+        expected_pval = stats.chi2.sf(wald, 2)
+        assert wald_test.dist_name == "chi2(2)"
+    assert_allclose(wald_test.stat, expected_stat, rtol=1e-10)
+    assert_allclose(wald_test.pval, expected_pval, rtol=1e-10)
+    same = res.wald_test(restriction, np.array([0.0, 0.1]))
+    assert_allclose(same.stat, wald_test.stat, rtol=1e-12)
+    assert same.dist_name == wald_test.dist_name
+
+
+def test_ewc_wald_test_matches_f_statistic_robust():
+    y, x = make_panel(nentity=30, nperiod=15, nreg=3, seed=37)
+    res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=5)
+    wald_test = res.wald_test(formula="x1 = x2 = x3 = 0")
+    robust = res.f_statistic_robust
+    assert wald_test.dist_name == robust.dist_name == "F(3,3)"
+    assert_allclose(wald_test.stat, robust.stat, rtol=1e-10)
+    assert_allclose(wald_test.pval, robust.pval, rtol=1e-10)
+    # A single restriction is the squared t-test of the parameter
+    single = res.wald_test(formula="x2 = 0")
+    assert single.dist_name == "F(1,5)"
+    assert_allclose(single.stat, res.tstats["x2"] ** 2, rtol=1e-10)
+    assert_allclose(single.pval, res.pvalues["x2"], rtol=1e-10)
+
+
+def test_ewc_wald_test_invalid_with_more_restrictions_than_bandwidth():
+    y, x = make_panel(nentity=30, nperiod=12, nreg=3, seed=41)
+    res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=2)
+    wald_test = res.wald_test(formula="x1 = x2 = x3 = 0")
+    assert isinstance(wald_test, InvalidTestStatistic)
+    assert np.isnan(wald_test.pval)
+    assert "3 restrictions" in str(wald_test)
+    assert "2 cosine frequencies" in str(wald_test)
+    # Without debiased the chi2 test is still computed, as for other cov_types
+    res = FamaMacBeth(y, x).fit(cov_type="ewc", bandwidth=3, debiased=False)
+    assert res.wald_test(formula="x1 = x2 = x3 = 0").dist_name == "chi2(3)"
+
+
+def test_wald_test_other_cov_types_use_chi2():
+    y, x = make_panel(nentity=30, nperiod=12, nreg=2, seed=43)
+    for cov_type in ("unadjusted", "robust", "kernel"):
+        res = FamaMacBeth(y, x).fit(cov_type=cov_type)
+        assert res.wald_test(formula="x1 = x2 = 0").dist_name == "chi2(2)"
+
+
 def test_ewc_dropped_periods_uses_valid_period_count():
     y, x = make_panel(nentity=30, nperiod=10, nreg=2, seed=31)
     period = x.index.get_level_values(1)
@@ -220,9 +276,7 @@ def test_ewc_invalid_bandwidth_raises(bandwidth, exc_type, match):
 
 def test_ewc_single_period_raises():
     y, x = make_panel(nentity=20, nperiod=1, nreg=1, seed=47)
-    with pytest.warns(
-        InferenceUnavailableWarning, match="cross-sectional regressions"
-    ):
+    with pytest.warns(InferenceUnavailableWarning, match="cross-sectional regressions"):
         mod = FamaMacBeth(y, x)
     with pytest.raises(ValueError, match="at least 2 cross-sectional time periods"):
         mod.fit(cov_type="ewc", debiased=False)
