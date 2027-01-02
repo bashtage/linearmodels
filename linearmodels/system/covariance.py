@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import cast
 
-from numpy import bool_, empty, eye, ndarray, ones, sqrt, vstack, zeros
-from numpy.linalg import inv
+from numpy import absolute, bool_, diag, empty, eye, ndarray, repeat, sqrt, where, zeros
+from numpy.linalg import inv, lstsq
 from pandas import DataFrame
 
 from linearmodels.asset_pricing.covariance import _HACMixin
@@ -32,6 +32,35 @@ CLUSTERS_FORMAT = """\
 clusters must be an ndarray with as shape (nobs, ncluster) where ncluster is the \
 number of clustering variables.  Clustering is only supported in 1 or 2 dimensions.
 """
+
+
+def _debias_scale(x: list[ndarray]) -> ndarray:
+    nobs = x[0].shape[0]
+    ks = [a.shape[1] for a in x]
+    return sqrt(repeat([nobs / (nobs - k) for k in ks], ks))
+
+
+def _restricted_debiased_covariance(
+    a: ndarray, b: ndarray, t: ndarray, scale: ndarray
+) -> ndarray:
+    # A is the information matrix, B the covariance of the scores, T a
+    # null-space basis, and D = diag(scale). The derivative of the restricted
+    # estimator is P = T (T' A T)^(-1) T' A. Debias the unrestricted influence
+    # before transforming it: P D A^(-1) B A^(-1)' D P'.
+    bread = t @ inv(t.T @ a @ t)
+    adjusted_t = scale[:, None] * t
+    if t.shape[1] and (a * scale != scale[:, None] * a).any():
+        # Solve A' L = D A' T. Scale the system to avoid dependence on units.
+        # A can be singular when the restrictions identify an IV system. D
+        # is constant within each equation, so it preserves the null space of
+        # A and any solution gives the same projected score covariance.
+        size = sqrt(absolute(diag(a)))
+        size = where(size > 0, size, 1.0)
+        normalized = a.T / size[:, None] / size[None, :]
+        rhs = scale[:, None] * (a.T @ t) / size[:, None]
+        adjusted_t = lstsq(normalized, rhs, rcond=None)[0] / size[:, None]
+    influence = bread @ adjusted_t.T
+    return influence @ b @ influence.T
 
 
 class HomoskedasticCovariance:
@@ -290,8 +319,11 @@ class HeteroskedasticCovariance(HomoskedasticCovariance):
         if self._constraints is None:
             xpxi = inv(xpx)
             cov = xpxi @ xeex @ xpxi
+        elif self._debiased:
+            cov = _restricted_debiased_covariance(
+                xpx, xeex, self._constraints.t, _debias_scale(x)
+            )
         else:
-            assert self._constraints is not None
             cons = self._constraints
             xpx = cons.t.T @ xpx @ cons.t
             xpxi = inv(xpx)
@@ -308,15 +340,10 @@ class HeteroskedasticCovariance(HomoskedasticCovariance):
         return self._cov(True)
 
     def _adjustment(self) -> float | ndarray:
-        if not self._debiased:
+        if not self._debiased or self._constraints is not None:
             return 1.0
-        ks = [s.shape[1] for s in self._x]
-        nobs = self._x[0].shape[0]
-        adj = [nobs / (nobs - k) * ones((k, 1)) for k in ks]
-        adj_arr = vstack(adj)
-        adj_arr = sqrt(adj_arr)
-        # TODO: Check Type
-        return adj_arr @ adj_arr.T
+        scale = _debias_scale(self._x)
+        return scale[:, None] @ scale[None, :]
 
 
 class KernelCovariance(HeteroskedasticCovariance, _HACMixin):
@@ -760,6 +787,16 @@ class GMMHomoskedasticCovariance:
         if self._constraints is None:
             xpz_wi_zpxi = inv(xpz_wi_zpx)
             cov = xpz_wi_zpxi @ xpz_wi_omega_wi_zpx @ xpz_wi_zpxi / nobs
+        elif self._debiased:
+            cov = (
+                _restricted_debiased_covariance(
+                    xpz_wi_zpx,
+                    xpz_wi_omega_wi_zpx,
+                    self._constraints.t,
+                    _debias_scale(x),
+                )
+                / nobs
+            )
         else:
             cons = self._constraints
             xpz_wi_zpx = cons.t.T @ xpz_wi_zpx @ cons.t
@@ -788,14 +825,10 @@ class GMMHomoskedasticCovariance:
         return omega
 
     def _adjustment(self) -> float | ndarray:
-        if not self._debiased:
+        if not self._debiased or self._constraints is not None:
             return 1.0
-        k = [s.shape[1] for s in self._x]
-        nobs = self._x[0].shape[0]
-        adj = [nobs / (nobs - k[i]) * ones((k[i], 1)) for i in range(len(k))]
-        adj_arr = vstack(adj)
-        adj_arr = sqrt(adj_arr)
-        return adj_arr @ adj_arr.T
+        scale = _debias_scale(self._x)
+        return scale[:, None] @ scale[None, :]
 
     @property
     def cov_config(self) -> AttrDict:

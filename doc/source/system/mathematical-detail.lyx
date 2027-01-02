@@ -442,6 +442,71 @@ When the debiased flag is set, a small sample adjustment if applied so that
 
 \end_layout
 
+\begin_layout Standard
+\noindent
+With debiased=True, the robust, kernel and clustered covariance estimators
+ for SUR and IV3SLS, and the covariance estimators for IVSystemGMM, use a
+ diagonal parameter adjustment
+\begin_inset Formula $D$
+\end_inset
+
+ with
+\begin_inset Formula $\sqrt{T/(T-P_i)}$
+\end_inset
+
+ for each parameter in equation
+\begin_inset Formula $i$
+\end_inset
+
+.
+ With linear restrictions
+\begin_inset Formula $R\beta=q$
+\end_inset
+
+, the adjustment is applied to the unrestricted parameter influence before
+ transforming it to the restricted parameters.
+ Let
+\begin_inset Formula $L$
+\end_inset
+
+ be a basis for the null space of
+\begin_inset Formula $R$
+\end_inset
+
+ and
+\begin_inset Formula $A$
+\end_inset
+
+ the information matrix in the estimation criterion.
+ The covariance uses the derivative of the constrained estimator,
+\begin_inset Formula
+\[
+P=L(L^{\prime}AL)^{-1}L^{\prime}A,\qquad V_R=PDV_UDP^{\prime},
+\]
+
+\end_inset
+
+
+\end_layout
+
+\begin_layout Standard
+\noindent
+where
+\begin_inset Formula $V_U$
+\end_inset
+
+ is the unadjusted unrestricted sandwich evaluated using the residuals
+ and weights from the restricted fit.
+ If the unrestricted information matrix is singular but the restrictions
+ identify the model, the transformation acts on the identified directions of
+ the scores.
+ In particular,
+\begin_inset Formula $RV_R=0$
+\end_inset
+
+ for any exact linear restriction.
+\end_layout
+
 \begin_layout Subsubsection*
 Other Statistics
 \end_layout
