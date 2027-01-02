@@ -69,6 +69,15 @@ be added to 7.1. 7.2 also contains the fixes below.
   column for each effect. With two effects, only the differences between the groups of
   an effect are identified, since a constant can be moved from one effect to the other
   (:issue:`392`, :issue:`975`).
+- ``FamaMacBeth`` accepts ``drop_collinear=True``, which drops the regressors that are
+  collinear with the other regressors of a cross-section from the regression of that
+  period, instead of leaving out the period. A dropped regressor has a coefficient of
+  0 in the period, and these zeros are part of the averages and of their covariance.
+  The constant is always kept. An ``AbsorbingEffectWarning`` names the dropped
+  regressors and the number of periods in which each is dropped, and a ``ValueError``
+  is raised if a regressor is dropped in every period. Periods with fewer entities
+  than regressors are still left out. ``drop_collinear`` is False by default, so
+  results do not change (:issue:`258`, :issue:`972`).
 
 .. rubric:: Changes that alter results
 
